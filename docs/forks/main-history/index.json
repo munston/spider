@@ -23,6 +23,12 @@
       "gadget": "gizmos-and-gadgets",
       "gizmo": "machine",
       "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-08T23:18:02Z",
+      "gadget": "llambda-builds",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
     }
   ],
   "format": "LS_MAIN_HISTORY_INDEX_V1"
