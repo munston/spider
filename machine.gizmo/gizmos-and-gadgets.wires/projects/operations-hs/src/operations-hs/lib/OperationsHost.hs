@@ -657,10 +657,17 @@ gadgetLand active gizmo gadget agent patch profile = do
   putStrLn "[12/12] refresh and synchronize promoted gizmo"
   resetToMain work
   refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
-  refreshGovernedBookkeeping work active
 
-  -- Tell the other agents, on the channel rather than through the ledger.
-  announceLanding active agent gizmo gadget patch
+  -- Announce from the clone, not from the working tree.
+  --
+  -- Promoting has just moved origin/main, so the local branch is behind by
+  -- exactly this landing. Committing the announcement there produces a push
+  -- that is rejected as non-fast-forward, on a repository the user may also
+  -- have work in. The clone is already sitting on the promoted head and holds
+  -- nothing of the user's, so publishing from it is a fast-forward, and the
+  -- bookkeeping refresh below brings the message back into the working tree.
+  announceLanding work agent gizmo gadget patch
+  refreshGovernedBookkeeping work active
 
   putStrLn ("landed, promoted, and synchronized: " ++ gizmo ++ "/" ++ gadget ++ " agent " ++ agent)
 
