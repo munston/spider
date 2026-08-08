@@ -10,5 +10,6 @@ packages:
   ..\..\..\machine.gizmo\elliot.wires\projects\elliot\src\elliot-repl
   ..\..\..\machine.gizmo\robocop.wires\projects\robocop\src\robocop
   ..\..\..\machine.gizmo\self.wires\projects\self\folders\src\folders
+  ..\..\..\machine.gizmo\gizmos-and-gadgets.wires\projects\gizmo-runtime\src\gizmo-runtime
 
 -- End generated junction section.

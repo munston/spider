@@ -386,6 +386,28 @@ clearPromotionWorktree work promotion = do
   present <- doesDirectoryExist promotion
   when present (safeRemoveDir promotion)
 
+-- | Governed state a landing writes outside any gizmo directory.
+--
+-- Acceptance epochs, the replay ledger and the promotion history all live at the
+-- collection root, so refreshing only the gizmo left them promoted in the
+-- governed repository but missing from the working tree. Git then reported them
+-- as local deletions, and the worktree guard -- correctly refusing to destroy
+-- what looks like unlanded work -- blocked the next landing. Every landing
+-- poisoned the one after it.
+--
+-- These are exactly the files the landing itself just wrote, so bringing them
+-- back is finishing the operation rather than reaching beyond it.
+governedBookkeeping :: [FilePath]
+governedBookkeeping = ["forks", "docs" </> "forks"]
+
+refreshGovernedBookkeeping :: FilePath -> FilePath -> IO ()
+refreshGovernedBookkeeping work active =
+  forM_ governedBookkeeping $ \relative -> do
+    present <- doesDirectoryExist (work </> relative)
+    when present $ do
+      createDirectoryIfMissing True (active </> relative)
+      mergeDirectory (work </> relative) (active </> relative)
+
 -- | Copy the governed gizmo directory over the live one.
 --
 -- This is the step both landing and crashing finish with, and the reason both
@@ -507,6 +529,7 @@ gadgetLand active gizmo gadget agent patch profile = do
   putStrLn "[12/12] refresh and synchronize promoted gizmo"
   resetToMain work
   refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
+  refreshGovernedBookkeeping work active
 
   putStrLn ("landed, promoted, and synchronized: " ++ gizmo ++ "/" ++ gadget ++ " agent " ++ agent)
 

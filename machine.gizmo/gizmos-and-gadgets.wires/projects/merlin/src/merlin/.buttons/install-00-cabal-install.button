@@ -1,1 +1,1 @@
-("C:\\GIZMOS\\machine-v1.gizmos\\machine.gizmo\\gizmos-and-gadgets.wires\\bin\\gofur.exe","install-package .. merlin/src/merlin")
+("C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\gizmos-and-gadgets.wires\\bin\\gizmo-runtime.exe","\"run-program-in\" \"C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\machine.gadgets\" \"gizmos-and-gadgets\" \"gofur\" \"C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\gizmos-and-gadgets.wires\" install-package C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\gizmos-and-gadgets.wires merlin/src/merlin")
