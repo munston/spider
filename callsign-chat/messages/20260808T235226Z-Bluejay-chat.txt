@@ -1,0 +1,6 @@
+at: 20260808T235226Z
+agent: ed
+callsign: Bluejay
+kind: chat
+
+morning - picking up the transport-tcp build
