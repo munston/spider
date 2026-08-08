@@ -1,10 +1,10 @@
 {
-  "accepted_at": "2026-08-08T23:32:08Z",
+  "accepted_at": "2026-08-08T23:33:24Z",
   "agent": "ed",
-  "epoch": 3,
+  "epoch": 4,
   "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
   "gadget": "llambda-builds",
   "gizmo": "llambda-site",
-  "required_commit": "b13bf87b50ff950b53f134b4529f3bd3aefeec06",
+  "required_commit": "fe9eb21b884eaf3bd9ebf0f851276193bb435ad0",
   "status": "accepted"
 }
