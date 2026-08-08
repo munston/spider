@@ -1,0 +1,28 @@
+{
+  "agent": "ed",
+  "created_at": "2026-08-08T23:12:35Z",
+  "entries": [
+    {
+      "agent": "ed",
+      "created_at": "2026-08-08T23:12:35Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "890ca44b17dfbd1d0395265472fe645c2f244a540a4ae4c127265eb86aa0b801",
+      "payload_path": "forks/replay-ledger/payloads/89/890ca44b17dfbd1d0395265472fe645c2f244a540a4ae4c127265eb86aa0b801.json",
+      "sequence": 1,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/llambda-builds/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/llambda-builds/ed",
+      "title": "lane ed"
+    }
+  ],
+  "format": "LS_FORK_REPLAY_LEDGER_V1",
+  "next_sequence": 2,
+  "target": {
+    "kind": "ref",
+    "target_ref": "gadget-agents/llambda-site/llambda-builds/ed"
+  },
+  "updated_at": "2026-08-08T23:12:35Z"
+}

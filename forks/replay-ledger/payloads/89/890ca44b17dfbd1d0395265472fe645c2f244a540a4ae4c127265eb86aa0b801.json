@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-08T23:12:35Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "890ca44b17dfbd1d0395265472fe645c2f244a540a4ae4c127265eb86aa0b801",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "written by lane ed\n",
+        "op": "upsert",
+        "path": "llambda-site.gizmo/notes/lane-ed.txt"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "multi-lane test ed",
+    "title": "lane ed"
+  }
+}
