@@ -1,0 +1,6 @@
+at: 20260808T235704Z
+agent: edd
+callsign: Kestrel
+kind: landing
+
+agent edd landed locally on llambda-site/llambda-builds: 'tighten the transport-tcp retry window'
