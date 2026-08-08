@@ -40,7 +40,11 @@ expose-bin llambda-builds llambda-builds path=llambda-builds.wires/bin
 junction llambda-builds machine:elliot libs=elliot,elliot-repl
 junction llambda-builds machine:robocop libs=robocop
 junction llambda-builds machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish
-junction llambda-builds machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+# libs=gizmo-runtime because Elliot's library depends on it: Elliot.Ship cleans a
+# staged tree by calling the runtime in process rather than spawning it. Any
+# junction taking libs=elliot must therefore also grant gizmo-runtime, or the
+# solver reports it as an unknown package.
+junction llambda-builds machine:gizmos-and-gadgets libs=gizmo-runtime bins=operations-hs,gizmo-runtime,merlin
 junction llambda-builds google-cloud-console bins=googlecloudconsole
 
 # division: op=merge-gadget source=cloudflare.gizmo gadget=cloudflare
