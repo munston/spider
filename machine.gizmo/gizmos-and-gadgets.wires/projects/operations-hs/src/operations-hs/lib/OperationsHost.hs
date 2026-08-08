@@ -127,7 +127,8 @@ dispatch ("gadget-sync-all" : gizmo : gadget : _) = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
   let target = targetRef gizmo gadget
-  forM_ agents $ \a ->
+  roster <- readRoster root
+  forM_ roster $ \a ->
     forceAlign root (gadgetAgentBranch gizmo gadget a) target
 
 {- PROVENANCE ????????????????????????????????? agent insult (July 2026), preserved, not active.
@@ -149,7 +150,8 @@ dispatch ("gadget-sync-all" : gizmo : gadget : _) = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
   let target = targetRef gizmo gadget
-  forM_ agents $ \a -> do
+  roster <- readRoster root
+  forM_ roster $ \a -> do
     let branch = gadgetAgentBranch gizmo gadget a
     safe <- laneSafeToAlign root branch target
     case safe of
@@ -189,6 +191,9 @@ laneSafeToAlign root branch source = do
 
 dispatch ("gadget-land-json-file" : gizmo : gadget : agent : file : _) =
   gadgetLandJsonFile gizmo gadget agent file
+dispatch ["agent-list"] = agentList
+dispatch ("agent-add" : names) = agentAdd names
+dispatch ("agent-remove" : names) = agentRemove names
 dispatch ("ensure-agent-lane" : gizmo : gadget : agent : _) =
   ensureAgentLane gizmo gadget agent
 dispatch ("ensure-agent-lanes" : gizmo : gadget : rest) =
@@ -220,6 +225,47 @@ dispatch ("github-remote-set" : url : _) = githubRemoteSet url
 dispatch ("github-push" : _) = githubPush
 dispatch ("github-pull" : _) = githubPull
 dispatch other = fail ("unknown operations command: " ++ unwords other)
+
+-- | Show the roster this collection runs.
+agentList :: IO ()
+agentList = do
+  root <- getCurrentDirectory
+  roster <- readRoster root
+  mapM_ putStrLn roster
+
+-- | Add agents to the roster.
+--
+-- Adding a name does not create its lanes: those are made on demand when the
+-- agent first lands, and by gadget-init for gadgets that already exist. What it
+-- does do is bring the agent into every future amalgamation, which is what makes
+-- their work reach integration at all.
+agentAdd :: [String] -> IO ()
+agentAdd names
+  | null names = fail "agent-add expects at least one agent name"
+  | otherwise = do
+      root <- getCurrentDirectory
+      mapM_ (\name -> pure (cleanName name)) names
+      roster <- readRoster root
+      let added = [name | name <- names, name `notElem` roster]
+      writeRoster root (roster ++ added)
+      putStrLn ("agent-add: roster is now " ++ unwords (roster ++ added))
+
+-- | Remove agents from the roster.
+--
+-- The lane branches are left alone. Removing someone stops their lane being
+-- amalgamated into future landings, but does not discard work they already
+-- landed, and does not destroy the branch: deleting a lane is delete-agent-lane,
+-- deliberately a separate and more destructive act.
+agentRemove :: [String] -> IO ()
+agentRemove names
+  | null names = fail "agent-remove expects at least one agent name"
+  | otherwise = do
+      root <- getCurrentDirectory
+      roster <- readRoster root
+      let kept = [name | name <- roster, name `notElem` names]
+      when (null kept) (fail "refusing to empty the roster: at least one agent must remain")
+      writeRoster root kept
+      putStrLn ("agent-remove: roster is now " ++ unwords kept)
 
 -- Create or force-align one disposable gadget agent lane to current integration.
 ensureAgentLane :: String -> String -> String -> IO ()
@@ -271,7 +317,8 @@ gadgetInit gizmo gadget = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
   forceAlign root (integrationBranch gizmo gadget) mainRef
-  forM_ agents $ \a -> forceAlign root (gadgetAgentBranch gizmo gadget a) (targetRef gizmo gadget)
+  roster <- readRoster root
+  forM_ roster $ \a -> forceAlign root (gadgetAgentBranch gizmo gadget a) (targetRef gizmo gadget)
 
 gadgetLandJsonFile :: String -> String -> String -> FilePath -> IO ()
 gadgetLandJsonFile gizmo gadget agent file = do
@@ -1208,7 +1255,8 @@ amalgamateGadget argv gizmo gadget = do
   git_ root ["fetch", "-q", "--prune", "origin"]
   integrationStart <- commitOf root (targetRef gizmo gadget)
   let verifyCmd = option "--verify-command" argv
-  forM_ (parseAgents argv) $ \agent -> do
+  roster <- readRoster root
+  forM_ (parseAgents roster argv) $ \agent -> do
     let laneBranch = gadgetAgentBranch gizmo gadget agent
         laneRef = "origin/" ++ laneBranch
         integration = targetRef gizmo gadget
@@ -1240,9 +1288,9 @@ amalgamateGadget argv gizmo gadget = do
             git_ root ["fetch", "-q", "--prune", "origin"]
   integrationEnd <- commitOf root (targetRef gizmo gadget)
   when (integrationEnd /= integrationStart) $ do
-    openGadgetAcceptanceEpoch root gizmo gadget (parseAgents argv)
+    openGadgetAcceptanceEpoch root gizmo gadget (parseAgents roster argv)
     git_ root ["fetch", "-q", "--prune", "origin"]
-  forM_ agents $ \agent -> forceAlign root (gadgetAgentBranch gizmo gadget agent) (targetRef gizmo gadget)
+  forM_ roster $ \agent -> forceAlign root (gadgetAgentBranch gizmo gadget agent) (targetRef gizmo gadget)
   putStrLn "amalgamate-all complete"
 
 requireAmalgamatePush :: FilePath -> String -> String -> String -> String -> IO ()
@@ -1278,7 +1326,8 @@ openGadgetAcceptanceEpoch root gizmo gadget acceptedAgents = do
   let nextEpoch = maybe 1 ((+ 1) . parseNat) (oldIndex >>= firstNumberField "current_epoch")
   w <- worktree root ("acceptance" </> "gadget-" ++ gizmo ++ "-" ++ gadget) integration
   writeAcceptanceIndex w gizmo gadget nextEpoch requiredCommit now
-  forM_ agents $ \agent ->
+  roster <- readRoster root
+  forM_ roster $ \agent ->
     writeAcceptanceAgent w gizmo gadget agent nextEpoch requiredCommit now (agent `elem` acceptedAgents)
   git_ w ["add", "-A"]
   diff <- git w ["diff", "--cached", "--name-status"]
@@ -1390,7 +1439,8 @@ amalgamateRepo argv = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
   let verifyCmd = option "--verify-command" argv
-  forM_ (parseAgents argv) $ \agent -> do
+  roster <- readRoster root
+  forM_ (parseAgents roster argv) $ \agent -> do
     let branch = repoAgentBranch agent
         laneRef = "origin/" ++ branch
     exists <- refExists root laneRef
@@ -1419,7 +1469,8 @@ amalgamateRepo argv = do
             git_ w ["push", "-q", "origin", "HEAD:refs/heads/main"]
             removeWorktree root w
             git_ root ["fetch", "-q", "--prune", "origin"]
-  forM_ (parseAgents argv) $ \agent -> forceAlign root (repoAgentBranch agent) mainRef
+  roster <- readRoster root
+  forM_ (parseAgents roster argv) $ \agent -> forceAlign root (repoAgentBranch agent) mainRef
   putStrLn "amalgamate-all complete"
 
 applyReplayLedgers :: FilePath -> String -> String -> Maybe String -> IO ()

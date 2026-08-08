@@ -24,15 +24,49 @@ import System.FilePath
 import System.IO
 import System.Process
 
--- | The agent lanes this collection runs.
+-- | Where the agent roster is recorded.
 --
--- This is the real roster, not a reservation of names. Landing amalgamates
--- every lane in this list, and gadget initialisation creates one branch per
--- entry, so a speculative name costs a branch and an acceptance record on every
--- gadget for a lane nobody lands on. Add a name when someone actually starts
--- using it.
-agents :: [String]
-agents = ["ed", "edd"]
+-- The roster is governed rather than compiled in, so adding a colleague is a
+-- landing rather than a rebuild, and every machine working the same origin
+-- agrees on who exists. Landing amalgamates every lane on the roster, so a name
+-- here costs a branch and an acceptance record on every gadget: add one when
+-- someone starts using it, remove it when they stop.
+rosterRelPath :: FilePath
+rosterRelPath = "forks/agents"
+
+-- | The roster used when none has been recorded yet.
+defaultAgents :: [String]
+defaultAgents = ["ed", "edd"]
+
+-- | Read the roster from a collection.
+--
+-- One name per line, blanks and # comments ignored. A missing file means a
+-- collection that predates the roster, which falls back to the default rather
+-- than behaving as though nobody exists.
+readRoster :: FilePath -> IO [String]
+readRoster root = do
+  let path = root </> rosterRelPath
+  present <- doesFileExist path
+  if not present
+    then pure defaultAgents
+    else do
+      text <- readFile path
+      length text `seq` pure ()
+      let names = [trim line | line <- lines text, not (null (trim line)), not ("#" `isPrefixOf` trim line)]
+      pure (if null names then defaultAgents else nub names)
+
+writeRoster :: FilePath -> [String] -> IO ()
+writeRoster root names = do
+  let path = root </> rosterRelPath
+  createDirectoryIfMissing True (takeDirectory path)
+  writeFile
+    path
+    ( unlines
+        ( "# Agent lanes this collection runs. One name per line."
+            : "# Landing amalgamates every lane listed here."
+            : nub names
+        )
+    )
 
 mainRef :: String
 mainRef = "origin/main"
@@ -63,9 +97,10 @@ positionals (x : xs)
       (_ : rest) -> positionals rest
   | otherwise = x : positionals xs
 
-parseAgents :: [String] -> [String]
-parseAgents argv = case valuesAfter "--agents" argv of
-  [] -> agents
+-- | Agents named on the command line, or the whole roster when none are.
+parseAgents :: [String] -> [String] -> [String]
+parseAgents roster argv = case valuesAfter "--agents" argv of
+  [] -> roster
   xs -> xs
 
 valuesAfter :: String -> [String] -> [String]
