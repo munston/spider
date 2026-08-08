@@ -77,7 +77,7 @@ verifiedRoutes =
   [ VerifiedRoute
       { routeOption = "--list",
         routeArgs = [],
-        routePrecog = "\\s -> \"accelerator\" `isInfixOf` s && \"init\" `isInfixOf` s && \"advance\" `isInfixOf` s"
+        routePrecog = "\\s -> \"--list\" `isInfixOf` s && \"init\" `isInfixOf` s && \"advance\" `isInfixOf` s"
       },
     VerifiedRoute
       { routeOption = "source-check",
