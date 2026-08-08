@@ -1,0 +1,11 @@
+HTML_PATH: RobocopySnapshot.html
+TITLE: RobocopySnapshot
+
+--- TEXT ---
+RobocopySnapshotMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });robocopContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010RobocopySnapshotSynopsisdata RobocopyResult= RobocopySuccess { robocopyExitCode :: IntrobocopyStdout :: String }| RobocopyFailure { robocopyExitCode :: IntrobocopyStdout :: StringrobocopyStderr :: String }robocopy :: FilePath -> FilePath -> [String] -> IO RobocopyResultDocumentationdata RobocopyResult #Result of invoking robocopy.This is intentionally minimal for now; later iterations will expand it
+ to capture the richer information that robocopy reports (files copied,
+ skipped, mismatches, retry/abort conditions, etc.).ConstructorsRobocopySuccess&nbsp;FieldsrobocopyExitCode :: Int&nbsp;robocopyStdout :: String&nbsp;RobocopyFailure&nbsp;FieldsrobocopyExitCode :: Int&nbsp;robocopyStdout :: String&nbsp;robocopyStderr :: String&nbsp;InstancesInstances details Show RobocopyResult #&nbsp;Instance detailsDefined in RobocopySnapshot MethodsshowsPrec :: Int -> RobocopyResult -> ShowSshow :: RobocopyResult -> StringshowList :: [RobocopyResult] -> ShowS Eq RobocopyResult #&nbsp;Instance detailsDefined in RobocopySnapshot Methods(==) :: RobocopyResult -> RobocopyResult -> Bool(/=) :: RobocopyResult -> RobocopyResult -> Boolrobocopy :: FilePath -> FilePath -> [String] -> IO RobocopyResult #Invoke the Windows robocopy utility.Takes the source directory, destination directory, and any extra
+ command-line arguments (e.g. file patterns or flags like /E), and
+ returns a parsed RobocopyResult.Robocopy uses a bitmask exit code where values 0u20137 indicate
+ success of various kinds and values >=8 indicate at least one failure.Produced by Haddock version 2.29.2
+

@@ -1,0 +1,39 @@
+cabal-version: 3.0
+name: garrage
+version: 0.1.0.0
+build-type: Simple
+
+library
+  exposed-modules:
+      Garrage
+      Garrage.Descriptor
+      Garrage.Buttons
+      Garrage.Verification
+      Garrage.Check
+
+  hs-source-dirs:
+      lib
+  build-depends:
+      base >=4.14 && <5,
+      directory,
+      filepath,
+      text,
+      containers,
+      process,
+    folders
+
+  default-language: Haskell2010
+  ghc-options: -Wall
+
+executable garrage
+  main-is: Main.hs
+  hs-source-dirs: exe
+  build-depends:
+      base >=4.14 && <5,
+      garrage,
+      directory,
+      filepath,
+      process
+
+  default-language: Haskell2010
+  ghc-options: -Wall

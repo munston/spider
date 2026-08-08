@@ -1,0 +1,5 @@
+name: accelerator
+depends:
+exposes:
+  Accelerator
+garrage-is: Accelerator.go

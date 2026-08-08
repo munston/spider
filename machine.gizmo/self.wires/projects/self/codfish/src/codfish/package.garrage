@@ -1,0 +1,6 @@
+name: codfish
+depends:
+  wires
+exposes:
+  Codfish
+garrage-is: Codfish.go

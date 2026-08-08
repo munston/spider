@@ -1,0 +1,6 @@
+HTML_PATH: index.html
+TITLE: aws-host
+
+--- TEXT ---
+aws-hostMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });aws-hostContentsIndexaws-host&nbsp;Modulesaws-host-0.1.0.0&nbsp;AwsHost&nbsp;AwsSimpleInstanceManagerProduced by Haddock version 2.29.2
+

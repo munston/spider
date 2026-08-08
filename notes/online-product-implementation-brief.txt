@@ -1,0 +1,164 @@
+ONLINE PRODUCT IMPLEMENTATION BRIEF
+For the implementing agent. Issued by the user. Authoritative for the next
+stage of online product work; supersedes ad-hoc packaging and save decisions.
+
+The online product must let ordinary users run the llambda system on their own
+Windows machines without receiving the source tree. Two products stay separate.
+The site gizmo owns the public shell, installers, account identity, and static
+pages. The agent stack owns intelligence and the gremlins universe. The only
+legitimate attachment point between them is a signed Windows local connector
+listening on the loopback interface on the user's machine. The website never
+holds provider keys and never executes the agent stack in the cloud as the
+primary path. Source intellectual property is protected by shipping only
+binaries and runtime assets in the package, never the machine.gizmos
+repository. Encrypted save files protect the user's mutable universe state for
+backup and transfer. Those two protections must not be confused. Sealed saves
+are not a substitute for binary packaging, and binary packaging is not a
+substitute for encrypting the evaluation world.
+
+STAGE ONE - FREEZE THE PACKAGING CONTRACT
+
+Stage one is to freeze the packaging contract. The agent must produce a written
+package contents manifesto for the user product and then implement packaging so
+that the MSIX or MSI contains only the agreed sibling executables and the small
+runtime files they need. The minimum coherent set for running the system
+locally is the local connector executable, llambda-agent, gremlins, atlas, and
+nemotron, laid out as siblings so the connector can resolve them without a
+gizmo authority or a source tree. The package must not include source trees,
+dist-newstyle trees, notes, Elliot, forks ledgers, gadget authorities, or
+developer installer surfaces. Packaging scripts under the cloudflare wires
+already assert that the package does not distribute the source tree. The agent
+must make that assertion true in the actual package build, not only in prose.
+After packaging, a clean machine test must show that starting the connector
+creates or reuses a per-user configuration directory under the application data
+area for llambda, writes a minimal gremlin configuration that anchors
+evaluation at a local evaluation root beside that configuration, and reports
+health with agent and atlas availability when those siblings are present.
+Provider keys remain local to the connector process. No step of packaging may
+require the user to clone this repository.
+
+STAGE TWO - COMPLETE THE LOCAL RUNTIME PATH FOR PACKAGED BINARIES
+
+Stage two is to make the local runtime path complete for the packaged binaries.
+The connector already routes chat through llambda-agent chat so postal and
+universe semantics are not bypassed, routes REPL commands to llambda-agent
+verbatim, proxies atlas monitor routes, and provisions save keys through agent
+save routes. The agent must verify that with gremlins present as a sibling, the
+same evaluation root is used consistently for agent and gremlins operations,
+that universe status and related gremlins routes work through the agent surface
+the browser already drives, and that failure modes are explicit when a sibling
+is missing. The connector's ensure-universe-root behaviour must remain the sole
+way a packaged install obtains an evaluation root. Developers who still use
+installer.bat and a full source tree remain a separate audience and must not
+redefine the user package.
+
+STAGE THREE - PRODUCTIZE SEALED SAVE AS CONTINUITY
+
+Stage three is to productize sealed save as the continuity mechanism for the
+user's world. The gremlins save system already distinguishes a plaintext inner
+save format that archives evaluation ledgers from an outer sealed envelope that
+encrypts that archive under a per-account data key. The data key is wrapped
+under a process master key loaded from the environment or a configured file and
+is never written into the sealed file in plaintext. Site account tokens
+identify the account. The local connector provisions the wrapped data key
+through save-key-provision and never returns plaintext keys to the browser. The
+implementation agent must close the open product gaps without redesigning the
+crypto model.
+
+First, make sealed export the default user-facing export path and ensure import
+auto-detects sealed files and unseals when keys are available. Second, complete
+the account page and save-token client so that issue of a site account token
+and provision of a local wrapped data key are a reliable two-step flow against
+a running connector. Third, replace claim-only authentication patterns with
+real Firebase Admin verification for the save-token API when moving beyond
+development, and bind optional durable token storage to the intended Cloudflare
+KV binding if multi-device account recovery is required. Fourth, if any hosted
+service will store sealed blobs, plan a KMS-backed master key rather than a
+long-lived shared secret in plain environment variables on multi-tenant hosts.
+Fifth, never place the master key or plaintext data key in JavaScript, HTML, or
+the public package. Sixth, document the operator path as sign in, issue account
+token, provision local data key with the connector running and master key
+available to the agent process, export sealed save, and import sealed save on
+another machine only after the same account's wrapped key material is available
+again under the master key policy.
+
+STAGE FOUR - EXPAND THE WEB SHELL INTO A CONVERSATIONAL ENVIRONMENT
+
+Stage four is to expand the web shell so it is a conversational operating
+environment over the local universe rather than only a chat box. The conceptual
+site treatise requires a chat pane and a peripheral environment over one session
+state. Atlas monitor periphery already polls the connector. The agent should
+add periphery panels or pages that read world objects through the connector
+without inventing a second API surface unless necessary. Prefer driving existing
+llambda-agent and gremlins routes through the connector REPL or thin JSON
+wrappers that return structured text already produced by those tools. Priority
+surfaces are universe status, agents roster, workboard, treasury, market status,
+and save status. Chat remains natural language and command narrative. Periphery
+remains concrete objects.
+
+Commands that advance the universe must follow the current gremlins CLI
+contract. Universe tick takes no agent arguments. Universe auto takes only a
+tick count. Autonomy decide and act take no agent names because fair-share
+selects operators. The web and connector layers must not reintroduce agent
+counts or agent names as normal user controls for those routes.
+
+STAGE FIVE - OPTIONAL HOSTED SERVICES
+
+Stage five is optional hosted services that do not undo local-first execution.
+The site may continue to host static generation, installers, authentication, and
+account tokens. If cloud backup is added, only sealed ciphertext may leave the
+machine, and restore must still require legitimate key unwrap on a process that
+holds master key policy. Hosted multi-tenant intelligence execution is out of
+scope for the first complete user path unless the user later requests it. Token
+brokerage and atlas batching improvements remain valuable for cost and
+scheduling views but are not the packaging or save-critical path.
+
+STAGE SIX - VERIFICATION AND ACCEPTANCE
+
+Stage six is verification and acceptance. The agent must prove a clean-machine
+user journey in writing and with runnable checks where possible. Install the
+signed package without a source checkout. Start the connector and configure a
+provider key. Open the site chat page and obtain a healthy connector check. Send
+a chat message that exercises the agent path. Issue a site account token and
+provision a local data key. Export a sealed save and confirm the file is sealed
+format rather than a plaintext archive. Import that sealed save into a fresh
+evaluation root with keys available and confirm agents and ledgers round-trip.
+Confirm a sealed file cannot be usefully read without keys. Confirm the package
+tree contains no repository source. Confirm missing siblings produce clear
+connector errors rather than silent mock behaviour. Use the existing sealed
+roundtrip cog where it remains valid, and extend packaging or connector checks
+rather than inventing offline Nemotron modes.
+
+STAGE SEVEN - DOCUMENTATION
+
+Stage seven is documentation for operators and for future agents. Write short
+durable notes under the project notes area describing the package sibling list,
+the evaluation root location, the save-token and sealed-save flow, and the
+separation between source packaging and world encryption. Update site proforma
+install notes only if the install commands or package names change. Do not
+rewrite the site treatise. Do not collapse site gadgets into the agent stack
+authority. Do not edit installer.bat for product packaging. Do not use cabal run
+as the user runtime. Do not introduce import or export shielding. Do not mock
+Nemotron or sealed crypto. Prefer installer and onepush for builds of the tools
+being packaged, and package only their installed binaries into the user payload.
+
+ORDERING CONSTRAINTS
+
+Ordering constraints matter. Do not build large periphery UI before the package
+actually contains the binaries the UI assumes. Do not store user worlds in the
+cloud as plaintext while sealed export is unfinished. Do not put master keys in
+the browser to make demos easier. Do not encode the source tree into sealed
+saves as an intellectual property scheme. The correct sequence is package
+contract and binary install, local evaluation root and sibling resolution,
+sealed save as default continuity, then web periphery over that local world,
+then optional ciphertext backup and hardened multi-tenant key management.
+
+DEFINITION OF SUCCESS
+
+A user who has never seen this repository can install the Windows package, keep
+the connector open, use the website against loopback, run meaningful gremlins
+and agent work on their machine with their own provider key, and move or back up
+their universe only as sealed ciphertext under the account key model. The source
+tree remains off the user's machine. The browser never receives master or data
+keys. The site remains a shell. The agent stack remains local. That is the
+complete next-stage online system to implement.

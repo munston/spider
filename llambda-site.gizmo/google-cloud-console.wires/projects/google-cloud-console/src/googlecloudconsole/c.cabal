@@ -1,0 +1,48 @@
+cabal-version: 3.0
+name: c
+version: 0
+build-type: Simple
+
+library
+  exposed-modules:
+      GoogleCloudConsole
+  hs-source-dirs:
+      lib
+  build-depends:
+      base >=4.14 && <5
+    , directory
+    , filepath
+    , process
+    , text
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+executable googlecloudconsole
+  main-is:
+      Main.hs
+  hs-source-dirs:
+      exe
+  build-depends:
+      base >=4.14 && <5
+    , c
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+test-suite googlecloudconsole-cog
+  type:
+      exitcode-stdio-1.0
+  main-is:
+      CogMain.hs
+  hs-source-dirs:
+      cog
+  build-depends:
+      base >=4.14 && <5
+    , directory
+    , filepath
+    , c
+    , process >=1.6
+  default-language:
+      Haskell2010
+  ghc-options: -Wall

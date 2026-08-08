@@ -1,0 +1,41 @@
+cabal-version:      3.0
+name:               accelerator
+version:            0.1.0.0
+build-type:         Simple
+
+data-files:
+    forks/accelerators/lambdascript/core/lsc1.json
+  , forks/accelerators/lambdascript/core/lsc1_test.json
+  , projects/lambda-script/accelerators/haskell-migration.json
+
+library
+  exposed-modules:
+      Accelerator
+    , Accelerator.DexterPlan
+    , Accelerator.Runtime
+  other-modules:      Paths_accelerator
+  autogen-modules:    Paths_accelerator
+  hs-source-dirs:     lib
+  default-language:   Haskell2010
+  build-depends:
+      base >=4.14 && <5
+    , directory
+    , filepath
+    , time
+
+executable accelerator
+  main-is:          Main.hs
+  hs-source-dirs:   exe
+  default-language: Haskell2010
+  build-depends:
+      base >=4.14 && <5
+    , accelerator
+
+test-suite accelerator-cog
+  type:             exitcode-stdio-1.0
+  main-is:          CogMain.hs
+  hs-source-dirs:   cog
+  default-language: Haskell2010
+  build-depends:
+      base >=4.14 && <5
+    , accelerator

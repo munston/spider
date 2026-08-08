@@ -1,0 +1,31 @@
+cabal-version: 3.0
+name: llambda-builds
+version: 0.1.0.0
+build-type: Simple
+
+library
+  exposed-modules:
+      LlambdaBuilds
+  hs-source-dirs:
+      lib
+  build-depends:
+      base >=4.14 && <5
+    , directory
+    , filepath
+    , process
+    , elliot
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+executable llambda-builds
+  main-is:
+      Main.hs
+  hs-source-dirs:
+      exe
+  build-depends:
+      base >=4.14 && <5
+    , llambda-builds
+  default-language:
+      Haskell2010
+  ghc-options: -Wall

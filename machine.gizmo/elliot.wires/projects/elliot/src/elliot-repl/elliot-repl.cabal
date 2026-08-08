@@ -1,0 +1,16 @@
+cabal-version: 3.0
+name: elliot-repl
+version: 0.1.0.0
+build-type: Simple
+
+library
+  exposed-modules:
+      Elliot.Repl
+  hs-source-dirs:
+      lib
+  build-depends:
+      base >=4.14 && <5
+    , haskeline
+  default-language:
+      Haskell2010
+  ghc-options: -Wall

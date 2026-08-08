@@ -1,0 +1,4 @@
+name: llambda-micron
+projects-folder: projects
+bin-folder: bin
+wire-entry: llambda-micron

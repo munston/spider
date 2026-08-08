@@ -1,0 +1,152 @@
+stdout	Resolving dependencies...
+stdout	Build profile: -w ghc-9.6.7 -O1
+stdout	In order, the following will be built (use -v for more details):
+stdout	- folders-0.1.0.0 (lib) (first run)
+stdout	- garrage-0.1.0.0 (lib) (first run)
+stdout	- gofur-0.1.0.0 (lib) (first run)
+stdout	- wires-0.1.0.0 (lib) (first run)
+stdout	- codfish-0.1.0.0 (lib) (first run)
+stdout	- codfish-0.1.0.0 (exe:codfish) (first run)
+stdout	Configuring library for folders-0.1.0.0...
+stdout	Preprocessing library for folders-0.1.0.0...
+stdout	Building library for folders-0.1.0.0...
+stdout	[1 of 5] Compiling Folders.Project  ( lib\Folders\Project.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders\Project.o )
+stdout	[2 of 5] Compiling Folders.Routes   ( lib\Folders\Routes.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders\Routes.o )
+stdout	[3 of 5] Compiling Folders          ( lib\Folders.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders.o )
+stdout	[4 of 5] Compiling Folders.Shape    ( lib\Folders\Shape.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders\Shape.o )
+stdout	[5 of 5] Compiling Folders.StageLine ( lib\Folders\StageLine.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders\StageLine.o )
+stdout	Configuring library for garrage-0.1.0.0...
+stdout	Preprocessing library for garrage-0.1.0.0...
+stdout	Building library for garrage-0.1.0.0...
+stdout	[1 of 5] Compiling Garrage.Buttons  ( lib\Garrage\Buttons.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\garrage-0.1.0.0\build\Garrage\Buttons.o )
+stdout	[2 of 5] Compiling Garrage.Check    ( lib\Garrage\Check.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\garrage-0.1.0.0\build\Garrage\Check.o )
+stdout	[3 of 5] Compiling Garrage.Descriptor ( lib\Garrage\Descriptor.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\garrage-0.1.0.0\build\Garrage\Descriptor.o )
+stdout	[4 of 5] Compiling Garrage.Verification ( lib\Garrage\Verification.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\garrage-0.1.0.0\build\Garrage\Verification.o )
+stdout	[5 of 5] Compiling Garrage          ( lib\Garrage.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\garrage-0.1.0.0\build\Garrage.o )
+stdout	Configuring library for gofur-0.1.0.0...
+stdout	Preprocessing library for gofur-0.1.0.0...
+stdout	Building library for gofur-0.1.0.0...
+stdout	[1 of 7] Compiling Gofur.Alive      ( lib\Gofur\Alive.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gofur-0.1.0.0\build\Gofur\Alive.o )
+stdout	[2 of 7] Compiling Gofur.Codegen    ( lib\Gofur\Codegen.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gofur-0.1.0.0\build\Gofur\Codegen.o )
+stdout	[3 of 7] Compiling Gofur.Folders    ( lib\Gofur\Folders.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gofur-0.1.0.0\build\Gofur\Folders.o )
+stdout	[4 of 7] Compiling Gofur.Object     ( lib\Gofur\Object.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gofur-0.1.0.0\build\Gofur\Object.o )
+stdout	[5 of 7] Compiling Gofur.Verification ( lib\Gofur\Verification.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gofur-0.1.0.0\build\Gofur\Verification.o )
+stdout	[6 of 7] Compiling Gofur.Install    ( lib\Gofur\Install.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gofur-0.1.0.0\build\Gofur\Install.o )
+stdout	[7 of 7] Compiling Gofur            ( lib\Gofur.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gofur-0.1.0.0\build\Gofur.o )
+stdout	Configuring library for wires-0.1.0.0...
+stdout	Preprocessing library for wires-0.1.0.0...
+stdout	Building library for wires-0.1.0.0...
+stdout	[ 1 of 33] Compiling Wires.Alive      ( lib\Wires\Alive.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Alive.o )
+stdout	[ 2 of 33] Compiling Wires.Buttons    ( lib\Wires\Buttons.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Buttons.o )
+stdout	[ 3 of 33] Compiling Wires.CabalEmit  ( lib\Wires\CabalEmit.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\CabalEmit.o )
+stdout	[ 4 of 33] Compiling Wires.CodebaseSafety ( lib\Wires\CodebaseSafety.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\CodebaseSafety.o )
+stdout	[ 5 of 33] Compiling Wires.Extensions.Alive ( lib\Wires\Extensions\Alive.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Alive.o )
+stdout	[ 6 of 33] Compiling Wires.Extensions.Bolt ( lib\Wires\Extensions\Bolt.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Bolt.o )
+stdout	[ 7 of 33] Compiling Wires.Extensions.Button ( lib\Wires\Extensions\Button.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Button.o )
+stdout	[ 8 of 33] Compiling Wires.Extensions.ButtonSkip ( lib\Wires\Extensions\ButtonSkip.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\ButtonSkip.o )
+stdout	[ 9 of 33] Compiling Wires.Extensions.Buttons ( lib\Wires\Extensions\Buttons.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Buttons.o )
+stdout	[10 of 33] Compiling Wires.Extensions.Cabal ( lib\Wires\Extensions\Cabal.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Cabal.o )
+stdout	[11 of 33] Compiling Wires.Extensions.CabalProject ( lib\Wires\Extensions\CabalProject.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\CabalProject.o )
+stdout	[12 of 33] Compiling Wires.Extensions.Cog ( lib\Wires\Extensions\Cog.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Cog.o )
+stdout	[13 of 33] Compiling Wires.Extensions.Hs ( lib\Wires\Extensions\Hs.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Hs.o )
+stdout	[14 of 33] Compiling Wires.Extensions.Nut ( lib\Wires\Extensions\Nut.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Nut.o )
+stdout	[15 of 33] Compiling Wires.Extensions.Proposal ( lib\Wires\Extensions\Proposal.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Proposal.o )
+stdout	[16 of 33] Compiling Wires.Extensions.Snapshot ( lib\Wires\Extensions\Snapshot.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Snapshot.o )
+stdout	[17 of 33] Compiling Wires.Extensions.Version ( lib\Wires\Extensions\Version.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Version.o )
+stdout	[18 of 33] Compiling Wires.Extensions.Wire ( lib\Wires\Extensions\Wire.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\Wire.o )
+stdout	[19 of 33] Compiling Wires.Extensions.WireProject ( lib\Wires\Extensions\WireProject.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\WireProject.o )
+stdout	[20 of 33] Compiling Wires.HsParse    ( lib\Wires\HsParse.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\HsParse.o )
+stdout	[21 of 33] Compiling Wires.Object     ( lib\Wires\Object.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Object.o )
+stdout	[22 of 33] Compiling Wires.GofurAdvance ( lib\Wires\GofurAdvance.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\GofurAdvance.o )
+stdout	[23 of 33] Compiling Wires.Extensions.GofurCompat ( lib\Wires\Extensions\GofurCompat.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Extensions\GofurCompat.o )
+stdout	[24 of 33] Compiling Wires.Compact    ( lib\Wires\Compact.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Compact.o )
+stdout	[25 of 33] Compiling Wires.Check      ( lib\Wires\Check.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Check.o )
+stdout	[26 of 33] Compiling Wires.Cast       ( lib\Wires\Cast.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Cast.o )
+stdout	[27 of 33] Compiling Wires.Convert    ( lib\Wires\Convert.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Convert.o )
+stdout	[28 of 33] Compiling Wires.Build      ( lib\Wires\Build.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Build.o )
+stdout	[29 of 33] Compiling Wires.Project    ( lib\Wires\Project.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Project.o )
+stdout	[30 of 33] Compiling Wires.ShieldingScan ( lib\Wires\ShieldingScan.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\ShieldingScan.o )
+stdout	[31 of 33] Compiling Wires.Unregister ( lib\Wires\Unregister.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Unregister.o )
+stdout	[32 of 33] Compiling Wires            ( lib\Wires.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires.o )
+stdout	[33 of 33] Compiling Wires.Versioning ( lib\Wires\Versioning.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\build\Wires\Versioning.o )
+stdout	Configuring library for codfish-0.1.0.0...
+stdout	Preprocessing library for codfish-0.1.0.0...
+stdout	Building library for codfish-0.1.0.0...
+stdout	[1 of 1] Compiling Codfish          ( lib\Codfish.hs, dist-newstyle\build\x86_64-windows\ghc-9.6.7\codfish-0.1.0.0\build\Codfish.o )
+stdout	Configuring executable 'codfish' for codfish-0.1.0.0...
+stdout	Preprocessing executable 'codfish' for codfish-0.1.0.0...
+stdout	Building executable 'codfish' for codfish-0.1.0.0...
+stdout	[1 of 1] Compiling Main             ( exe\Main.hs, dist-newstyle\build\x86_64-windows\ghc-9.6.7\codfish-0.1.0.0\x\codfish\build\codfish\codfish-tmp\Main.o )
+stdout	[2 of 2] Linking dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\codfish-0.1.0.0\\x\\codfish\\build\\codfish\\codfish.exe
+stderr	Configuration is affected by the following files:
+stderr	- cabal.project
+stderr	Warning: The package list for 'hackage.haskell.org' is 69 days old.
+stderr	Run 'cabal update' to get the latest list of available packages.
+stderr	lib\Gofur\Folders.hs:3:1: warning: [-Wunused-imports]
+stderr	The import of `Folders.Shape' is redundant
+stderr	except perhaps to import instances from `Folders.Shape'
+stderr	To import instances alone, use: import Folders.Shape()
+stderr	|
+stderr	3 | import Folders.Shape
+stderr	| ^^^^^^^^^^^^^^^^^^^^
+stderr	lib\Gofur\Object.hs:10:1: warning: [-Wunused-imports]
+stderr	The import of `System.FilePath' is redundant
+stderr	except perhaps to import instances from `System.FilePath'
+stderr	To import instances alone, use: import System.FilePath()
+stderr	|
+stderr	10 | import System.FilePath
+stderr	| ^^^^^^^^^^^^^^^^^^^^^^
+stderr	lib\Wires\Alive.hs:3:1: warning: [-Wunused-imports]
+stderr	The import of `Gofur.Alive' is redundant
+stderr	except perhaps to import instances from `Gofur.Alive'
+stderr	To import instances alone, use: import Gofur.Alive()
+stderr	|
+stderr	3 | import Gofur.Alive
+stderr	| ^^^^^^^^^^^^^^^^^^
+stderr	lib\Wires\HsParse.hs:131:11: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `tail' shadows the existing binding
+stderr	imported from `Data.List' at lib\Wires\HsParse.hs:5:1-16
+stderr	(and originally defined in `GHC.List')
+stderr	|
+stderr	131 |           tail = dropWhile isSpace rest
+stderr	|           ^^^^
+stderr	lib\Wires\Extensions\GofurCompat.hs:12:1: warning: [-Wunused-imports]
+stderr	The import of `System.FilePath' is redundant
+stderr	except perhaps to import instances from `System.FilePath'
+stderr	To import instances alone, use: import System.FilePath()
+stderr	|
+stderr	12 | import System.FilePath
+stderr	| ^^^^^^^^^^^^^^^^^^^^^^
+stderr	lib\Wires\Compact.hs:31:19: warning: [-Wunused-matches]
+stderr	Defined but not used: `root'
+stderr	|
+stderr	31 | writeGofurPackage root package = do
+stderr	|                   ^^^^
+stderr	lib\Wires\Compact.hs:31:24: warning: [-Wunused-matches]
+stderr	Defined but not used: `package'
+stderr	|
+stderr	31 | writeGofurPackage root package = do
+stderr	|                        ^^^^^^^
+stderr	lib\Wires\Compact.hs:39:21: warning: [-Wunused-matches]
+stderr	Defined but not used: `root'
+stderr	|
+stderr	39 | writeGarragePackage root package = do
+stderr	|                     ^^^^
+stderr	lib\Wires\Compact.hs:39:26: warning: [-Wunused-matches]
+stderr	Defined but not used: `package'
+stderr	|
+stderr	39 | writeGarragePackage root package = do
+stderr	|                          ^^^^^^^
+stderr	lib\Wires\Check.hs:341:7: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `packageDir' shadows the existing binding
+stderr	defined at lib\Wires\Check.hs:60:7
+stderr	|
+stderr	341 |   let packageDir = root </> "projects" </> normalise relativePath
+stderr	|       ^^^^^^^^^^
+stderr	lib\Wires\Unregister.hs:5:1: warning: [-Wunused-imports]
+stderr	The import of `System.FilePath' is redundant
+stderr	except perhaps to import instances from `System.FilePath'
+stderr	To import instances alone, use: import System.FilePath()
+stderr	|
+stderr	5 | import System.FilePath
+stderr	| ^^^^^^^^^^^^^^^^^^^^^^

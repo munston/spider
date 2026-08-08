@@ -1,0 +1,10 @@
+$ErrorActionPreference = 'Stop'
+$name = 'Web chat interface'
+Write-Host "llambda.net installer channel: $name (web-chat)"
+Write-Host ''
+Write-Host 'The web chat connector must be installed from the signed Windows MSIX package.'
+Write-Host 'Download: https://llambda.net/install/llambda-local-connector.msix'
+Write-Host ''
+Write-Host 'The MSIX package contains the connector binary/runtime assets only. It does not distribute the source tree.'
+Write-Host 'Package creation uses the Windows SDK MakeAppx.exe and SignTool.exe tools.'
+Write-Host 'After installation, configure your own Nemotron API key in the local connector.'

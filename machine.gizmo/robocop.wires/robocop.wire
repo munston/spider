@@ -1,0 +1,4 @@
+name: robocop
+projects-folder: projects
+bin-folder: bin
+wire-entry: robocop

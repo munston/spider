@@ -1,0 +1,61 @@
+gizmo llambda-site
+
+use-gizmo machine path=../machine.gizmo/machine.gadgets
+
+# division: op=merge-gadget source=aws-host.gizmo gadget=aws-host
+# merged gadget aws-host from aws-host.gizmo
+gadget aws-host root=aws-host.wires cabal=aws-host.wires/projects/cabal.project
+expose-lib aws-host aws-host path=aws-host.wires/projects/aws-host/aws-host
+expose-lib aws-host ssh-access-interface path=aws-host.wires/projects/aws-host/server
+expose-lib aws-host daemon-transport-verification path=aws-host.wires/projects/aws-host/transport-tcp
+expose-bin aws-host aws-host path=aws-host.wires/bin
+expose-bin aws-host daemon-transport-verification path=aws-host.wires/bin
+expose-bin aws-host llambda-local-connector path=aws-host.wires/bin
+junction aws-host machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction aws-host machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+
+# llambda-micron is the minimal frontend the Windows connector ships. Elliot is
+# taken as a library, never as a program: the MSIX carries micron and the
+# connector only. The junctions below are the whole of Elliot's library closure
+# -- elliot needs folders, elliot-repl and robocop, and robocop needs folders --
+# so libs= here is dependency-complete and the solver has every path it needs.
+gadget llambda-micron root=llambda-micron.wires cabal=llambda-micron.wires/projects/cabal.project
+expose-bin llambda-micron llambda-micron path=llambda-micron.wires/bin
+# Micron links the toolset rather than shelling out to it. Nothing vended as a
+# program here cannot also be vended as a library, so micron takes libs and
+# needs no executables at run time: that is what lets the MSIX carry micron and
+# the connector alone and still have micron's commands work.
+junction llambda-micron machine:elliot libs=elliot,elliot-repl
+junction llambda-micron machine:robocop libs=robocop
+junction llambda-micron machine:self libs=folders,wires,garrage,gofur bins=buttons,wires,garrage,gofur,codfish
+junction llambda-micron machine:gizmos-and-gadgets libs=gizmo-runtime,operations-hs bins=operations-hs,gizmo-runtime,merlin
+
+# llambda-builds owns site deployment and management. Site shipping cannot be an
+# Elliot operation, because Elliot is the machine layer and must not know a
+# product: this package holds the generated site paths and passes them into
+# Elliot's shipping mechanism. It also junctions google-cloud-console so the
+# site generator is vendored beside it rather than run out of a build directory.
+gadget llambda-builds root=llambda-builds.wires cabal=llambda-builds.wires/projects/cabal.project
+expose-bin llambda-builds llambda-builds path=llambda-builds.wires/bin
+junction llambda-builds machine:elliot libs=elliot,elliot-repl
+junction llambda-builds machine:robocop libs=robocop
+junction llambda-builds machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction llambda-builds machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+junction llambda-builds google-cloud-console bins=googlecloudconsole
+
+# division: op=merge-gadget source=cloudflare.gizmo gadget=cloudflare
+# merged gadget cloudflare from cloudflare.gizmo
+gadget cloudflare root=cloudflare.wires cabal=cloudflare.wires/projects/cabal.project
+expose-lib cloudflare cloudflare path=cloudflare.wires/projects/cloudflare/src/cloudflare
+expose-bin cloudflare cloudflare path=cloudflare.wires/bin
+junction cloudflare machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction cloudflare machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+
+# division: op=merge-gadget source=google-cloud-console.gizmo gadget=google-cloud-console
+# merged gadget google-cloud-console from google-cloud-console.gizmo
+gadget google-cloud-console root=google-cloud-console.wires cabal=google-cloud-console.wires/projects/cabal.project
+expose-lib google-cloud-console googlecloudconsole path=google-cloud-console.wires/projects/google-cloud-console/src/googlecloudconsole
+expose-bin google-cloud-console googlecloudconsole path=google-cloud-console.wires/bin
+junction google-cloud-console machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction google-cloud-console machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+

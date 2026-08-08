@@ -1,0 +1,192 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+module DownloadWatcher where
+
+import Control.Concurrent
+import Control.Exception
+import Control.Monad
+import Data.Aeson
+import Data.Aeson.Types (Parser)
+import qualified Data.Aeson.Key as Key
+import qualified Data.Aeson.KeyMap as KeyMap
+import qualified Data.ByteString as BS
+import qualified Data.ByteString.Lazy as BL
+import Data.Char
+import Data.List
+import qualified Data.Map.Strict as Map
+import Data.Time.Clock
+import qualified Collections
+import qualified Landing
+import System.Directory
+import System.Environment
+import System.FilePath
+
+data Target = Target String String String String
+data Envelope = Envelope String String String Target Value
+data Authorization = Authorization String String
+
+instance FromJSON Authorization where
+  parseJSON = withObject "Authorization" $ \o ->
+    Authorization <$> o .: "interaction_id" <*> o .: "authorization"
+
+instance ToJSON Authorization where
+  toJSON (Authorization interaction token) = object ["interaction_id" .= interaction, "authorization" .= token]
+
+instance FromJSON Envelope where
+  parseJSON = withObject "LLAMBDA_DOWNLOAD_PATCH_V1" $ \o -> do
+    rejectUnknown ["schema", "interaction_id", "patch_id", "authorization", "target", "patch"] o
+    schema <- o .: "schema"
+    when (schema /= ("LLAMBDA_DOWNLOAD_PATCH_V1" :: String)) (fail "unsupported envelope schema")
+    interaction <- o .: "interaction_id"
+    patchId <- o .: "patch_id"
+    authorization <- o .: "authorization"
+    target <- o .: "target" >>= parseTarget
+    patch <- o .: "patch"
+    validatePatch target patch
+    unless (validSymbol interaction && validSymbol patchId && length authorization >= 32 && length authorization <= 256) (fail "invalid interaction, patch id, or authorization")
+    pure (Envelope interaction patchId authorization target patch)
+
+parseTarget :: Value -> Parser Target
+parseTarget = withObject "target" $ \o -> do
+  rejectUnknown ["collection", "gizmo", "gadget", "agent"] o
+  target@(Target collection gizmo gadget agent) <- Target <$> o .: "collection" <*> o .: "gizmo" <*> o .: "gadget" <*> o .: "agent"
+  unless (all validSymbol [collection, gizmo, gadget, agent]) (fail "invalid symbolic target")
+  pure target
+
+validatePatch :: Target -> Value -> Parser ()
+validatePatch (Target _ _ _ agent) = withObject "patch" $ \o -> do
+  rejectUnknown ["format", "agent", "title", "semantic", "files"] o
+  schema <- o .: "format"
+  patchAgent <- o .: "agent"
+  unless (schema == ("LS_FORK_JSON_PATCH_V1" :: String) && patchAgent == agent) (fail "patch schema or agent does not match envelope")
+  files <- o .: "files" :: Parser [Value]
+  when (length files > 200) (fail "too many patch files")
+  mapM_ validateFile files
+
+validateFile :: Value -> Parser ()
+validateFile = withObject "patch file" $ \o -> do
+  rejectUnknown ["op", "path", "content"] o
+  operation <- o .: "op" :: Parser String
+  path <- o .: "path" :: Parser String
+  unless (operation `elem` ["upsert", "delete"] && not (null path) && length path <= 512) (fail "invalid patch file operation or path")
+  content <- o .:? "content" .!= ("" :: String)
+  when (length content > 512 * 1024) (fail "patch file content exceeds 512 KiB")
+
+rejectUnknown :: [String] -> Object -> Parser ()
+rejectUnknown allowedFields object =
+  case [Key.toString key | key <- KeyMap.keys object, Key.toString key `notElem` allowedFields] of
+    [] -> pure ()
+    unknown -> fail ("unknown fields: " ++ intercalate ", " unknown)
+
+validSymbol :: String -> Bool
+validSymbol value = not (null value) && length value <= 128 && all (\c -> isAlphaNum c || c `elem` ("-_" :: String)) value
+
+authorizationsPath :: IO FilePath
+authorizationsPath = do
+  dir <- getXdgDirectory XdgConfig "llambda"
+  pure (dir </> "interaction-authorizations.jsonl")
+
+registerAuthorizationBody :: BS.ByteString -> IO (Either String ())
+registerAuthorizationBody body =
+  case eitherDecodeStrict' body of
+    Left problem -> pure (Left problem)
+    Right authorization@(Authorization interaction token)
+      | not (validSymbol interaction) || length token < 32 || length token > 256 -> pure (Left "invalid authorization")
+      | otherwise -> do
+          path <- authorizationsPath
+          createDirectoryIfMissing True (takeDirectory path)
+          existing <- readAuthorizations
+          let kept = [entry | entry@(Authorization other _) <- existing, other /= interaction]
+          writeFile path (unlines [showJson entry | entry <- kept ++ [authorization]])
+          pure (Right ())
+
+readAuthorizations :: IO [Authorization]
+readAuthorizations = do
+  path <- authorizationsPath
+  present <- doesFileExist path
+  if not present then pure [] else do
+    text <- readFile path
+    length text `seq` pure [entry | line <- lines text, Just entry <- [decodeStrict' (ascii line)]]
+
+authorized :: String -> String -> IO Bool
+authorized interaction token = do
+  entries <- readAuthorizations
+  pure (any (\(Authorization expected supplied) -> expected == interaction && supplied == token) entries)
+
+watchDownloads :: IO ()
+watchDownloads = do
+  downloads <- downloadsDirectory
+  createDirectoryIfMissing True downloads
+  baseline <- downloadSnapshot downloads
+  watchLoop downloads baseline
+
+type DownloadStamp = (Integer, UTCTime)
+
+watchLoop :: FilePath -> Map.Map FilePath DownloadStamp -> IO ()
+watchLoop downloads known = do
+  threadDelay 2000000
+  current <- downloadSnapshot downloads
+  let candidates = [path | (path, stamp) <- Map.toList current, Map.lookup path known /= Just stamp]
+  completed <- filterM processSafely candidates
+  latest <- downloadSnapshot downloads
+  let retained = Map.intersection known latest
+      next = foldl' (\seen path -> maybe seen (\stamp -> Map.insert path stamp seen) (Map.lookup path latest)) retained completed
+  watchLoop downloads next
+
+downloadSnapshot :: FilePath -> IO (Map.Map FilePath DownloadStamp)
+downloadSnapshot downloads = do
+  names <- listDirectory downloads
+  pairs <- mapM stamp [downloads </> name | name <- names, map toLower (takeExtension name) == ".json"]
+  pure (Map.fromList [entry | Just entry <- pairs])
+  where
+    stamp path = do
+      outcome <- try ((,) path <$> ((,) <$> getFileSize path <*> getModificationTime path)) :: IO (Either SomeException (FilePath, DownloadStamp))
+      pure (either (const Nothing) Just outcome)
+
+downloadsDirectory :: IO FilePath
+downloadsDirectory = do
+  override <- lookupEnv "LLAMBDA_DOWNLOADS_DIR"
+  case override of
+    Just path | not (null path) -> canonicalizePath path
+    _ -> (</> "Downloads") <$> getHomeDirectory
+
+processSafely :: FilePath -> IO Bool
+processSafely path = do
+  outcome <- try (processFile path) :: IO (Either SomeException ())
+  case outcome of
+    Left problem
+      | "patch download is not stable yet" `isInfixOf` show problem -> pure False
+      | otherwise -> putStrLn ("download patch refused: " ++ takeFileName path ++ ": " ++ show problem) >> pure True
+    Right () -> pure True
+
+processFile :: FilePath -> IO ()
+processFile path = do
+  size <- getFileSize path
+  when (size > 1024 * 1024) (fail "patch envelope exceeds 1 MiB")
+  threadDelay 500000
+  stableSize <- getFileSize path
+  when (stableSize /= size) (fail "patch download is not stable yet")
+  decoded <- eitherDecodeFileStrict' path
+  Envelope interaction patchId token (Target collection gizmo gadget agent) patch <- either fail pure decoded
+  allowed <- authorized interaction token
+  unless allowed (void (Landing.recordDownloadedFailure interaction patchId collection (gizmo ++ "/" ++ gadget) agent [] "interaction authorization refused") >> fail "interaction authorization refused")
+  resolved <- Collections.resolveCollection collection
+  case resolved of
+    Left problem -> void (Landing.recordDownloadedFailure interaction patchId collection (gizmo ++ "/" ++ gadget) agent [] problem)
+    Right root -> do
+      localPatch <- extractedPatchPath patchId
+      BL.writeFile localPatch (encode patch)
+      void (Landing.landDownloadedPatch interaction patchId collection root gizmo gadget agent localPatch)
+
+extractedPatchPath :: String -> IO FilePath
+extractedPatchPath patchId = do
+  dir <- getXdgDirectory XdgConfig "llambda"
+  let patchDir = dir </> "downloaded-patches"
+  createDirectoryIfMissing True patchDir
+  pure (patchDir </> patchId <.> "json")
+
+showJson :: ToJSON a => a -> String
+showJson = map (chr . fromIntegral) . BS.unpack . BL.toStrict . encode
+
+ascii :: String -> BS.ByteString
+ascii = BS.pack . map (fromIntegral . ord)

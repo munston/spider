@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Foxhub</title>
+  <link rel="stylesheet" href="/static/site.css?v=20260724-connector">
+</head>
+<body>
+<main>
+  <p><a href="/downloads.html">Downloads</a></p>
+  <h1>Foxhub</h1>
+  <p class="lede">A local and web project portal for offline repositories, lanes, and Forks workflows.</p>
+  <figure class="product-hero">
+    <img src="/static/images/foxhub.png" alt="Foxhub product illustration">
+  </figure>
+  <section class="install-panel">
+    <div class="product-header">
+      <h2>Install</h2>
+      <span class="badge">Local forge</span>
+    </div>
+    <p>Installs the local repository portal needed for offline Gizmos and Gadgets workflows.</p>
+    <div class="command-row">
+      <textarea id="install-foxhub" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/foxhub.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-foxhub" aria-label="Copy command">Copy</button>
+    </div>
+    <h3>Expanded commands</h3>
+    <div class="command-group">
+      <p class="command-label">Bootstrap</p>
+    <div class="command-row">
+      <textarea id="cmd-bootstrap" class="command-text" readonly spellcheck="false">irm https://llambda.net/install.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-bootstrap" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Install</p>
+    <div class="command-row">
+      <textarea id="cmd-install" class="command-text" readonly spellcheck="false">llambda install foxhub</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-install" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Start local portal</p>
+    <div class="command-row">
+      <textarea id="cmd-start-local-portal" class="command-text" readonly spellcheck="false">foxhub serve</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-start-local-portal" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Open</p>
+    <div class="command-row">
+      <textarea id="cmd-open" class="command-text" readonly spellcheck="false">foxhub open</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-open" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+  </section>
+  <section class="install-panel">
+    <h2>What this provides</h2>
+    <ul class="plain-list">
+      <li>Locally runnable project portal.</li>
+      <li>Offline repository and lane management.</li>
+      <li>Least-sufficient interface for project history and Forks.</li>
+    </ul>
+  </section>
+  <section class="install-panel">
+    <h2>Current packaging state</h2>
+    <p>The site page is the public product surface; the executable/service packaging is still being connected.</p>
+  </section>
+</main>
+  <script src="/static/downloads.js?v=20260616-products"></script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+-- generated-by: garrage create
+-- External Wires/Gizmos dependencies are supplied by the containing
+-- .gadgets junction context, not by housed ../self paths.
+packages:
+  src/gizmo-runtime

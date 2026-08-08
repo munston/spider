@@ -1,0 +1,1 @@
+("C:\\Users\\guyas\\Desktop\\my_code\\aws-host\\bin\\aws-host-cli.exe","remote-buttons-env demo /home/ec2-user/aws-host-deploy/aws-host/aws-host/button-bundles/remote-node-cleanup SWIFTS_TARGET_NODE=swifts-next SWIFTS_CLEANUP_ACTION=terminate-node")

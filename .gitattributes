@@ -1,0 +1,21 @@
+# Line endings are never rewritten by Git in this collection.
+#
+# This tree is written by two toolchains at once. The wires generators, the
+# .bat endpoints and the .gadgets authority are Windows-native and CRLF; the
+# Haskell sources and the .sh endpoints are LF. Both are correct, and a file's
+# ending is a property of the tool that owns it, not of the checkout.
+#
+# "-text" tells Git to treat every path as binary for the purposes of end-of-line
+# conversion: bytes are stored and restored exactly as written. Nothing is
+# normalised on commit, nothing is converted on checkout, and no diff ever
+# consists of an invisible ending change.
+#
+# The alternative -- "* text=auto" with per-extension eol rules -- would rewrite
+# the endings of files that are currently correct the first time anyone commits,
+# which is the exact churn this is here to prevent.
+#
+# Writing new files: Robocop.ReadWriteAndType carries a file's form through a
+# read/write round trip, and newlineForPath picks the form for a file being
+# created (.bat/.cmd/.ps1 CRLF, everything else LF). Use it rather than deciding
+# per call site.
+* -text

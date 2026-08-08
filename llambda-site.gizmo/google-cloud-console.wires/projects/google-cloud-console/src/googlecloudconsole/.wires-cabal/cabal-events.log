@@ -1,0 +1,9 @@
+wires:cabal:begin:build-only
+wires:cabal:resolving
+wires:cabal:up-to-date
+wires:cabal:noise	Configuration is affected by the following files:
+wires:cabal:noise	- cabal.project
+wires:cabal:warning	cabal|The package list for 'hackage.haskell.org' is 69 days old.
+wires:cabal:noise	Run 'cabal update' to get the latest list of available packages.
+wires:cabal:unclassified:3
+wires:cabal:end:0

@@ -1,0 +1,747 @@
+LLAMBDA-SITE:
+A CONCEPTUAL TREATISE ON THE CHAT PANE, THE PERIPHERAL OPERATING ENVIRONMENT,
+AND THE UNIFICATION OF PUBLIC, INTERACTIVE, AND TECHNICAL SURFACES
+
+Introduction
+
+The llambda site should not be conceived as a conventional website with a homepage, a set of static product pages, and an independently designed application hidden behind authentication. Nor should it be conceived merely as a chat interface, a browser-based terminal, a documentation portal, or an account-management system. Its correct abstraction is a unified conversational operating environment in which public explanation, interactive use, technical operation, evidence, and system governance are presented as different views of the same underlying objects.
+
+This conclusion follows from comparison with several contemporary interface families.
+
+Claude’s main application demonstrates the value of a stable conversational workspace organized around one dominant action: entering a prompt. Its principal strength is not decorative styling, but the disciplined reduction of entry complexity. The interface presents a persistent shell, a stable conversation surface, a composer, and a small number of contextual controls. It assumes that the user’s first need is to begin working.
+
+Grok Build contributes a different lesson. It treats execution as a visible process. Plans, commands, tools, files, subagents, permissions, status, and verification become inspectable rather than remaining hidden behind the model’s prose. Its terminal-first interface is denser than Claude’s, but it reveals the operational grammar of agentic work. It shows that a serious system cannot be represented solely as a sequence of conversational messages when the system itself is performing structured work.
+
+Anthropic’s model and research pages contribute a third principle. Their restrained editorial layouts distinguish model identity, availability, safeguards, benchmarks, release history, and institutional context. They show how complex capabilities can be documented through stable dossiers and chronological announcements without forcing every detail into the primary workspace.
+
+The current llambda site, by contrast, separates its root page, Playground, downloads, login, and other facilities too sharply. The root behaves as a sparse index. The Playground behaves as a dense form. Downloads behaves as a long catalogue. These surfaces do not yet express one shared system. The site’s conceptual richness exists in the project architecture, but the website does not yet materialize that architecture coherently.
+
+The purpose of this treatise is to define the abstract structure through which llambda-site should be implemented. The emphasis is particularly on the relation between two coequal regions: the chat pane and the peripheral environment.
+
+The chat pane is the conversational control surface. The peripheral environment is the operational and material context surrounding the conversation. Together, they form the central abstraction of llambda-site.
+
+1. The Fundamental Site Abstraction
+
+The site should be understood as:
+
+    llambda-site
+        = conversational surface
+        + peripheral operating environment
+        + shared site shell
+        + public explanatory system
+        + canonical technical objects
+
+The chat pane and the peripheral environment are not independent applications placed beside one another. They are two views over the same session state.
+
+The chat pane handles user intent, natural-language instruction, clarification, system responses, progress reporting, summaries, decisions, and requests for revision.
+
+The peripheral environment handles files, artefacts, projects, agents, models, contracts, plans, execution traces, commands, diffs, verification, evidence, account state, provider state, cost, and system status.
+
+The relation between the two can be stated simply:
+
+    chat describes and commands
+    environment displays and contains
+
+The user speaks through the chat pane. The system’s actual objects appear in the peripheral environment. The conversation may refer to those objects, manipulate them, compare them, approve them, reject them, or request further work upon them.
+
+This distinction prevents two common interface failures.
+
+The first failure is to overload the chat transcript with every technical detail. When commands, file contents, logs, patches, benchmark results, and execution metadata are rendered as ordinary messages, the conversation becomes unreadable and the user loses track of the task.
+
+The second failure is to separate the operational environment so completely that the user must manually translate between the chat and the interface. If a file, trace, or result visible in the environment is not understood by the chat as current context, the user must repeatedly identify it. The interface becomes fragmented.
+
+The correct design preserves separation of representation while maintaining unity of state.
+
+2. The Site as a Continuous Product Surface
+
+The site should express several modes, but these modes should remain continuous.
+
+The broad structure is:
+
+    public explanation
+        ↓
+    account and access
+        ↓
+    interactive workspace
+        ↓
+    execution and verification
+        ↓
+    technical documentation and evidence
+
+These are not isolated destinations. They form a progression.
+
+A public visitor may first encounter a concise explanation of llambda and a visible task composer. The composer establishes that llambda is something to use, not merely something to read about. If execution requires authentication, sign-in becomes a transition in the task flow rather than the sole purpose of the homepage.
+
+Once signed in, the user enters the workspace. The same visual and conceptual language persists. The conversation begins. The peripheral environment becomes active as files, artefacts, traces, or project context are created.
+
+When the user wishes to understand a component in greater depth, the site can open a stable dossier for Atlas, Dexter, Elliot, Gremlin, llambda-agent, ollambda, Wires, Gizmos and Gadgets, or another subsystem. These dossiers should inherit the editorial clarity of Anthropic’s model pages while remaining connected to the application shell.
+
+When an execution produces an important implementation report, release note, benchmark, or technical finding, the result can be published through a long-form editorial page. Again, this is not a separate site. It is another representation of canonical llambda objects.
+
+The implementation objective is therefore continuity rather than visual uniformity. Public pages may be spacious and editorial. Workspace pages may be denser and task-oriented. Execution views may be highly technical. Yet the same typography, component grammar, object identities, navigation structure, and status language should persist across them.
+
+3. The Shared Site Shell
+
+The shared shell gives the entire system continuity.
+
+A desktop arrangement may be represented as:
+
+    ┌────────────────────────────────────────────────────────────────────┐
+    │ llambda   project   provider   connection   balance   account      │
+    ├───────────────┬──────────────────────────┬─────────────────────────┤
+    │ Navigation    │ Chat pane                │ Peripheral environment  │
+    │               │                          │                         │
+    │ New session   │ conversation transcript  │ current context         │
+    │ Sessions      │                          │ files                   │
+    │ Projects      │ progress and questions   │ artefacts               │
+    │ Playground    │                          │ execution               │
+    │ Agents        │ prompt composer          │ evidence                │
+    │ Models        │                          │ configuration           │
+    │ Downloads     │                          │                         │
+    │ Documentation │                          │                         │
+    └───────────────┴──────────────────────────┴─────────────────────────┘
+
+The shell contains three structural regions.
+
+The left region is global navigation. It establishes the user’s location in the product and provides stable access to sessions, projects, Playground, agents, models, downloads, documentation, and account facilities.
+
+The centre is the chat pane. It is the persistent conversational channel.
+
+The right is the peripheral environment. It is context-sensitive and changes according to the current task.
+
+The top bar carries global state that should remain visible but restrained: current project, active provider or model, connection state, account balance, account identity, and possibly the current branch or workspace.
+
+The shell should not become an administrative dashboard. Its purpose is orientation and continuity. Each visible element must correspond to state that can materially affect the work.
+
+4. The Chat Pane
+
+The chat pane is the stable conversational surface of llambda-site.
+
+Its primary components are the transcript, message composer, context indicators, progress summaries, action references, and object references.
+
+The transcript should remain focused on meaningful conversational events: user instructions, model responses, clarification questions, compact progress reports, final summaries, decisions, approvals, and errors that require user attention.
+
+It should not contain complete raw traces unless the user explicitly requests them. Detailed execution belongs in the peripheral environment.
+
+The composer should support more than plain text without becoming visually overloaded. Its secondary controls may include model or provider, operating mode, project, agent arrangement, contract, attachments, tools, execution depth, and cost or resource policy.
+
+These controls should follow progressive disclosure. The initial state should remain simple. Advanced settings should become visible when the task or user preference makes them relevant.
+
+A useful abstraction is:
+
+    Composer
+        = prompt
+        + context references
+        + optional execution settings
+        + submission action
+
+The composer should be aware of current peripheral selections. If a user selects a file, artefact, execution step, agent, or benchmark result, the composer should indicate that the object is now in context.
+
+For example:
+
+    Current context:
+    machine.gizmos/package.yaml
+    Atlas execution 11851007
+    governed-implementation/1
+
+This explicit context indicator prevents ambiguity. It also makes the relationship between natural-language instruction and operational object precise.
+
+Messages themselves should be able to refer to canonical objects. A response such as “I changed three files” should not merely contain file names as plain text. Each file should be represented by a link or object reference that opens the corresponding view in the peripheral environment.
+
+Conceptually:
+
+    MessagePart
+        = Text
+        | ObjectReference
+        | ActionReference
+        | EvidenceReference
+        | StatusReference
+
+This allows the transcript to remain concise while preserving deep inspectability.
+
+5. The Peripheral Operating Environment
+
+The peripheral environment is the defining difference between a simple chatbot and llambda-site.
+
+It is not one fixed panel. It is a host for interchangeable operational views.
+
+Conceptually:
+
+    PeripheralEnvironment
+        = EmptyContext
+        | FileView
+        | ArtefactView
+        | ProjectView
+        | ExecutionView
+        | AgentView
+        | PlaygroundView
+        | EvidenceView
+        | AccountView
+        | DocumentationView
+
+The environment should have a compact, stable category structure such as Context, Files, Artefacts, Execution, and Evidence.
+
+These categories should remain consistent even as the objects within them change.
+
+The environment is contextual. When the conversation begins without attached material, it may display recent projects, provider availability, current account balance, active jobs, or suggested operations. When the system creates an artefact, the environment may automatically open the artefact view. When execution begins, it may show a live execution summary. When the user selects a file, it becomes a file viewer or editor.
+
+The environment should never feel arbitrary. Every automatic change should correspond to a clear task event.
+
+The peripheral environment may support pinning. A user should be able to keep a file, artefact, or execution result visible while continuing the conversation. In more complex work, the environment may temporarily split internally:
+
+    chat | source file | generated patch
+
+This split should remain task-specific. The purpose is not to reproduce a complete desktop IDE. The purpose is to provide enough material context to support the conversation.
+
+6. Progressive Disclosure
+
+The llambda site contains inherently dense technical material. Its solution should not be to hide this material permanently or display it all simultaneously.
+
+The correct principle is progressive disclosure.
+
+At the highest level:
+
+    Level 1 — task and result
+    Level 2 — settings and execution summary
+    Level 3 — full trace, evidence, and source
+
+A general user may remain at Level 1. A technical user may work regularly at Level 2. A developer, evaluator, or auditor may open Level 3.
+
+This pattern should apply consistently across object types.
+
+For an execution:
+
+    Summary
+        verified
+        3 agents
+        8 calls
+        £0.14
+
+    Detail
+        plan
+        agent tree
+        retries
+        selected result
+        tool activity
+        verification
+
+    Source
+        raw prompts
+        raw outputs
+        contracts
+        headers
+        logs
+        patches
+        machine-readable records
+
+For an artefact:
+
+    Summary
+        name
+        type
+        status
+        affected files
+
+    Detail
+        rendered preview
+        diff
+        annotations
+        history
+
+    Source
+        raw text
+        code
+        JSON
+        serialized representation
+
+For a component dossier:
+
+    Summary
+        role
+        status
+        availability
+
+    Detail
+        capabilities
+        compatibility
+        safeguards
+        benchmarks
+
+    Source
+        specification
+        implementation notes
+        evidence
+        release history
+
+Progressive disclosure should be a structural property of the entire system. It should not be implemented as scattered “advanced” toggles with inconsistent meanings.
+
+7. The Home Page
+
+The home page should combine immediate use and concise explanation.
+
+Its upper region should behave more like an application entry point than a traditional marketing page.
+
+A conceptual layout:
+
+    llambda
+
+    Run models, agents, and governed workflows.
+
+    ┌─────────────────────────────────────────────┐
+    │ Ask llambda to build, inspect, or execute…  │
+    │                                             │
+    │ model     mode     attach     run           │
+    └─────────────────────────────────────────────┘
+
+    Open Playground
+    Install locally
+    Use the API
+
+The dominant action is the task composer.
+
+The user should understand the product by attempting to use it. Authentication, provider selection, account funding, or installation can then be introduced as necessary transitions.
+
+Below the entry region, the page can shift into an editorial explanation of the system: one interface, multiple providers; local and hosted execution; agent composition; governed implementation; verification and evidence.
+
+The page should therefore support two modes of comprehension:
+
+    use it immediately
+    understand it by scrolling
+
+This is preferable to a long marketing sequence because llambda’s identity is fundamentally operational.
+
+8. The Session as the Central Unit
+
+The session should be the central unit of llambda-site.
+
+A session contains request, conversation, artefacts, execution, evidence, configuration, and history.
+
+The visible hierarchy should preserve the primacy of the conversation while making the other strata available.
+
+A developed session may look like:
+
+    ┌──────────────────────────────┬─────────────────────────────────────┐
+    │ Chat                         │ Artefact                            │
+    │                              │                                     │
+    │ User request                 │ package registration patch          │
+    │                              │                                     │
+    │ llambda progress             │ file diff                           │
+    │                              │                                     │
+    │ verification summary         │ apply / reject / inspect            │
+    │                              │                                     │
+    ├──────────────────────────────┴─────────────────────────────────────┤
+    │ composer: ask about or modify the current artefact                 │
+    └────────────────────────────────────────────────────────────────────┘
+
+The session should retain all object relations. A message can refer to an artefact. An artefact can refer to an execution. An execution can refer to agents, contracts, provider calls, and evidence. Evidence can refer to specific claims in the final response.
+
+The session therefore becomes the point at which conversational and operational truth are joined.
+
+9. Execution as a First-Class Object
+
+Execution should not be treated as invisible backend activity.
+
+A task execution may contain the initial request, selected provider, selected model, header, contract, plan, agent tree, tool calls, candidate outputs, retries, selection, patch, verification, cost, and final status.
+
+These should form a semantic record, not merely a raw log.
+
+A useful execution view might show task status, current phase, active agents, completed actions, pending verification, cost, and provider calls.
+
+Each phase can be expanded.
+
+The plan should be represented as an inspectable object. If approval is required, the transition between planning and implementation should be explicit.
+
+The agent tree should show parent-child relations, responsibilities, state, and result. It should avoid becoming a decorative graph. Each node should correspond to a real session or job that can be opened.
+
+Contracts and headers should be presented distinctly. The interface should make clear that a header shapes the prompt or format, while a contract defines acceptance. This distinction is important to the llambda architecture and should be visible in execution records.
+
+Verification should have a dedicated representation. A response should not simply say “verified.” It should identify the checks performed, their results, and the artefacts to which they apply.
+
+10. The Playground
+
+The existing Playground should be reconceived as an experimental workspace rather than a long static form.
+
+Its fundamental abstraction is:
+
+    configuration
+    inputs
+    execution
+    comparison
+    results
+
+A suitable composition:
+
+    ┌─────────────────────┬─────────────────────────────────────────┐
+    │ Configuration       │ Input editors                           │
+    │                     │                                         │
+    │ test name           │ source                                  │
+    │ mode                │ parameters                              │
+    │ dimensions          │ expected behaviour                      │
+    │ provider            │                                         │
+    │ repetitions         │                                         │
+    ├─────────────────────┴─────────────────────────────────────────┤
+    │ Run experiment                                               │
+    ├───────────────────────────────────────────────────────────────┤
+    │ Results · traces · comparisons · exported evidence            │
+    └───────────────────────────────────────────────────────────────┘
+
+Large source fields should become proper editors or labelled panels. Related inputs should be grouped. Optional settings should be collapsible. Results should be directly comparable.
+
+The Playground should not be an isolated technical page. It should be able to create or join a project, save a configuration, open results as artefacts, and promote an experiment into a normal session.
+
+The chat pane should remain available in the Playground. A user should be able to say: explain this result; compare the two runs; increase depth to 2; rerun with the governed implementation contract; export the evidence.
+
+The peripheral environment then updates the configuration and result views accordingly.
+
+11. Component and Model Dossiers
+
+Models, providers, agents, and major subsystems should use a shared dossier format.
+
+Likely subjects include Atlas, Dexter, Elliot, Gremlin, llambda-agent, ollambda, Wires, Gizmos and Gadgets, contracts, providers, and models.
+
+The dossier pattern should include component family, component name, one-sentence role, current status, availability, recent announcements, purpose in the stack, inputs and outputs, execution conditions, compatibility, governance or containment, benchmarks, verification, installation or access, FAQ, and related components.
+
+A dossier should not read like a marketing page. It should function as a stable technical identity page.
+
+For example:
+
+    llambda agents
+
+    Atlas
+
+    Admission, routing, and contract enforcement for governed jobs.
+
+    Status
+    Available in local stack and hosted workflows
+
+    Recent changes
+    23 July — governed implementation contract update
+    18 July — header admission diagnostics
+
+The recent-change ledger should link to full implementation or release reports.
+
+12. Editorial Reports and Release History
+
+The site should support long-form technical and institutional reporting.
+
+A consistent report structure might be category, title, date, summary, context, design, implementation, verification, limitations, and related releases.
+
+This is especially appropriate for llambda because the system’s development already produces structured accounts of design intent, implementation, and evidence.
+
+A strong release page should preserve what was intended, what was implemented, how it was verified, and what remains constrained.
+
+This aligns with the context-examination protocol developed around the project:
+
+    first, collect user inputs and model outputs
+    second, summarize the conceptual and methodological work
+    third, reformulate that summary into an evidentiary checklist
+    fourth, gather itemized evidence fragments
+
+The website can incorporate this protocol directly. A release, implementation, or experiment page can expose a summary, an evidence checklist, and the underlying evidence objects.
+
+The site therefore becomes not only a place to run llambda, but also a persistent record of how llambda’s claims are justified.
+
+13. Canonical Objects
+
+The most important implementation principle is that the site should be built around canonical domain objects rather than page-specific text.
+
+Likely object classes include Session, Message, Project, File, Artefact, Execution, AgentRun, Contract, Header, Plan, ToolCall, Verification, Evidence, Model, Provider, Component, Release, Account, Balance, and Installation.
+
+These objects should have stable identities.
+
+The chat pane, peripheral environment, dossiers, reports, and public pages should render different views over them.
+
+For example, an execution object may appear as a compact status line in the chat, a detailed trace in the peripheral environment, a benchmark entry in a component dossier, an evidence source in a release report, and a cost item in the account view.
+
+This avoids duplication and inconsistency.
+
+A conceptual state model might be:
+
+    SiteState
+        sessionState
+        environmentState
+        selectionState
+        navigationState
+        accountState
+        connectionState
+
+The environment state may contain currentView, currentObject, pinnedObjects, openPanels, and displayDepth.
+
+The selection state should be shared between the chat and environment. Selecting an object in either region should make it available to the other.
+
+14. Actions and Object Manipulation
+
+The chat should be able to invoke actions upon peripheral objects.
+
+Examples include opening a file, comparing artefacts, rerunning an execution, approving a plan, rejecting a patch, applying a patch, inspecting evidence, exporting a result, creating a project, pinning context, changing provider, changing contract, and opening a component dossier.
+
+These actions should be represented explicitly, not inferred solely from prose.
+
+An action may contain target object, action type, parameters, permission requirement, expected result, and resulting object.
+
+The interface should distinguish between conversational suggestions and executable actions. A model response may propose an action, but the action itself should be visible as a concrete control or pending operation.
+
+This is particularly important for governed workflows. The site must preserve the boundary between recommendation, approval, execution, and verification.
+
+15. Public and Authenticated Modes
+
+The site should support public visibility without exposing private operational data.
+
+Public mode may include home, product explanation, component dossiers, model pages, public release notes, downloads, documentation, pricing, and public benchmarks.
+
+Authenticated mode adds sessions, projects, chat history, files, private artefacts, execution traces, account balance, provider credentials, private reports, and saved Playground configurations.
+
+The same component may have public and private views. A public component dossier may describe Atlas generally. An authenticated operational view may show the user’s current Atlas runs, configuration, and results.
+
+The transition should be coherent. Public pages should not feel like a separate corporate website grafted onto an unrelated application.
+
+16. Responsive Behaviour
+
+On wide screens, the three-region arrangement is appropriate:
+
+    navigation
+    chat
+    environment
+
+On medium screens, navigation may collapse into a drawer while chat and environment remain side by side.
+
+On small screens, chat and environment should become switchable stacked views:
+
+    Conversation
+    Workspace
+
+The environment should not simply shrink into unusability. The user should be able to switch between the transcript and the current context while preserving selection and scroll state.
+
+Pinned objects may become tabs or a compact object switcher.
+
+The composer should remain accessible while the environment is open, perhaps as a persistent lower control or through a quick return to Conversation.
+
+17. Visual Language
+
+The visual language should combine editorial restraint with operational precision.
+
+The principal qualities should be large quiet regions where attention must be focused, strong typographic hierarchy, restrained borders, subtle grouped surfaces, monospaced text only for technical material, clear status markers, consistent spacing, visible distinctions between commands, outputs, evidence, and prose, limited decorative card usage, and meaningful illustrations only on public or dossier pages.
+
+The application workspace should remain neutral. Generated content, artefacts, diffs, and evidence should carry the visual emphasis.
+
+Public and dossier pages may use more expressive diagrams, model-specific marks, or component illustrations. These should remain content-bearing rather than ornamental.
+
+Status colours, icons, and labels should be semantically stable. Success, warning, failure, pending, blocked, and unverified states should not vary by page.
+
+18. Information Density
+
+The site should not pursue one universal density.
+
+The correct density depends on mode.
+
+The home page should be sparse.
+
+The initial session should be moderately sparse.
+
+The active execution view may be dense but structured.
+
+The Playground may be highly information-rich.
+
+Component dossiers should be spacious and editorial.
+
+Evidence views may be dense but highly organized.
+
+The system should therefore implement density as a page-mode property, not as a single global style.
+
+19. Navigation and Continuity
+
+Navigation should distinguish between work objects, system objects, and public resources.
+
+Work objects include sessions, projects, files, artefacts, and experiments.
+
+System objects include agents, models, providers, contracts, and components.
+
+Public resources include downloads, documentation, pricing, release notes, and research.
+
+The interface should preserve the current session when the user opens system documentation or a component dossier. The chat should not disappear unnecessarily.
+
+A component dossier opened from an execution may appear in the peripheral environment rather than replacing the entire workspace. The user can inspect Atlas while discussing the current Atlas run.
+
+This is a key advantage of the chat-plus-environment model: documentation itself can become contextual.
+
+20. Evidence and Accountability
+
+Llamba’s distinguishing value should include inspectability.
+
+Every important claim made by the system should be capable of connection to an artefact, an execution step, a file, a tool result, a verification result, or an evidence fragment.
+
+This does not mean every message must be overloaded with citations. Instead, the interface should allow claims to be expanded into evidence.
+
+A response may state:
+
+    The package registration has been corrected and verified.
+
+The peripheral environment can show changed files, exact patch, build command, build result, registration check, and relevant logs.
+
+The relationship between prose and evidence should be represented explicitly.
+
+This supports technical accountability without sacrificing conversational readability.
+
+21. Relationship to Claude, Grok Build, and Anthropic Editorial Pages
+
+The proposed llambda-site should synthesize, rather than imitate, the examined systems.
+
+From Claude it takes a stable conversational centre, a low-friction entry state, a persistent shell, a strong composer, and restrained initial complexity.
+
+From Grok Build it takes visible execution, plans as first-class objects, agents and subagents, permissions and approvals, tool activity, operational status, and inspectable traces.
+
+From Anthropic’s model and editorial pages it takes sparse identity sections, stable dossiers, chronological announcements, availability and safeguards, benchmark presentation, long-form reports, disciplined heading hierarchy, and extensive but coherent navigation.
+
+Llamba’s distinct contribution is the unification of these principles around canonical operational objects and governed execution.
+
+22. Implementation Architecture
+
+At the component level, the principal families are:
+
+    Shell
+    Navigation
+    Composer
+    Transcript
+    Message
+    ObjectReference
+    ContextIndicator
+    PeripheralEnvironment
+    FileViewer
+    ArtefactViewer
+    ExecutionViewer
+    AgentTree
+    PlanViewer
+    EvidenceViewer
+    PlaygroundEditor
+    DossierHero
+    AnnouncementLedger
+    EditorialArticle
+    AccountControls
+    StatusDisplay
+
+Pages then become compositions.
+
+Home:
+
+    PublicShell
+    HeroComposer
+    ProductSections
+    ComponentHighlights
+    Footer
+
+Session:
+
+    AppShell
+    Transcript
+    Composer
+    PeripheralEnvironment
+    ExecutionDisclosure
+
+Playground:
+
+    AppShell
+    ChatPane
+    ConfigurationEditor
+    ExecutionControls
+    ResultViewer
+
+Component dossier:
+
+    PublicShell or AppShell
+    DossierHero
+    AnnouncementLedger
+    TechnicalSections
+    Evidence
+    FAQ
+    RelatedComponents
+
+Release page:
+
+    PublicShell
+    EditorialHeader
+    ReportBody
+    EvidenceReferences
+    RelatedContent
+
+Account:
+
+    AppShell
+    AccountSummary
+    Balance
+    Usage
+    ProviderCredentials
+    BillingHistory
+
+The implementation should avoid large page-specific templates that duplicate semantics.
+
+23. State Synchronization
+
+The most important interaction problem is synchronization between chat and environment.
+
+When the user selects an object in the environment, the composer gains that object as context, related actions become available, and the transcript may show a compact context marker.
+
+When the model mentions or creates an object, the object appears in the environment, the relevant tab becomes active, and the user may pin or inspect it.
+
+When an action changes an object, the environment updates, the chat receives a compact status message, and evidence and history are preserved.
+
+When a user navigates away, the session state remains available, pinned objects persist where appropriate, and the chat can be resumed.
+
+The site should treat this synchronization as a core architectural concern, not as incidental UI wiring.
+
+24. Avoiding the IDE Trap
+
+The peripheral environment may display code, files, diffs, commands, and project state. This creates a risk that llambda-site becomes an inferior browser IDE.
+
+That should be avoided.
+
+The peripheral environment should be optimized for agent-mediated work rather than manual software development.
+
+It should focus on viewing the objects relevant to the current task, inspecting what the system changed, approving or rejecting operations, comparing outputs, understanding evidence, making targeted edits, and controlling execution.
+
+It does not need to reproduce every feature of a desktop editor.
+
+The environment is conversation-centred. Manual editing is permitted, but the system’s purpose is to let the user direct and inspect llambda.
+
+25. The Core Design Principle
+
+The entire design can be reduced to one principle:
+
+    Every conversational statement should be able to resolve into a concrete object,
+    and every concrete object should be discussable through the conversation.
+
+This reciprocal relation is the foundation of llambda-site.
+
+The chat pane supplies language, intent, continuity, and explanation.
+
+The peripheral environment supplies structure, materiality, state, evidence, and control.
+
+The site shell supplies continuity across tasks and pages.
+
+The public editorial system supplies identity, context, and institutional memory.
+
+The canonical object model supplies coherence beneath all representations.
+
+Conclusion
+
+Llamba-site should be implemented as a conversational operating environment rather than as a collection of webpages.
+
+Its home page should permit immediate action. Its workspace should preserve a stable chat pane. Its peripheral environment should expose files, artefacts, execution, agents, contracts, plans, evidence, and account state. Its Playground should become an integrated experimental workspace. Its agents, models, and subsystems should have stable dossiers. Its releases and technical findings should have long-form reports grounded in implementation evidence.
+
+The central visual arrangement is not merely chat with a sidebar. It is a three-part system:
+
+    site navigation
+    conversational control
+    peripheral operational context
+
+The central conceptual relation is:
+
+    conversation governs intent and attention
+    environment materializes context and results
+
+The central implementation relation is:
+
+    all surfaces render canonical shared objects
+
+The result should preserve the simplicity of a modern chat interface at the point of entry, the operational legibility of an agentic development system during execution, and the documentary discipline of a serious technical platform after the work has been completed.
+
+Llamba should therefore appear neither as a chatbot, nor as a terminal, nor as a static product catalogue. It should appear as a coherent system in which users can begin with natural language, observe structured execution, inspect generated artefacts, verify claims, understand the underlying components, and preserve a durable record of what was intended, implemented, and evidenced.

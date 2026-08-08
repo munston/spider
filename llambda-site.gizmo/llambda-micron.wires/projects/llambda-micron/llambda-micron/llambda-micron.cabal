@@ -1,0 +1,33 @@
+cabal-version: 3.0
+name: llambda-micron
+version: 0.1.0.0
+build-type: Simple
+
+library
+  exposed-modules:
+      LlambdaMicron
+  hs-source-dirs:
+      lib
+  build-depends:
+      base >=4.14 && <5
+    , directory
+    , filepath
+    , elliot
+    , wires
+    , operations-hs
+    , gizmo-runtime
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+executable llambda-micron
+  main-is:
+      Main.hs
+  hs-source-dirs:
+      exe
+  build-depends:
+      base >=4.14 && <5
+    , llambda-micron
+  default-language:
+      Haskell2010
+  ghc-options: -Wall

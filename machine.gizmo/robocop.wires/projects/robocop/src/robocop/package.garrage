@@ -1,0 +1,11 @@
+name: robocop
+depends:
+  directory
+  filepath
+  folders
+  process
+exposes:
+  Robocop
+  RobocopySnapshot
+  RobocopCompat
+garrage-is: Robocop.go

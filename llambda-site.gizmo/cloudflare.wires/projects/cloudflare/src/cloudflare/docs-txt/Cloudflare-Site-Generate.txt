@@ -1,0 +1,6 @@
+HTML_PATH: Cloudflare-Site-Generate.html
+TITLE: Cloudflare.Site.Generate
+
+--- TEXT ---
+Cloudflare.Site.GenerateMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });cloudflareContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010Cloudflare.Site.GenerateDocumentationdeployDirectory :: FilePath #generateStaticSite :: SiteConfig -> IO FilePath #writeInstaller :: FilePath -> (String, String) -> IO () #writeProductPage :: FilePath -> Product -> IO () #getSiteImagesDir :: IO FilePath #trim :: String -> String #productImageSources :: [(FilePath, FilePath)] #copyProductImagesFrom :: FilePath -> FilePath -> IO () #copyProductImageFrom :: FilePath -> FilePath -> (FilePath, FilePath) -> IO () #findAssetFile :: FilePath -> IO (Maybe FilePath) #siteCss :: String #bootstrapInstallerScript :: String #installerChannels :: [(String, String)] #installerScript :: String -> String -> String #downloadsJs :: String #carTestJs :: String #Produced by Haddock version 2.29.2
+

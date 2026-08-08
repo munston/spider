@@ -1,0 +1,54 @@
+cabal-version: 3.0
+name: aws-host
+version: 0.1.0.0
+build-type: Simple
+
+library
+  exposed-modules:
+      AwsHost
+    , AwsSimpleInstanceManager
+  hs-source-dirs:
+      lib
+    , src
+  build-depends:
+      aeson
+    , base >=4.14 && <5
+    , bytestring
+    , directory
+    , filepath
+    , folders
+    , process
+    , text
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+executable aws-host
+  main-is:
+      Main.hs
+  hs-source-dirs:
+      exe
+  build-depends:
+      aws-host
+    , base >=4.14 && <5
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+test-suite aws-host-cog
+  type:
+      exitcode-stdio-1.0
+  main-is:
+      CogMain.hs
+  hs-source-dirs:
+      cog
+  build-depends:
+      aws-host
+    , base >=4.14 && <5
+    , directory
+    , folders
+    , filepath
+    , process >=1.6
+  default-language:
+      Haskell2010
+  ghc-options: -Wall

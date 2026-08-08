@@ -1,0 +1,76 @@
+SCRATCHPADS AND REPLAY
+======================
+
+Why this exists
+---------------
+
+Forks lets any agent rewrite main at any time, and that forcibly overwrites
+agent lanes. This is by design and is not to be altered. The infrastructure that
+makes it safe is capture, replay, scratchpads and derived diffs over the moving
+target.
+
+An agent that edits the live collection tree gets none of that protection.
+Landing copies gizmo directories over the live tree, so anything sitting there
+un-landed is destroyed with no record and nothing to replay. This has already
+cost real work.
+
+The rule
+--------
+
+Work in a scratchpad. Never edit the live collection tree.
+
+A scratchpad is a persistent git worktree checked out on the agent's own lane,
+under .forks/scratchpads/<gizmo>/<gadget>/<agent>. Because the work sits on a
+branch, when amalgamation moves the accepted target underneath it the diff is
+captured and replayed rather than lost.
+
+Commands
+--------
+
+  scratchpad-open <gizmo> <gadget> <agent>
+      Create the scratchpad, or reuse an existing one. An existing scratchpad is
+      never recreated: doing so would destroy the in-progress work it exists to
+      protect.
+
+  scratchpad-list
+      Every open scratchpad, its lane, and whether it holds uncommitted work.
+
+  scratchpad-submit <gizmo> <gadget> <agent> [--message <text>]
+      Commit what is in the scratchpad, push the lane, accept the current epoch,
+      amalgamate and promote. This is the whole route to main.
+
+All three are operations-hs commands, reached through elliot:
+
+  elliot --config <config> forks <collection-root> forks scratchpad-open machine elliot ed
+
+What submit deliberately does not do
+------------------------------------
+
+It does not call ensure-agent-lane. That force-aligns the lane to integration
+and would destroy the very commits being submitted. ensure-agent-lane belongs to
+the JSON patch route, where the lane is meant to start clean.
+
+Visibility
+----------
+
+  worktree-drift
+      What in the working tree is not yet landed. Answering this by hand is
+      unreliable, because the local branch drifts behind the promoted ref and
+      every git comparison then inherits a stale index and reports files as
+      missing that are present on disk. worktree-drift syncs to the promoted ref
+      before comparing.
+
+      Build state, vendored binaries, generated lifecycle and Forks working
+      state are excluded. None of those are drift.
+
+Replay
+------
+
+  replay-plan
+      Classifies refs as replay-needed, no-replay-needed, missing-replay-payload
+      or no-ledger, and reports whether a destructive replay is safe.
+
+Every landed patch is recorded in a replay ledger, and amalgamation captures a
+submission before it force-aligns a lane. Work that has been submitted can
+therefore be replayed onto a new base. Work that has only been typed into the
+live tree cannot, because nothing recorded it.

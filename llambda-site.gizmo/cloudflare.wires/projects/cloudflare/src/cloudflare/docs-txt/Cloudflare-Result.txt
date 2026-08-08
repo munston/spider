@@ -1,0 +1,6 @@
+HTML_PATH: Cloudflare-Result.html
+TITLE: Cloudflare.Result
+
+--- TEXT ---
+Cloudflare.ResultMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });cloudflareContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010Cloudflare.ResultDocumentationdata Result #ConstructorsOk String&nbsp;Failed String&nbsp;InstancesInstances details Show Result #&nbsp;Instance detailsDefined in Cloudflare.Result MethodsshowsPrec :: Int -> Result -> ShowSshow :: Result -> StringshowList :: [Result] -> ShowS Eq Result #&nbsp;Instance detailsDefined in Cloudflare.Result Methods(==) :: Result -> Result -> Bool(/=) :: Result -> Result -> BoolisOk :: Result -> Bool #renderResult :: Result -> String #Produced by Haddock version 2.29.2
+

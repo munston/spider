@@ -1,0 +1,6 @@
+HTML_PATH: Cloudflare-Site-Config.html
+TITLE: Cloudflare.Site.Config
+
+--- TEXT ---
+Cloudflare.Site.ConfigMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });cloudflareContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010Cloudflare.Site.ConfigDocumentationdata SiteConfig #ConstructorsSiteConfig&nbsp;FieldssiteTitle :: String&nbsp;publicMarker :: String&nbsp;firebaseApiKey :: String&nbsp;firebaseAuthDomain :: String&nbsp;firebaseProjectId :: String&nbsp;firebaseStorageBucket :: String&nbsp;firebaseMessagingSenderId :: String&nbsp;firebaseAppId :: String&nbsp;firebaseMeasurementId :: String&nbsp;InstancesInstances details Show SiteConfig #&nbsp;Instance detailsDefined in Cloudflare.Site.Config MethodsshowsPrec :: Int -> SiteConfig -> ShowSshow :: SiteConfig -> StringshowList :: [SiteConfig] -> ShowS Eq SiteConfig #&nbsp;Instance detailsDefined in Cloudflare.Site.Config Methods(==) :: SiteConfig -> SiteConfig -> Bool(/=) :: SiteConfig -> SiteConfig -> BooldefaultSiteConfig :: SiteConfig #loadSiteConfig :: IO SiteConfig #optionalEnv :: String -> String -> IO String #Produced by Haddock version 2.29.2
+

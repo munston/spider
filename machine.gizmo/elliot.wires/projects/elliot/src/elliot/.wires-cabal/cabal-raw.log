@@ -1,0 +1,165 @@
+stdout	Resolving dependencies...
+stdout	Build profile: -w ghc-9.6.7 -O1
+stdout	In order, the following will be built (use -v for more details):
+stdout	- gizmo-runtime-0.1.0.0 (lib) (first run)
+stdout	- elliot-0.1.0.0 (lib) (configuration changed)
+stdout	- elliot-0.1.0.0 (exe:elliot) (configuration changed)
+stdout	Configuring library for gizmo-runtime-0.1.0.0...
+stdout	Preprocessing library for gizmo-runtime-0.1.0.0...
+stdout	Building library for gizmo-runtime-0.1.0.0...
+stdout	[1 of 9] Compiling GizmoRuntime.Model ( lib\GizmoRuntime\Model.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\elliot.wires\projects\elliot\src\elliot\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gizmo-runtime-0.1.0.0\build\GizmoRuntime\Model.o )
+stdout	[2 of 9] Compiling GizmoRuntime.InstallFreshness ( lib\GizmoRuntime\InstallFreshness.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\elliot.wires\projects\elliot\src\elliot\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gizmo-runtime-0.1.0.0\build\GizmoRuntime\InstallFreshness.o )
+stdout	[3 of 9] Compiling GizmoRuntime.Context ( lib\GizmoRuntime\Context.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\elliot.wires\projects\elliot\src\elliot\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gizmo-runtime-0.1.0.0\build\GizmoRuntime\Context.o )
+stdout	[4 of 9] Compiling GizmoRuntime.CabalProject ( lib\GizmoRuntime\CabalProject.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\elliot.wires\projects\elliot\src\elliot\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gizmo-runtime-0.1.0.0\build\GizmoRuntime\CabalProject.o )
+stdout	[5 of 9] Compiling GizmoRuntime.BinSurface ( lib\GizmoRuntime\BinSurface.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\elliot.wires\projects\elliot\src\elliot\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gizmo-runtime-0.1.0.0\build\GizmoRuntime\BinSurface.o )
+stdout	[6 of 9] Compiling GizmoRuntime.Onepush ( lib\GizmoRuntime\Onepush.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\elliot.wires\projects\elliot\src\elliot\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gizmo-runtime-0.1.0.0\build\GizmoRuntime\Onepush.o )
+stdout	[7 of 9] Compiling GizmoRuntime.Parser ( lib\GizmoRuntime\Parser.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\elliot.wires\projects\elliot\src\elliot\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gizmo-runtime-0.1.0.0\build\GizmoRuntime\Parser.o )
+stdout	[8 of 9] Compiling GizmoRuntime.Programs ( lib\GizmoRuntime\Programs.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\elliot.wires\projects\elliot\src\elliot\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gizmo-runtime-0.1.0.0\build\GizmoRuntime\Programs.o )
+stdout	[9 of 9] Compiling GizmoRuntime     ( lib\GizmoRuntime.hs, C:\GIZMOS\llambda.gizmos\machine.gizmo\elliot.wires\projects\elliot\src\elliot\dist-newstyle\build\x86_64-windows\ghc-9.6.7\gizmo-runtime-0.1.0.0\build\GizmoRuntime.o )
+stdout	Configuring library for elliot-0.1.0.0...
+stdout	Preprocessing library for elliot-0.1.0.0...
+stdout	Building library for elliot-0.1.0.0...
+stdout	[10 of 18] Compiling Elliot.Ship      ( lib\Elliot\Ship.hs, dist-newstyle\build\x86_64-windows\ghc-9.6.7\elliot-0.1.0.0\build\Elliot\Ship.o ) [Source file changed]
+stdout	[18 of 18] Compiling Elliot           ( lib\Elliot.hs, dist-newstyle\build\x86_64-windows\ghc-9.6.7\elliot-0.1.0.0\build\Elliot.o ) [Elliot.Ship changed]
+stdout	Configuring executable 'elliot' for elliot-0.1.0.0...
+stdout	Preprocessing executable 'elliot' for elliot-0.1.0.0...
+stdout	Building executable 'elliot' for elliot-0.1.0.0...
+stdout	[2 of 2] Linking dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\elliot-0.1.0.0\\x\\elliot\\build\\elliot\\elliot.exe [Library changed]
+stderr	Configuration is affected by the following files:
+stderr	- cabal.project
+stderr	Warning: The package list for 'hackage.haskell.org' is 69 days old.
+stderr	Run 'cabal update' to get the latest list of available packages.
+stderr	lib\Elliot\Ship.hs:226:57: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `handle' shadows the existing binding
+stderr	imported from `Control.Exception' at lib\Elliot\Ship.hs:24:1-24
+stderr	(and originally defined in `Control.Exception.Base')
+stderr	|
+stderr	226 |   code <- withCreateProcess (proc program args) (\_ _ _ handle -> waitForProcess handle)
+stderr	|                                                         ^^^^^^
+stderr	lib\Elliot.hs:213:24: warning: [-Wunused-matches]
+stderr	Defined but not used: `overrides'
+stderr	|
+stderr	213 |     Right (configFile, overrides, "repl", _) -> runRepl configFile >> pure ""
+stderr	|                        ^^^^^^^^^
+stderr	lib\Elliot.hs:265:3: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `cwd' shadows the existing binding
+stderr	imported from `System.Process' at lib\Elliot.hs:29:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	265 |   cwd <- getCurrentDirectory
+stderr	|   ^^^
+stderr	lib\Elliot.hs:418:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	418 | dispatch config "codebase-safety-status" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:420:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	420 | dispatch config "codebase-safety-advance" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:476:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	476 | dispatch config "ensure-agent-lane" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:488:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	488 | dispatch config "delete-agent-lane" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:668:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	668 | dispatch config "module-transfer-patch" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:673:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	673 | dispatch config "module-transfer-submit" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:678:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	678 | dispatch config "read-hs" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:686:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	686 | dispatch config "grep-hs" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:691:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	691 | dispatch config "read-project" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:699:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	699 | dispatch config "grep-project" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:704:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	704 | dispatch config "hs-diff" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:712:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	712 | dispatch config "hs-patch" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:720:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	720 | dispatch config "hs-submit" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:726:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	726 | dispatch config "hs-json-diff-submit" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:731:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	731 | dispatch config "hs-json-diff-apply" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:737:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	737 | dispatch config "hs-reconcile-submit" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:739:38: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `findFile' shadows the existing binding
+stderr	imported from `System.Directory' at lib\Elliot.hs:24:1-23
+stderr	|
+stderr	739 | dispatch config "hs-replace" (path : findFile : replaceFile : _) = do
+stderr	|                                      ^^^^^^^^
+stderr	lib\Elliot.hs:742:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	742 | dispatch config "hs-replace" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:744:45: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `findFile' shadows the existing binding
+stderr	imported from `System.Directory' at lib\Elliot.hs:24:1-23
+stderr	|
+stderr	744 | dispatch config "hs-replace-submit" (path : findFile : replaceFile : title : _) = do
+stderr	|                                             ^^^^^^^^
+stderr	lib\Elliot.hs:747:45: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `findFile' shadows the existing binding
+stderr	imported from `System.Directory' at lib\Elliot.hs:24:1-23
+stderr	|
+stderr	747 | dispatch config "hs-replace-submit" (path : findFile : replaceFile : _) = do
+stderr	|                                             ^^^^^^^^
+stderr	lib\Elliot.hs:750:10: warning: [-Wunused-matches]
+stderr	Defined but not used: `config'
+stderr	|
+stderr	750 | dispatch config "hs-replace-submit" _ =
+stderr	|          ^^^^^^
+stderr	lib\Elliot.hs:1479:10: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `handle' shadows the existing binding
+stderr	imported from `Control.Exception' at lib\Elliot.hs:3:1-24
+stderr	(and originally defined in `Control.Exception.Base')
+stderr	|
+stderr	1479 |   (path, handle) <- openTempFile tempDir "elliot-patch-"
+stderr	|          ^^^^^^

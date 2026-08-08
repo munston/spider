@@ -1,0 +1,28 @@
+stdout	Resolving dependencies...
+stdout	Build profile: -w ghc-9.6.7 -O1
+stdout	In order, the following will be built (use -v for more details):
+stdout	- lc-0.2.0.0 (exe:llambda-local-connector) (configuration changed)
+stdout	Configuring executable 'llambda-local-connector' for lc-0.2.0.0...
+stdout	Preprocessing executable 'llambda-local-connector' for lc-0.2.0.0...
+stdout	Building executable 'llambda-local-connector' for lc-0.2.0.0...
+stdout	[7 of 8] Compiling DownloadWatcher  ( app\DownloadWatcher.hs, dist-newstyle\build\x86_64-windows\ghc-9.6.7\lc-0.2.0.0\x\llambda-local-connector\build\llambda-local-connector\llambda-local-connector-tmp\DownloadWatcher.o ) [Source file changed]
+stdout	[8 of 8] Compiling Main             ( app\LocalConnectorMain.hs, dist-newstyle\build\x86_64-windows\ghc-9.6.7\lc-0.2.0.0\x\llambda-local-connector\build\llambda-local-connector\llambda-local-connector-tmp\Main.o ) [Source file changed]
+stdout	[9 of 9] Linking dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\lc-0.2.0.0\\x\\llambda-local-connector\\build\\llambda-local-connector\\llambda-local-connector.exe [Objects changed]
+stderr	Configuration is affected by the following files:
+stderr	- cabal.project
+stderr	Warning: The package list for 'hackage.haskell.org' is 70 days old.
+stderr	Run 'cabal update' to get the latest list of available packages.
+stderr	app\DownloadWatcher.hs:76:29: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `object' shadows the existing binding
+stderr	imported from `Data.Aeson' at app\DownloadWatcher.hs:8:1-17
+stderr	(and originally defined in `aeson-2.2.5.0:Data.Aeson.Types.Internal')
+stderr	|
+stderr	76 | rejectUnknown allowedFields object =
+stderr	|                             ^^^^^^
+stderr	app\DownloadWatcher.hs:139:3: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `pairs' shadows the existing binding
+stderr	imported from `Data.Aeson' at app\DownloadWatcher.hs:8:1-17
+stderr	(and originally defined in `Data.Aeson.Encoding.Internal')
+stderr	|
+stderr	139 |   pairs <- mapM stamp [downloads </> name | name <- names, map toLower (takeExtension name) == ".json"]
+stderr	|   ^^^^^

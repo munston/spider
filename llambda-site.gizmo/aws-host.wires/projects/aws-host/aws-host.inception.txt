@@ -1,0 +1,1525 @@
+
+can you read; https://github.com/aristidb/aws/blob/master/README.md
+
+I’ll read the README at that GitHub URL and extract the relevant structure rather than relying on memory.
+
+Thought for 4s
+Yes.
+
+The README describes the Haskell aws package. It provides access to Amazon Web Services from Haskell, especially S3 and SQS, with the stated aim of supporting all AWS services. The repository is now archived and read-only as of February 7, 2026. 
+
+Its core abstraction is a Transaction, corresponding to one HTTP request to AWS. A transaction joins a request and response through the Transaction typeclass. Requests and responses are ordinary Haskell records, with convenience constructors for some requests. 
+
+The module structure is organised under Aws, with service namespaces such as Aws.S3. Individual commands live under service command modules, while bundling modules such as Aws and service-level modules provide easier imports. 
+
+The example shows S3 object retrieval. It loads credentials via Aws.baseConfiguration, creates an S3 service config, creates an HTTP manager, runs Aws.pureAws with S3.getObject, and streams the response body to a local file using conduit. 
+
+Installation is via cabal install aws, or cloning the repo and running cabal install inside it. 
+
+
+we are going to shim a thin wrapper, whats the core abstraction
+
+Thought for a couple of seconds
+The core abstraction is Transaction.
+
+A thin wrapper should probably wrap only this shape:
+
+request -> aws execution -> response
+
+In the library’s terms, a transaction is one AWS HTTP request, and the request/response pair is connected by the Transaction typeclass. Requests and responses are plain Haskell records. The actual execution path in the example is:
+
+Aws.pureAws cfg serviceCfg manager request
+
+For a shim, the useful abstraction is therefore:
+
+data AwsEnv service = AwsEnv
+  { awsConfig  :: Aws.Configuration
+  , awsService :: service
+  , awsManager :: Manager
+  }
+and then a small runner:
+
+runAws :: Transaction r a => AwsEnv service -> r -> IO a
+Conceptually, the shim should hide credentials, service config, manager setup, and ResourceT, while leaving command constructors like S3.getObject visible enough to avoid re-modeling AWS itself. The wrapper boundary should sit around “run this typed AWS transaction in our environment.” 
+
+
+no we do not expose internal types
+
+Then the core abstraction is your own opaque command boundary, not Transaction.
+
+The shim should expose something like:
+
+newtype Aws a = Aws
+  { unAws :: Env -> IO a
+  }
+with Aws exported abstractly:
+
+module ThinAws
+  ( Aws
+  , runAws
+  , getObject
+  , putObject
+  , listBucket
+  ) where
+Internally, each exported operation lowers into aristidb/aws transactions:
+
+getObject :: Bucket -> Key -> Aws ByteString
+putObject :: Bucket -> Key -> ByteString -> Aws ()
+listBucket :: Bucket -> Aws [Key]
+So the exposed abstraction is:
+
+operation -> Aws result
+The hidden abstraction is:
+
+operation -> internal aws request -> Transaction execution -> internal aws response -> public result
+The wrapper owns all translation. No Aws.Configuration, service config, Manager, Transaction, request records, response records, or conduit internals cross the boundary.
+
+
+this is confused. be brief. introduce central steps
+
+Central steps:
+
+Define your public API as domain operations.
+
+Represent each operation as your own datatype.
+
+Interpret that datatype internally into aristidb/aws requests.
+
+Run the hidden AWS transaction machinery.
+
+Decode the AWS response into your own public result type.
+
+So the abstraction is:
+
+data AwsOp a where
+  GetObject  :: Bucket -> Key -> AwsOp Bytes
+  PutObject  :: Bucket -> Key -> Bytes -> AwsOp ()
+  ListBucket :: Bucket -> AwsOp [Key]
+Public users see AwsOp, Bucket, Key, Bytes, and runAwsOp.
+
+They do not see Transaction, AWS request records, config, manager, or response records.
+
+
+this is jargonistic and assumes understanding. eg "Define your public API as domain operations." has no a-priori meaning
+
+Start from the actions we want to support.
+
+For example:
+
+getFile  :: Bucket -> Key -> Aws Bytes
+saveFile :: Bucket -> Key -> Bytes -> Aws ()
+These are our wrapper functions.
+
+Inside each wrapper function, we call the real AWS library.
+
+So the steps are:
+
+choose the small set of AWS actions we need;
+
+give each one a simple function name and simple input/output types;
+
+inside each function, build the matching aristidb/aws request;
+
+run that request using hidden config, credentials, and HTTP manager;
+
+convert the library response back into our own simple result.
+
+The central abstraction is therefore:
+
+Aws a
+meaning: “an AWS action which, when run, produces an a.”
+
+So Aws Bytes means “an AWS action that fetches bytes,” and Aws () means “an AWS action that performs an upload and returns no meaningful value.”
+
+
+again im confused. your assuming i know what all this means. the functionality exposed has no previous definition#
+
+Thought for a second
+Start with no abstraction.
+
+First decide one concrete thing the wrapper can do:
+
+downloadFile :: String -> String -> IO String
+Meaning:
+
+downloadFile bucketName objectName
+returns the file contents as a String.
+
+That is the first exposed functionality. Nothing else is assumed.
+
+Internally, downloadFile does five hidden things: reads AWS credentials, prepares the S3 configuration, builds a “get object” request, sends it through the aws library, and converts the response body into a String.
+
+Only after several functions exist do we introduce a shared wrapper type.
+
+For example:
+
+downloadFile :: String -> String -> Aws String
+uploadFile   :: String -> String -> String -> Aws ()
+At that point, Aws a only means: “a hidden AWS procedure which eventually gives back an a.”
+
+So the order is:
+
+first expose one plain function;
+
+then add more plain functions;
+
+then notice they all share the same hidden setup;
+
+then wrap that shared setup behind one type, probably Aws a.
+
+
+your too reductive!
+
+Core steps, with less compression:
+
+First identify the boundary. The wrapper is not “AWS in general.” It is a small interface between our code and the aws package. Everything on our side should be named in our terms. Everything from aristidb/aws stays behind the boundary.
+
+Second define the visible operations. This means deciding what the rest of our program is allowed to ask for. For example, “download this S3 object,” “upload this S3 object,” “list objects under this prefix.” These are not yet abstractions; they are the actual capabilities the shim exposes.
+
+Third define the visible data. For S3 this may be Bucket, Key, Prefix, Bytes, and perhaps AwsError. These can be simple newtypes around String or ByteString. The point is that callers do not pass raw AWS request records.
+
+Fourth implement each operation by translating it internally. downloadObject bucket key becomes an internal S3.getObject request. uploadObject bucket key bytes becomes the corresponding internal AWS upload request. The caller never sees this translation.
+
+Fifth centralise the repeated machinery. Credentials, region, S3 configuration, HTTP manager, exception handling, and response decoding should live in one internal runner. That runner is the hidden engine of the shim.
+
+So the central abstraction is not merely Aws a, and not directly Transaction. It is the boundary:
+
+public operation
+  -> public input types
+  -> hidden aws request
+  -> hidden aws execution
+  -> public result type
+In code shape:
+
+module ThinAws
+  ( Bucket
+  , Key
+  , Prefix
+  , Bytes
+  , AwsError
+  , downloadObject
+  , uploadObject
+  , listObjects
+  ) where
+That is the exposed surface. The internal implementation may use Transaction, S3.GetObject, Aws.Configuration, managers, conduits, and resource handling, but none of that belongs in the exported interface.
+
+
+oh so thats all AWS is. its nothing except upload and download file.
+
+Thought for a second
+No.
+
+That was only the first example boundary, using S3 because the README example is S3.
+
+AWS is many services. The shim must choose which service surface it exposes.
+
+For S3, the initial surface might be object storage: upload, download, list, delete.
+
+For SQS, it might be queues: send message, receive messages, delete message.
+
+For EC2, it might be machines: start instance, stop instance, describe instances.
+
+The wrapper pattern is the same:
+
+our function
+  -> our inputs
+  -> hidden aws-library request
+  -> hidden execution
+  -> our result
+The mistake was making S3 examples sound like the whole of AWS. The core abstraction is “a typed wrapper over selected AWS service actions,” not “file upload/download.”
+
+
+can you read this? https://hackage-content.haskell.org/package/aws-0.25.2/docs/Aws.html
+
+I’ll read the Hackage module page itself and keep the summary focused on the actual exposed concepts.
+
+Thought for a couple of seconds
+Yes.
+
+This Aws module is mostly the execution core of the library.
+
+The central pieces are:
+
+Configuration: credentials, signing time/expiry, logger, proxy.
+
+ServiceConfiguration: the per-service setup, such as S3 configuration.
+
+Transaction r a: the typed link saying request type r produces response type a.
+
+Runner functions: aws, pureAws, simpleAws, awsRef, plus unsafe and iterated variants.
+
+Response m a: a result wrapper carrying metadata plus either an exception or an a.
+
+For a thin wrapper, the internal pipeline is:
+
+Configuration
+-> ServiceConfiguration request NormalQuery
+-> Manager
+-> request
+-> ResourceT IO response
+The public wrapper should hide all of that.
+
+So the real internal step is:
+
+pureAws cfg serviceCfg manager request
+or, when metadata/errors matter:
+
+aws cfg serviceCfg manager request
+The wrapper’s job is to expose named functions, then internally fill in cfg, serviceCfg, manager, build request, run it, and translate response.
+
+Source: Hackage Aws module synopsis and runner docs. 
+
+
+can you see the other internal modules from the contents page?
+
+Thought for 4s
+Yes.
+
+The contents page shows the package is split into a general core plus service-specific trees.
+
+The general layer is Aws, Aws.Aws, Aws.Core, and Aws.Network.
+
+The service layers visible there are DynamoDb, Ec2.InstanceMetadata, Iam, S3, Ses, SimpleDb, and Sqs.
+
+Each main service mostly follows this shape:
+
+Aws.Service
+Aws.Service.Core
+Aws.Service.Commands
+Aws.Service.Commands.SpecificCommand
+For the shim, that means we should first decide which service tree we are wrapping. S3 and SQS are the obvious starting points because they have clear command groupings. S3 exposes commands like GetObject, PutObject, DeleteObject, GetBucket, multipart upload, and bucket versioning. SQS exposes message, permission, queue, and queue-attribute command modules. DynamoDB exposes item, query, scan, and table commands. 
+
+
+again, stop assuming i know what any of this means
+
+Thought for a second
+The contents page is a map of the library.
+
+It shows that the package is divided into two kinds of modules.
+
+One kind is the shared machinery. These modules handle things like credentials, HTTP requests, signing, responses, errors, and the general act of sending a request to AWS. They are the engine room.
+
+The other kind is the AWS service code. Each service has its own group of modules. For example, S3 is storage, SQS is queues, SES is email, IAM is permissions/users, DynamoDB is database, EC2 instance metadata is information about the machine the code is running on.
+
+So the wrapper question becomes simpler:
+
+We do not wrap “AWS” all at once.
+
+We choose one service group, such as S3 or SQS.
+
+Then we choose which actions from that group our program needs.
+
+Then we expose those actions using our own names and types.
+
+Internally, each exposed action calls the matching module from the aws package.
+
+So the contents page tells us the available areas of functionality, rather than defining one single abstraction. The single abstraction only appears lower down: “build a request, send it with configuration, receive a response.”
+
+
+ok, all i want to do is have a virtual instance i can interface with to host a web forum
+
+I’ll translate this into the smallest AWS surface needed: compute, networking, storage, and access. The package/module details only matter after that boundary is clear.
+
+Thought for 4s
+For your purpose, the core AWS thing is an EC2 instance or a Lightsail instance.
+
+An instance is just a rented virtual machine. You choose Linux, connect with SSH, install forum software, open web ports, and point a domain name at it. AWS describes EC2 as virtual servers in the cloud that you can launch, configure, connect to, and run applications on. 
+
+For a web forum, the practical pieces are:
+
+A virtual server: EC2 or Lightsail.
+
+A public address: static IP or elastic IP.
+
+Firewall rules: allow SSH, HTTP, HTTPS.
+
+Storage: disk for the OS, forum files, uploads.
+
+Database: either installed on the same machine or managed separately.
+
+Domain/DNS: point forum.example.com to the server.
+
+Backups: snapshots or database dumps.
+
+If you want the simplest AWS path, use Lightsail. It is AWS’s simpler VPS product and includes instances, networking, storage, static IPs, DNS, snapshots, and predictable monthly pricing. 
+
+If you want the more general AWS path, use EC2. It gives more control, but there is more setup: VPC, security groups, instance type, EBS volume, key pair, IAM, elastic IP, and monitoring. 
+
+For the Haskell aws wrapper, the first useful exposed functions are therefore not “upload file” or “download file.” They are closer to:
+
+createForumServer
+startForumServer
+stopForumServer
+getForumServerAddress
+openForumWebPorts
+snapshotForumServer
+Internally those would call EC2 or Lightsail APIs. Publicly, your program thinks in terms of “forum server,” not AWS internals.
+
+
+i dont want you to explain about how to write a scotty or snap server, but you will need to read about that. and i dont advice on how to write the forum
+
+I’ll keep the application layer out of scope. I’ll only check enough Scotty/Snap material to understand deployment shape: executable, port binding, reverse proxy, service process.
+
+Thought for 4s
+Understood.
+
+The relevant fact from Scotty/Snap is only this: the forum will be a Haskell executable that listens on a local port. Scotty commonly runs through WAI/Warp, and Snap has its own server tooling; either way, deployment reduces to “run this executable as a long-lived process and expose it through HTTP.” Scotty/Warp examples typically bind to a port such as 3000; Snap projects are likewise run as server executables with a port option such as -p 8000. 
+
+So the AWS wrapper should not know how the forum works. It should know how to provide a machine capable of hosting it.
+
+The exposed surface should be around “forum host” operations:
+
+createForumHost
+startForumHost
+stopForumHost
+deployForumExecutable
+restartForumProcess
+getForumPublicUrl
+snapshotForumHost
+Internally, that means AWS compute plus access plus networking. In plain terms: create a virtual machine, let us SSH or otherwise copy an executable onto it, open ports 80 and 443 to the public internet, keep the Haskell executable running, and optionally place Nginx/Caddy in front of it so the external website uses normal HTTP/HTTPS while the Haskell process listens privately on localhost.
+
+The central abstraction is therefore:
+
+ForumHost
+A ForumHost is the remote machine plus enough recorded information to operate it: instance identity, public address, SSH key/access method, web ports, deployment path, service name, and snapshot/backup identity.
+
+The wrapper is not “write forum,” and not “write Scotty/Snap.” It is “provision and operate the host on which a Haskell web executable runs.”
+
+
+no. it should not know about the application being a forum
+
+Thought for a second
+Correct.
+
+The abstraction should be:
+
+Host
+or more specifically:
+
+VirtualHost
+It should know only that there is a virtual machine which can run a process and expose ports.
+
+The exposed operations are:
+
+createHost
+startHost
+stopHost
+destroyHost
+getHostAddress
+openPort
+closePort
+copyFileToHost
+runCommandOnHost
+snapshotHost
+Then the forum is just something the user deploys onto the host. The wrapper does not know whether the process is a forum, API server, bot, worker, or static site.
+
+So the central boundary is:
+
+local control code
+-> virtual machine operations
+-> remote host state
+Not:
+
+forum operations
+The AWS layer should provide a generic remote machine interface.
+
+
+im confused. what does the underlying AWS interface get used for
+
+Thought for a second
+The underlying AWS interface is used to create and control the rented machine.
+
+Your wrapper says:
+
+createHost
+startHost
+stopHost
+getHostAddress
+openPort
+snapshotHost
+AWS receives lower-level requests such as:
+
+RunInstances
+StartInstances
+StopInstances
+DescribeInstances
+AuthorizeSecurityGroupIngress
+CreateSnapshot
+So the flow is:
+
+Your code asks for a host.
+
+The wrapper translates that into AWS EC2 requests.
+
+AWS creates or modifies the virtual machine.
+
+The wrapper returns your simplified result, such as a Host value or an IP address.
+
+The AWS interface is therefore not used to run the forum directly. It is used to provision the infrastructure: machine, disk, network access, firewall rules, public address, snapshots. The actual application is just a process running on the machine after the host exists.
+
+
+eg the snapshot
+
+Thought for a couple of seconds
+A snapshot is a saved copy of the host’s disk.
+
+AWS does not snapshot “the application.” It snapshots the virtual disk attached to the virtual machine.
+
+So the wrapper operation:
+
+snapshotHost :: Host -> IO Snapshot
+would internally do roughly this:
+
+Host
+-> find attached disk volume
+-> ask AWS to create snapshot of that volume
+-> wait or record snapshot id
+-> return Snapshot
+At the AWS level, that means EC2 calls like:
+
+DescribeInstances
+DescribeVolumes
+CreateSnapshot
+DescribeSnapshots
+The useful exposed meaning is:
+
+saveCurrentDiskState
+Then later you can use that saved disk state to restore or clone a machine.
+
+So Snapshot is one of the wrapper’s public concepts, but internally it corresponds to an AWS EBS snapshot.
+
+
+this is not all the functionality offered
+
+Thought for a second
+Correct.
+
+Snapshot is only one example. The underlying AWS interface can be used for every infrastructure operation needed to create, inspect, modify, and remove the host.
+
+For a generic virtual host wrapper, the AWS functionality breaks into areas.
+
+Compute: create machine, start it, stop it, reboot it, terminate it, inspect its current state.
+
+Image/disk: choose the OS image, attach storage, detach storage, resize storage, snapshot storage, restore from snapshot, create a machine image.
+
+Network: assign public IP, get private IP, configure DNS separately if needed, attach to a network, manage subnets, manage firewall/security rules, open and close ports.
+
+Access: create or use SSH keys, attach permissions, possibly use AWS Systems Manager instead of direct SSH.
+
+Inspection: list hosts, describe one host, check health/status, read tags, find attached volumes, find public address.
+
+Lifecycle metadata: tag resources, group resources, clean them up, associate snapshots with hosts.
+
+So the underlying AWS interface is not a single “snapshot” API. It is the control surface for the virtual machine and its surrounding resources.
+
+A wrapper surface might expose:
+
+createHost
+describeHost
+listHosts
+startHost
+stopHost
+rebootHost
+destroyHost
+
+openPort
+closePort
+getHostAddress
+
+createDisk
+attachDisk
+detachDisk
+resizeDisk
+snapshotDisk
+restoreDisk
+
+tagHost
+listSnapshots
+deleteSnapshot
+The central idea is: AWS provides resource operations. Your wrapper decides which resource operations are safe and useful to expose.
+
+
+what does the user of the shim need to do before they can use our tool, what can they do after they have done this
+
+Before using the shim, the user needs an AWS account and credentials that are allowed to manage the chosen resources.
+
+They also need a target region, for example eu-west-2, and some basic defaults chosen by us or by config: instance size, Linux image, SSH key name, disk size, security group name, and tags used to identify resources created by the tool.
+
+So the setup is roughly:
+
+AwsAccount
+Credentials
+Region
+HostDefaults
+Once that exists, the shim can operate.
+
+After setup, the user can ask the tool to create and manage virtual hosts. They can create a host, inspect its state, start it, stop it, reboot it, destroy it, get its public address, open and close ports, attach or resize disks, create snapshots, restore from snapshots, list existing hosts, and clean up resources.
+
+So the distinction is:
+
+Before:
+  prove authority and choose defaults
+
+After:
+  operate virtual machines through our simplified interface
+The underlying AWS library is used only after authority and configuration exist. It turns our host-level commands into AWS requests.
+
+
+how does the user do that? isnt that what the interface we are creating is for?
+
+Thought for a couple of seconds
+Partly.
+
+The shim should separate two phases.
+
+First phase is onboarding: the user gives the shim enough authority and defaults to work with AWS.
+
+Second phase is operation: the user uses the shim to create and control hosts.
+
+So yes, the interface we are creating should include setup commands, but those setup commands are different from host commands.
+
+At the very bottom, the user must already have something outside the shim: an AWS account. The shim cannot create the AWS account itself unless we are already operating inside some higher authority.
+
+After that, the shim can guide or perform the rest:
+
+configureAwsCredentials
+setDefaultRegion
+chooseDefaultImage
+chooseDefaultInstanceSize
+createOrRegisterSshKey
+createOrRegisterSecurityGroup
+Then the ordinary interface becomes available:
+
+createHost
+startHost
+stopHost
+describeHost
+openPort
+snapshotHost
+destroyHost
+So the correct shape is:
+
+bootstrap environment
+-> manage hosts
+The shim is not only the host-control interface. It also needs a bootstrap layer that turns “I have an AWS account” into “this tool has a configured operating environment.”
+
+
+how does the user create the account? what does this allow our shim to then enable?
+
+I’ll separate the unavoidable external account step from what our shim can automate once credentials exist.
+
+Thought for a few seconds
+The user creates the AWS account outside our shim, through AWS signup: email, account name, email verification, password, contact details, payment method, identity/phone verification, and support plan selection. AWS documents this as creating and activating an AWS account. 
+
+After that, the shim should help with the parts inside the account. It can configure a region, create or register an IAM identity/role, set least-privilege permissions, create or import access keys if that is the chosen method, create an SSH key pair, create security groups, and prepare default machine settings. AWS recommends avoiding root credentials for everyday/API use and using IAM/least privilege instead. 
+
+So the account allows our shim to enable AWS operations. The shim can then create a virtual machine, start and stop it, inspect it, open web ports, attach storage, snapshot disks, restore from snapshots, assign a public address, and destroy resources.
+
+The boundary is:
+
+outside shim:
+  create AWS account
+  set billing and root login security
+
+inside shim:
+  configure access
+  prepare defaults
+  create and operate virtual hosts
+Programmatic access is the key bridge. AWS access keys or temporary credentials let software sign AWS API requests; the shim uses those credentials to call EC2 and related services. 
+
+
+you mention ssh key management. presumably this is non optional in our design in terms of what functionality we choose to maintain?
+
+Thought for a couple of seconds
+Yes. For this design, SSH key management is effectively non-optional.
+
+If the shim creates a host but cannot reliably access it, the host is only half-managed. Start, stop, inspect, snapshot, and destroy can be done through AWS APIs, but deployment and process control need remote machine access.
+
+So the shim should own or register an access method.
+
+The minimal design is:
+
+createKey
+registerKey
+createHostWithKey
+copyFileToHost
+runCommandOnHost
+The key point is that the host must be created with a known access path. For EC2, that usually means an SSH key pair attached at instance creation. After creation, the shim can use the private key to connect, copy binaries, install services, restart processes, and inspect logs.
+
+So yes: if our tool claims to manage a usable virtual host, SSH key handling belongs inside the maintained functionality. Without it, the shim only manages AWS resources, not usable machines.
+
+
+how much of the AWS hs interface MUST we shim?
+
+Thought for a second
+Only the parts needed to turn an AWS account into a usable remote Linux host.
+
+For the first version, that means EC2 plus the minimum surrounding resources. We must shim instance creation, instance description, start, stop, reboot, terminate, public address lookup, security-group creation or lookup, opening and closing ports, SSH key-pair creation or registration, volume lookup, snapshot creation, and snapshot listing/restoration if rollback is part of the claim.
+
+We do not need to shim S3, SQS, SES, DynamoDB, IAM broadly, billing, load balancers, autoscaling, CloudWatch, Route53, Lambda, or the whole AWS package.
+
+The minimum surface is therefore:
+
+configureAccess
+createKey
+createFirewall
+openPort
+createHost
+describeHost
+startHost
+stopHost
+destroyHost
+getHostAddress
+snapshotHost
+restoreHost
+runCommand
+copyFile
+Strictly, runCommand and copyFile are not AWS API calls; they are SSH operations enabled by the AWS-created host and key. But they belong in our tool because otherwise the host is not practically usable.
+
+So the answer is: shim a narrow EC2 host lifecycle, not AWS. The AWS Haskell interface remains mostly hidden and unused.
+
+
+after having done this, show a simple haskell program that uses it
+
+module Main where
+
+import HostShim
+
+main :: IO ()
+main = do
+  env <- loadHostEnvironment "host-shim.json"
+
+  key <- ensureSshKey env "default-host-key"
+
+  firewall <- ensureFirewall env "web-host-firewall"
+  openPort env firewall 22
+  openPort env firewall 80
+  openPort env firewall 443
+
+  host <- createHost env
+    CreateHost
+      { hostName = "example-web-host"
+      , hostImage = UbuntuLts
+      , hostSize = Small
+      , hostKey = key
+      , hostFirewall = firewall
+      , hostDiskGb = 20
+      }
+
+  address <- getHostAddress env host
+
+  copyFile env host
+    "dist/forum-server"
+    "/opt/app/forum-server"
+
+  runCommand env host "chmod +x /opt/app/forum-server"
+
+  runCommand env host
+    "cat > /etc/systemd/system/app.service <<'EOF'\n\
+    \[Unit]\n\
+    \Description=Haskell web app\n\
+    \After=network.target\n\
+    \\n\
+    \[Service]\n\
+    \ExecStart=/opt/app/forum-server\n\
+    \Restart=always\n\
+    \User=ubuntu\n\
+    \\n\
+    \[Install]\n\
+    \WantedBy=multi-user.target\n\
+    \EOF"
+
+  runCommand env host "systemctl daemon-reload"
+  runCommand env host "systemctl enable app"
+  runCommand env host "systemctl restart app"
+
+  snap <- snapshotHost env host "initial-working-deploy"
+
+  putStrLn ("Host address: http://" <> address)
+  putStrLn ("Snapshot created: " <> snapshotName snap)
+This is the intended user experience: load configuration, ensure access/networking exist, create a host, copy an executable, run setup commands, snapshot the result. No AWS request types appear in the program.
+
+
+can we combine the shim also so that by shimming over scotty, that we can also allow the user to verify the server is running on the remote machine? we can design eg an echo server to exist in a ready to deploy way
+
+Thought for a couple of seconds
+Yes.
+
+But keep the two shims separate and compose them.
+
+One shim is the host shim:
+
+createHost
+copyFile
+runCommand
+openPort
+getHostAddress
+The other shim is the web-app shim:
+
+buildEchoServer
+deployEchoServer
+startRemoteService
+checkHttpEcho
+The Scotty part should not become “forum logic.” It should only provide a tiny known-good web executable. For example, an echo server:
+
+GET /health  -> "ok"
+GET /echo/x  -> "x"
+Then the full verification flow becomes:
+
+host <- createHost env spec
+openPort env host 80
+copyFile env host "echo-server" "/opt/echo-server"
+runCommand env host "systemctl restart echo-server"
+addr <- getHostAddress env host
+ok <- checkHttpEcho ("http://" <> addr <> "/health")
+This gives us an end-to-end test:
+
+AWS host exists.
+
+SSH access works.
+
+File deployment works.
+
+Remote process supervision works.
+
+Port exposure works.
+
+HTTP routing works.
+
+The central abstraction then becomes:
+
+DeployableServer
+meaning: “a local executable plus enough information to install, run, and verify it remotely.”
+
+A minimal shape:
+
+data DeployableServer = DeployableServer
+  { localBinary  :: FilePath
+  , remoteBinary :: FilePath
+  , serviceName  :: String
+  , port         :: Int
+  , healthPath   :: String
+  }
+The echo server is the canonical test instance of this abstraction. It proves the host machinery before any real application is deployed.
+
+
+we will now hand over to an agent. introduce the concept
+
+Thought for a second
+We are building a narrow deployment tool, not a general AWS wrapper and not a forum framework.
+
+The base layer is a host shim. It hides the AWS Haskell library and exposes only operations for creating and controlling a remote Linux virtual machine: configure access, create host, start, stop, destroy, open ports, manage SSH keys, copy files, run commands, get address, snapshot, and restore.
+
+The second layer is a deployable server shim. It does not know forum logic. It knows how to take a local web executable, install it on the remote host, run it as a long-lived service, and verify that it responds over HTTP.
+
+Scotty is only used to provide a known-good test executable: a tiny echo or health-check server. This lets the tool prove that the AWS host, SSH access, file transfer, service setup, firewall, and HTTP exposure all work before any real application is deployed.
+
+The intended abstraction is therefore:
+
+Host
+DeployableServer
+Host means the remote machine and its AWS-backed lifecycle.
+
+DeployableServer means a local executable plus remote install path, service name, port, and health endpoint.
+
+The agent should implement from this boundary inward. Public code must not expose AWS internal types, Scotty internals, EC2 request records, managers, transactions, or response records. The user-facing program should read like: create host, deploy echo server, verify health, snapshot working state.
+
+
+gather web resources required
+
+I’ll gather primary documentation only where possible: AWS account/IAM/EC2/key/security-group/snapshot docs, the Haskell aws package docs, and minimal Scotty deployment references.
+
+
+give details of the two shims 
+
+Thought for 23s
+There are two shims.
+
+The first shim is the host shim. Its job is to turn AWS into a simple remote-machine interface. The user should not see EC2 request records, AWS managers, transactions, regions as raw strings everywhere, or response metadata. They should see a small vocabulary: Host, Key, Firewall, Port, Snapshot, HostSpec.
+
+The host shim uses AWS for machine lifecycle and surrounding infrastructure. Internally it calls EC2-style operations: create an instance, describe it, start it, stop it, terminate it, create or import an SSH key pair, attach firewall rules through security groups, find the public address, inspect volumes, create disk snapshots, and restore or create from saved disk state. EC2 instances are AWS virtual servers, key pairs are the normal SSH access mechanism for Linux instances, and security groups are AWS’s firewall rules for instances. 
+
+Its public shape is roughly:
+
+data Host
+data HostSpec
+data Key
+data Firewall
+data Snapshot
+
+loadHostEnv   :: FilePath -> IO HostEnv
+ensureKey     :: HostEnv -> String -> IO Key
+ensureFirewall :: HostEnv -> String -> IO Firewall
+openPort      :: HostEnv -> Firewall -> Int -> IO ()
+createHost    :: HostEnv -> HostSpec -> IO Host
+describeHost  :: HostEnv -> Host -> IO HostStatus
+startHost     :: HostEnv -> Host -> IO ()
+stopHost      :: HostEnv -> Host -> IO ()
+destroyHost   :: HostEnv -> Host -> IO ()
+hostAddress   :: HostEnv -> Host -> IO String
+copyFile      :: HostEnv -> Host -> FilePath -> FilePath -> IO ()
+runCommand    :: HostEnv -> Host -> String -> IO CommandResult
+snapshotHost  :: HostEnv -> Host -> String -> IO Snapshot
+The second shim is the deployable server shim. Its job is to turn “a compiled web executable” into “a running remote service which can be checked.” It does not know that the application is a forum. It only knows that there is a local executable, a remote path, a service name, a port, and a health endpoint.
+
+Scotty or Snap only matter here as ways to produce a known-good test executable. Scotty is a Haskell web framework using WAI/Warp, and a minimal Scotty example is just an executable listening on a port. Snap is likewise a Haskell web framework with command-line server execution. We only need this fact: the deployable artifact is a process that binds to a port and returns HTTP responses. 
+
+Its public shape is roughly:
+
+data DeployableServer = DeployableServer
+  { localBinary  :: FilePath
+  , remoteBinary :: FilePath
+  , serviceName  :: String
+  , port         :: Int
+  , healthPath   :: String
+  }
+
+deployServer  :: HostEnv -> Host -> DeployableServer -> IO ()
+startServer   :: HostEnv -> Host -> DeployableServer -> IO ()
+restartServer :: HostEnv -> Host -> DeployableServer -> IO ()
+stopServer    :: HostEnv -> Host -> DeployableServer -> IO ()
+checkServer   :: HostEnv -> Host -> DeployableServer -> IO Bool
+The echo server is the standard proof object for the second shim. It should expose something like /health -> ok and /echo/:text -> text. Deploying it proves the whole chain: AWS host exists, SSH works, file copy works, service installation works, firewall rules work, and HTTP reaches the process.
+
+The composition is:
+
+env <- loadHostEnv "host-shim.json"
+key <- ensureKey env "default"
+fw  <- ensureFirewall env "web"
+openPort env fw 22
+openPort env fw 80
+host <- createHost env spec
+deployServer env host echoServer
+restartServer env host echoServer
+ok <- checkServer env host echoServer
+snap <- snapshotHost env host "echo-server-working"
+So the host shim owns infrastructure. The server shim owns remote process deployment and verification. The application remains outside both.
+
+
+we have a bespoke deamon tool also. it has a transport abstraction instantiated using scotty
+
+Then Scotty should sit under your daemon transport layer, not directly under the deployable-server shim.
+
+The layers become:
+
+HostShim manages the remote machine.
+
+TransportShim provides a daemon communication channel.
+
+ScottyTransport is one implementation of that transport, using HTTP routes.
+
+DeployShim copies and runs a daemon executable on the host, then verifies the transport responds.
+
+So the deployable thing is not “a Scotty app.” It is a daemon with a transport backend. Scotty is merely the HTTP transport instance.
+
+The clean shape is:
+
+class Transport t where
+  transportPort   :: t -> Int
+  healthPath      :: t -> String
+  encodeRequest   :: t -> Command -> RequestBody
+  decodeResponse  :: t -> ResponseBody -> Maybe CommandResult
+Then:
+
+data ScottyTransport = ScottyTransport
+  { scottyPort :: Int
+  }
+The echo server becomes an echo daemon:
+
+echo :: Command -> IO CommandResult
+and Scotty only exposes it over HTTP:
+
+POST /call
+GET  /health
+So the two-shim model becomes three layers:
+
+Host
+Daemon
+Transport
+Host is AWS-backed virtual machine control.
+
+Daemon is the remote long-running process.
+
+Transport is how local code talks to that daemon.
+
+The verification target is no longer “does a web server respond?” It is “does the deployed daemon answer a known command through the selected transport?”
+
+
+that is not the abstraction we use
+
+Thought for a second
+Correct. Drop that abstraction.
+
+Use your existing one:
+
+The daemon already has a transport abstraction.
+
+Scotty is one transport implementation.
+
+So the shim should not introduce Transport, Daemon, or DeployableServer as new conceptual centres.
+
+The AWS shim should provide a remote host capable of running your existing daemon.
+
+The deployment shim should copy/build/install that daemon on the host, using its existing transport configuration.
+
+The verification step should call the daemon through the same transport abstraction the system already uses. If the transport instance is Scotty, verification is an HTTP call to the Scotty-backed daemon endpoint. But the shim should treat that as “use the daemon transport,” not “check a web app.”
+
+So the agent-facing framing is:
+
+AwsHostShim
+  creates and manages the remote machine
+
+DaemonRemoteShim
+  installs and controls the existing daemon on that machine
+
+Existing transport abstraction
+  is used to verify communication with the daemon
+Scotty is only the concrete transport instance for one deployment path.
+
+
+now we have seperated the shim of scotty and transport from aws, we have a good place to srart describing the aws shim in a specific technical sense and describe the unit testing for the fundamental opperation we need to have the complete workflow
+
+Yes. The AWS shim can now be specified narrowly.
+
+The AWS shim is responsible for one thing: producing and controlling a remote Linux host with enough access information for the existing daemon/deployment layer to use.
+
+It should expose opaque public types:
+
+data AwsEnv
+data Host
+data HostSpec
+data KeyName
+data SecurityGroup
+data Port
+data Snapshot
+data HostStatus
+The minimum public operations are:
+
+loadAwsEnv       :: FilePath -> IO AwsEnv
+
+ensureKey        :: AwsEnv -> KeyName -> IO ()
+ensureGroup      :: AwsEnv -> String -> IO SecurityGroup
+allowTcp         :: AwsEnv -> SecurityGroup -> Port -> IO ()
+
+createHost       :: AwsEnv -> HostSpec -> IO Host
+describeHost     :: AwsEnv -> Host -> IO HostStatus
+startHost        :: AwsEnv -> Host -> IO ()
+stopHost         :: AwsEnv -> Host -> IO ()
+terminateHost    :: AwsEnv -> Host -> IO ()
+
+hostPublicAddress :: AwsEnv -> Host -> IO String
+
+snapshotHost     :: AwsEnv -> Host -> String -> IO Snapshot
+listSnapshots    :: AwsEnv -> Host -> IO [Snapshot]
+Internally this maps to EC2: key pairs, security groups, instances, volumes, public addresses, and EBS snapshots. No EC2 request/response types are exported.
+
+The fundamental workflow to test is:
+
+load env
+ensure key
+ensure security group
+allow SSH and daemon port
+create host
+wait until running
+get public address
+verify SSH reachability
+snapshot host
+stop/start host
+verify same host can be reached again
+terminate host
+The unit tests should not call AWS. They should test our command planning layer.
+
+So the implementation should split into a pure plan layer and an IO interpreter:
+
+data AwsAction
+  = EnsureKey KeyName
+  | EnsureSecurityGroup String
+  | AllowTcp SecurityGroup Port
+  | CreateInstance HostSpec
+  | DescribeInstance Host
+  | CreateSnapshot Host String
+  | StopInstance Host
+  | StartInstance Host
+  | TerminateInstance Host
+Then the pure workflow is testable:
+
+provisionPlan :: HostSpec -> [AwsAction]
+provisionPlan spec =
+  [ EnsureKey (specKey spec)
+  , EnsureSecurityGroup (specGroup spec)
+  , AllowTcp (specGroup spec) (Port 22)
+  , AllowTcp (specGroup spec) (specDaemonPort spec)
+  , CreateInstance spec
+  ]
+Unit tests assert ordering and completeness. For example: key exists before instance creation; security group exists before port rules; SSH port is opened; daemon port is opened; host creation includes key and security group; snapshot only occurs after a host exists; termination is final.
+
+The first real integration test should use a tiny AWS test environment and be explicitly destructive. It creates a tagged host, waits until running, checks that a public address exists, then destroys every resource with that test tag.
+
+The complete workflow test across both layers comes later:
+
+Aws shim:
+  create reachable host
+
+Daemon/deployment layer:
+  install daemon
+  start daemon
+  verify through existing transport
+
+Aws shim:
+  snapshot working host
+So the AWS shim’s success criterion is not “forum works” and not “Scotty works.” It is: “we can reliably create, address, secure, snapshot, restart, and destroy a remote host that the next layer can use.”
+
+
+describe in a narrative prose the "day in the life" of the user
+
+The user begins outside the tool by creating an AWS account and enabling safe programmatic access. That is the only part the shim cannot fully own. Once the account exists, the user gives the shim credentials or a profile name, chooses a region, and supplies a small configuration file describing default host settings: image, instance size, disk size, key name, security group name, and the daemon port.
+
+After that, the user no longer thinks in AWS terms. They ask the tool for a host.
+
+The AWS shim checks that the required key exists, checks that the firewall group exists, opens SSH and the daemon transport port, creates a Linux virtual machine, waits until it is running, and returns a Host. The user sees a host identity and a public address, not EC2 request records or AWS response objects.
+
+The next layer takes over. The user gives it the existing daemon executable and transport configuration. The deployment layer copies the daemon to the host, installs it as a long-running service, starts it, and verifies it through the existing transport abstraction. If the selected transport is Scotty-backed, that verification happens through the Scotty HTTP transport, but the user still thinks of it as “the daemon responded,” not “a web framework worked.”
+
+Once the daemon answers a known test command, the workflow has proved the main chain: AWS account access works, a remote machine can be created, SSH access works, ports are open, files can be copied, commands can run, the daemon can start, and the transport can carry a request and response.
+
+At that point the user snapshots the host. The snapshot is the rollback point for a known-good machine state. Later, the user can stop the host, start it again, check the address, reconnect through the daemon transport, create another snapshot, or destroy the host and its related resources when finished.
+
+So the lived interface is simple: configure once, create a host, deploy the daemon, verify the daemon, snapshot the working state, then operate the host lifecycle. AWS remains the hidden provider of machine, disk, firewall, key, address, and snapshot operations.
+
+
+how is it checking that things exist!?
+you say they sign up, and then suddenly they are supposed to find things that exist without having done anything?
+
+Thought for a couple of seconds
+It should not assume those things already exist.
+
+“Check that it exists” means “look for it by the name/tag our tool uses; if it is absent, create it.”
+
+So after signup, the account is empty for our purposes. The first run performs bootstrap.
+
+For example, ensureKey "daemon-host-key" means:
+
+look for AWS key pair named "daemon-host-key"
+if found, record/use it
+if absent, create or import it
+ensureSecurityGroup "daemon-host-firewall" means:
+
+look for a security group with that name/tag
+if found, use it
+if absent, create it
+allowTcp 22 means:
+
+inspect the firewall rules
+if port 22 is already allowed, do nothing
+if absent, add the rule
+So the first day is more accurately:
+
+The user creates an AWS account. They give the shim credentials and a region. The shim then creates its own managed AWS resources: SSH key pair, security group, firewall rules, instance, disk, tags, and later snapshots. On later runs, the shim finds those resources again by name or tag instead of recreating duplicates.
+
+The verb should be ensure, not check.
+
+check only observes.
+
+ensure observes and creates if missing.
+
+
+the deamon is not in an executable, that would require compilation.
+do we use ssh eg putty to interface with the aws instance, or does the AWS library handle this?
+
+Thought for a second
+The AWS library does not give you a shell on the instance.
+
+It controls AWS resources: create instance, start, stop, inspect, security groups, keys, snapshots, volumes. It talks to AWS APIs, not to the Linux machine’s command line.
+
+To interface with the running instance, you need a separate remote access mechanism.
+
+In the simplest design, yes: SSH. PuTTY is one Windows SSH client, but the Haskell tool would usually call an SSH executable or use an SSH library. That is outside the AWS Haskell package.
+
+So the split is:
+
+AWS library:
+  create machine
+  create/register key
+  open port 22
+  get public IP
+  snapshot disk
+  stop/start/terminate machine
+
+SSH layer:
+  connect to public IP
+  copy source files
+  run cabal/build commands remotely
+  start daemon process
+  inspect logs
+  test daemon transport
+If the daemon is source code rather than an executable, then deployment means either copying the source tree to the host and compiling there, or building locally and copying the produced executable. Since you say it is not already an executable, the remote workflow is probably:
+
+create host via AWS
+open SSH
+copy project source to host
+run cabal build/install on host over SSH
+start daemon on host
+verify daemon through its transport
+snapshot the built working host
+AWS gets the machine into existence. SSH operates inside the machine.
+
+
+you mention creating keys and firewalls, whats the exposed interface for doing so?
+
+Expose them as bootstrap/ensure operations, with opaque result types.
+
+data AwsEnv
+data Key
+data Firewall
+data Port
+
+loadAwsEnv      :: FilePath -> IO AwsEnv
+
+ensureKey       :: AwsEnv -> KeyName -> IO Key
+ensureFirewall  :: AwsEnv -> FirewallName -> IO Firewall
+allowTcp        :: AwsEnv -> Firewall -> Port -> IO Firewall
+denyTcp         :: AwsEnv -> Firewall -> Port -> IO Firewall
+The intended meaning is direct.
+
+ensureKey means: find the named SSH key in AWS, or create/import it if absent, then return our Key.
+
+ensureFirewall means: find the named security group, or create it if absent, then return our Firewall.
+
+allowTcp means: make sure the firewall allows inbound TCP on that port. If the rule already exists, do nothing.
+
+Then host creation takes those values:
+
+data HostSpec = HostSpec
+  { hostName     :: HostName
+  , hostKey      :: Key
+  , hostFirewall :: Firewall
+  , hostImage    :: Image
+  , hostSize     :: Size
+  , hostDiskGb   :: Int
+  }
+
+createHost :: AwsEnv -> HostSpec -> IO Host
+So the user sequence is:
+
+env <- loadAwsEnv "aws-host.json"
+
+key <- ensureKey env "daemon-key"
+
+fw <- ensureFirewall env "daemon-firewall"
+fw1 <- allowTcp env fw 22
+fw2 <- allowTcp env fw1 8080
+
+host <- createHost env
+  HostSpec
+    { hostName = "daemon-host"
+    , hostKey = key
+    , hostFirewall = fw2
+    , hostImage = UbuntuLts
+    , hostSize = Small
+    , hostDiskGb = 20
+    }
+Nothing here exposes EC2 key-pair requests, security-group requests, AWS response types, or transaction types.
+
+
+there is a line "open port 22", is this part of the firewall process? how is a firewall represented?
+
+Yes. “Open port 22” is part of the firewall process.
+
+In AWS EC2 terms, the firewall is a security group. A security group is a named set of inbound and outbound network rules attached to an instance. Opening port 22 means adding an inbound TCP rule allowing SSH traffic to reach the host.
+
+In our shim, represent it abstractly:
+
+data Firewall
+data Port = Port Int
+data Protocol = Tcp | Udp
+
+data FirewallRule = FirewallRule
+  { ruleProtocol :: Protocol
+  , rulePort     :: Port
+  , ruleSource   :: Source
+  }
+
+data Source
+  = Anywhere
+  | Cidr String
+The user-facing operations are:
+
+ensureFirewall :: AwsEnv -> FirewallName -> IO Firewall
+
+allowTcp :: AwsEnv -> Firewall -> Port -> Source -> IO Firewall
+
+denyTcp :: AwsEnv -> Firewall -> Port -> Source -> IO Firewall
+So:
+
+allowTcp env firewall (Port 22) Anywhere
+means “ensure this firewall allows SSH from anywhere.”
+
+For safer default use:
+
+allowTcp env firewall (Port 22) (Cidr "YOUR.IP.ADDR.0/32")
+The Firewall value should not contain AWS internals publicly. Internally it can store the AWS security group ID, name, region, and tags. Publicly it is just the handle used by allowTcp, denyTcp, and createHost.
+
+So the host creation depends on the firewall:
+
+host <- createHost env spec { hostFirewall = firewall }
+That means the created machine is attached to that firewall/security group.
+
+
+can you more straitforwardly describe the parts
+
+There are three parts.
+
+The AWS account is the authority. It lets our tool ask AWS to create and manage resources.
+
+The AWS shim is the resource controller. It creates the virtual machine, creates or finds the SSH key, creates or finds the firewall, opens required ports, finds the public address, starts/stops the machine, and snapshots the disk.
+
+The SSH layer is the machine controller. Once AWS has created the machine and opened port 22, SSH is how we get inside it: copy files, run commands, build the daemon, start the daemon, inspect logs.
+
+The firewall is just the network gate around the machine.
+
+Port 22 is SSH.
+
+The daemon transport port is whatever port the daemon listens on.
+
+Port 80 or 443 is for ordinary web traffic if needed.
+
+So the basic flow is:
+
+env <- loadAwsEnv "aws.json"
+
+key <- ensureKey env "daemon-key"
+
+firewall <- ensureFirewall env "daemon-firewall"
+allowTcp env firewall (Port 22)
+allowTcp env firewall (Port 8080)
+
+host <- createHost env key firewall
+
+address <- hostAddress env host
+After that, AWS has done its job: there is a reachable machine.
+
+Then SSH takes over:
+
+copyProject address key "./daemon-project" "/opt/daemon"
+runRemote address key "cd /opt/daemon && cabal v2-build"
+runRemote address key "cd /opt/daemon && cabal v2-run daemon"
+Then the transport test checks that the daemon answers.
+
+AWS creates and controls the machine. SSH operates inside the machine. The daemon transport verifies the running process.
+
+
+describe the 3 parts we have to design. AWS simple instance manager (Host), the SSH access interface for file transfer, compiler initiation, data retrival, server starting etc.
+
+Thought for a second
+We have three separate designs.
+
+The first is the AWS simple instance manager. Its object is Host. This layer talks to AWS only. It creates or finds the SSH key, creates or finds the firewall/security group, opens the required ports, creates the Linux instance, finds its public address, starts and stops it, snapshots its disk, and destroys it when finished. It does not copy project files, compile code, or start the daemon. Its success condition is: “there is a reachable remote machine with the right access and network rules.”
+
+The second is the SSH access interface. Its object is something like RemoteAccess or Session. This layer uses the host address and key produced by the AWS layer. It copies files or directories to the machine, runs shell commands, invokes cabal or other build commands, retrieves logs or generated data, starts and stops local processes, installs service files if needed, and checks filesystem state. It does not create AWS resources. Its success condition is: “we can operate inside the remote machine.”
+
+The third is the daemon/transport verification layer. Its object is the existing daemon interface, using the transport abstraction already present in the project. This layer does not know AWS. It also does not care whether access was via PuTTY, OpenSSH, or a Haskell SSH library. It checks that the daemon is running and responding through the configured transport, for example the Scotty-backed transport instance. Its success condition is: “the deployed daemon answers a known request.”
+
+So the workflow is: Host creates the machine, SSH prepares and runs the software on it, and the daemon transport proves the running service is usable.
+
+
+for each of these 3, give a short list of checkpoints for the development agent
+
+AWS simple instance manager checkpoints:
+
+Define opaque types: AwsEnv, Host, HostSpec, Key, Firewall, Port, Snapshot.
+
+Implement bootstrap operations: load credentials/config, ensure key, ensure firewall, allow TCP port.
+
+Implement host lifecycle: create, describe, start, stop, reboot, terminate, get public address.
+
+Implement disk lifecycle: find attached volume, snapshot host, list snapshots, restore or create host from snapshot.
+
+Add pure planning tests for ordering: key before host, firewall before host, ports before host, snapshot only after host exists.
+
+SSH access interface checkpoints:
+
+Define access types: RemoteAccess, RemotePath, LocalPath, Command, CommandResult.
+
+Implement connection from Host plus Key.
+
+Implement file transfer: copy file, copy directory/project tree, retrieve file/log/output.
+
+Implement command execution: run command, run command in directory, capture stdout/stderr/exit code.
+
+Implement build/start helpers: run Cabal build/install, start daemon command, stop daemon command, inspect process/logs.
+
+Add tests with a fake SSH interpreter that records planned file copies and commands.
+
+Daemon/transport verification checkpoints:
+
+Use the existing daemon transport abstraction; do not introduce a new transport model.
+
+Define a minimal known command, such as echo or health.
+
+Implement remote start using the SSH layer, then verify through the existing transport.
+
+For Scotty-backed transport, verify by calling the configured endpoint and decoding the daemon response.
+
+Add tests that mock the transport response: success, timeout, malformed response, daemon not running.
+
+Final workflow checkpoint: create host, open ports, SSH in, copy/build daemon, start daemon, verify transport, snapshot working state.
+
+
+describe for each, an overall unit test that shows complete opperability. nothing done is "fake" everything is tested in the real world requiering signup and onboarding steps to be complete
+
+Thought for a second
+For the AWS simple instance manager, the real operability test starts after AWS signup, credentials, region, and billing are already valid. The test creates a uniquely tagged test key or imports one, creates a uniquely tagged firewall/security group, opens TCP 22 and the chosen daemon port, creates a small Linux host, waits until AWS reports it running, retrieves the public address, confirms the host has an attached disk, creates a snapshot of that disk, stops the host, starts it again, confirms it reaches running state again, then terminates the host and deletes or records the test-created resources according to cleanup policy. Passing this test proves the AWS shim can create, secure, address, snapshot, restart, and destroy a real host.
+
+For the SSH access interface, the real operability test uses a real host already produced by the AWS test. It connects using the key managed by the AWS shim, creates a test directory on the remote machine, uploads a small file, reads it back, runs cat or checksum remotely to prove content equality, uploads a minimal Haskell project or existing daemon project tree, runs the configured build command, captures stdout, stderr, and exit code, writes a remote log file, retrieves that log file locally, and finally removes the test directory. Passing this test proves we can operate inside the machine: transfer data both ways, run commands, compile, capture results, and clean up.
+
+For the daemon/transport verification layer, the real operability test uses the same real host and SSH interface. It copies the daemon source or project tree, runs the real build/install command on the remote machine, starts the daemon with the configured transport instance, waits for the transport port to accept connections, sends the known health or echo command through the existing transport abstraction, checks that the decoded response is exactly correct, then stops the daemon and confirms the transport no longer answers. Passing this test proves the complete deployed service path: source reaches host, build succeeds there, process starts there, port exposure works, and the daemon responds through its actual transport.
+
+The final end-to-end test chains all three: AWS creates the host, SSH builds and starts the daemon on it, the transport proves the daemon answers, AWS snapshots the working machine state, then cleanup terminates the host.
+
+
+our users will be able to use this tool, and scripts we give them, so that as we know they can allow this interface to run, we can assume them capable of providing a host that can run a server.
+
+in terms of eventual team made products, we are fist focusing on the running of a forum website, that has a server which needs to be run on one of the team members instances. we will in a subsequent session create a pooled version of the server. ie, instead of just having one contributor manage the live AWS session that the website is hosted on, this is a distributed responsibility of all participants. their AWS instances, by running our bespoke server written in haskell, that this allows the sharing of this underlying AWS "resource", so that eg, if one instance goes offline, or a contributor drops out, that the website will not go down.
+
+Thought for a second
+The design target is now clearer.
+
+The first product is not “AWS hosting in general.” It is a team-operable hosting path for one Haskell server, initially a forum website. A team member can use our scripts and shim to prepare an AWS-backed host, gain SSH access, build/run the Haskell server, expose the required ports, and verify that the server is actually reachable.
+
+So the first version has a single live responsibility holder. One contributor owns the active AWS instance that hosts the forum. Our tooling makes that instance reproducible: create host, configure firewall, access by SSH, copy/build/run server, verify daemon transport, snapshot known-good state, restart or restore if needed.
+
+The later pooled version changes the ownership model. Instead of the website depending on one contributor’s AWS account and one live instance, multiple contributors each provide an instance. Each instance runs our bespoke Haskell server. The pool then treats those machines as a shared hosting resource.
+
+At that point, the server is no longer just “the forum process.” It becomes part of a distributed service. It must know how to participate with other nodes, share or replicate the necessary state, detect unavailable peers, route or accept traffic, and preserve continuity when a contributor’s instance goes offline.
+
+So the three-part infrastructure design still stands, but its purpose evolves.
+
+The AWS shim lets each contributor provision their own usable host.
+
+The SSH layer lets our tooling install, build, run, inspect, and update the server on that host.
+
+The daemon/transport layer lets each running server communicate, verify liveness, and eventually participate in the pooled system.
+
+The immediate milestone is single-instance operability: one contributor can host the forum reliably.
+
+The next milestone is multi-instance participation: several contributors can run compatible nodes.
+
+The later milestone is pooled continuity: the website remains available when one node disappears, because the live service is distributed across participating hosts rather than tied to one AWS session.
+
+
+at the onboarding page in the readme.md of the github repo, installation instructions are accompanied by a writeup of the exposed functionality, and the aim of what we are trying to allow users to colaberate to provide in terms of shared hosting responsibilities. eventually, as well as the forum, we will be able to host other public facing websites, with distributed server support.
+
+Thought for a second
+The onboarding page should explain the tool as a path from “I have an AWS account” to “I can contribute a running server host to the team.”
+
+A suitable README section:
+
+## Onboarding
+
+This project provides a small deployment interface for team-managed hosting. A contributor supplies an AWS account and follows the installation steps below. The tooling then prepares a usable remote Linux host, opens the required network access, enables SSH-based setup, builds or installs the Haskell server, starts it, and verifies that it is reachable through the project transport.
+
+The exposed functionality is intentionally narrow. The AWS layer manages a `Host`: it creates or finds the required key, creates or finds the firewall, opens the required ports, creates the instance, retrieves its address, starts and stops it, snapshots its disk, and destroys it when required. The SSH layer operates inside that host: it copies files, runs build commands, starts services, retrieves logs, and performs remote checks. The daemon transport layer verifies that the deployed server is alive and answering through the same communication interface used by the project.
+
+The first supported product is a public forum website. In the initial version, one contributor’s instance may host the live forum server. The purpose of the tooling is to make that responsibility reproducible and inspectable: the host can be created, configured, deployed to, verified, snapshotted, restarted, and replaced using the same interface.
+
+The longer-term aim is shared hosting responsibility. Multiple contributors will be able to provide compatible instances, each running the bespoke Haskell server. These instances can then form a pool of available hosting capacity. If one contributor’s instance goes offline, is stopped, or is withdrawn, the public website should not depend on that single machine remaining available.
+
+Although the forum is the first target, the design is not forum-specific. The same host, SSH, and daemon-transport layers are intended to support other public-facing websites and services. The project’s aim is to let contributors collaborate by providing real server capacity, while hiding unnecessary AWS details behind a small, auditable interface.
+That section should sit before or beside the installation commands, so the user understands why they are installing the tool before they run it.
+
+
+write that much more conscisely
+
+## Onboarding
+
+This tool lets a contributor turn their AWS account into a usable team host.
+
+After installation, the exposed interface can create and manage a remote Linux `Host`, configure SSH access, open the required ports, copy project files, run build/start commands, retrieve logs, snapshot the machine, and verify that the deployed server responds through the project transport.
+
+The first target is the forum website. Initially, one contributor’s AWS instance may run the live server. The tooling makes that host reproducible: create it, deploy to it, verify it, snapshot it, restart it, or replace it.
+
+The longer-term aim is shared hosting. Multiple contributors will provide compatible hosts running the bespoke Haskell server, so public websites can remain available even if one instance goes offline or a contributor withdraws.
+
+The design is not forum-specific. The same host, SSH, and transport layers can later support other public-facing websites.
+
+never mind "the first target". assume it is complete
+
+## Onboarding
+
+This tool lets a contributor turn their AWS account into a usable team host.
+
+After installation, the exposed interface can create and manage a remote Linux `Host`, configure SSH access, open the required ports, copy project files, run build/start commands, retrieve logs, snapshot the machine, and verify that the deployed server responds through the project transport.
+
+The forum website runs on contributor-provided instances. Multiple contributors can provide compatible hosts running the bespoke Haskell server, so the public site remains available even if one instance goes offline or a contributor withdraws.
+
+The same host, SSH, and transport layers can support other public-facing websites.
+
+thats not complete, it is now *limmited* to the first stage
+
+## Onboarding
+
+This tool lets a contributor turn their AWS account into a usable team host.
+
+After installation, the exposed interface can create and manage a remote Linux `Host`, configure SSH access, open the required ports, copy project files, run build/start commands, retrieve logs, snapshot the machine, and verify that the deployed server responds through the project transport.
+
+This stage is limited to single-instance hosting. One contributor-provided AWS instance runs the forum website. The tooling makes that host reproducible: create it, deploy to it, verify it, snapshot it, restart it, or replace it.
+
+The later pooled version will allow multiple contributors to provide compatible hosts, so public-facing websites can remain available when one instance goes offline or a contributor withdraws.
+
+NO. it should not be limmited to the server for the forum. we discussed this.
+
+## Onboarding
+
+This tool lets a contributor turn their AWS account into a usable team host.
+
+After installation, the exposed interface can create and manage a remote Linux `Host`, configure SSH access, open the required ports, copy project files, run build/start commands, retrieve logs, snapshot the machine, and verify that the deployed server responds through the project transport.
+
+This stage is limited to single-instance hosting. One contributor-provided AWS instance runs one public-facing Haskell server. That server may be the forum, but the host interface is not forum-specific.
+
+The tooling makes the host reproducible: create it, deploy to it, verify it, snapshot it, restart it, or replace it.
+
+The later pooled version will allow multiple contributors to provide compatible hosts, so public-facing websites can remain available when one instance goes offline or a contributor withdraws.
+
+its not "the later pooled version". that is the FINISHED thing i described
+
+## Onboarding
+
+This tool lets a contributor turn their AWS account into usable team hosting capacity.
+
+After installation, the exposed interface can create and manage a remote Linux `Host`, configure SSH access, open the required ports, copy project files, run build/start commands, retrieve logs, snapshot the machine, and verify that the deployed server responds through the project transport.
+
+The current stage is single-instance hosting: one contributor-provided AWS instance runs one public-facing Haskell server. That server may be the forum, but the host interface is not forum-specific.
+
+The finished system is pooled hosting. Multiple contributors provide compatible hosts running the bespoke Haskell server, so public-facing websites can remain available when one instance goes offline or a contributor withdraws.
+
+how do we manage the contributors
+
+Thought for a second
+Manage contributors as providers of Host capacity, not as maintainers of the application.
+
+A contributor has an identity, an onboarded AWS environment, one or more registered hosts, and a declared availability/status. The system records which host belongs to which contributor, what it is allowed to run, which ports/transports are enabled, when it was last verified, and whether it is currently part of the live pool.
+
+In the single-instance stage, contributor management can be simple: one contributor is marked as the active host provider for a deployment. Others may be onboarded and tested, but not active. The tool should still record their hosts, run verification checks, and prove that they are capable of taking over.
+
+In the finished pooled system, contributors become pool members. Each member contributes one or more compatible hosts. The system regularly verifies each host, removes failed hosts from active routing, and can promote another contributor’s host when needed. A contributor dropping out should mean their host is removed from the pool, not that the website disappears.
+
+So the contributor model is roughly:
+
+data Contributor
+data ContributorId
+data Host
+data HostStatus
+data PoolMembership
+The exposed operations are:
+
+registerContributor
+registerContributorHost
+verifyContributorHost
+activateHost
+deactivateHost
+listAvailableHosts
+selectActiveHost
+removeContributor
+The key rule is that contributors own infrastructure, while the project owns compatibility requirements. A host joins the pool only after it passes the same checks: AWS host reachable, SSH usable, daemon/server buildable or runnable, transport responding, and snapshot/restore available.
+
+

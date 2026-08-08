@@ -1,0 +1,65 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>llambda web API</title>
+  <link rel="stylesheet" href="/static/site.css?v=20260724-connector">
+</head>
+<body>
+<main>
+  <p><a href="/downloads.html">Downloads</a></p>
+  <h1>llambda web API</h1>
+  <p class="lede">Endpoint surface for chat, image-processing, test benches, and account-scoped compute.</p>
+  <figure class="product-hero">
+    <img src="/static/images/web-api.png" alt="llambda web API product illustration">
+  </figure>
+  <section class="install-panel">
+    <div class="product-header">
+      <h2>Install</h2>
+      <span class="badge">Hosted API</span>
+    </div>
+    <p>Documents the hosted API entry point and local CLI configuration command.</p>
+    <div class="command-row">
+      <textarea id="install-web-api" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/web-api.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-web-api" aria-label="Copy command">Copy</button>
+    </div>
+    <h3>Expanded commands</h3>
+    <div class="command-group">
+      <p class="command-label">API root</p>
+    <div class="command-row">
+      <textarea id="cmd-api-root" class="command-text" readonly spellcheck="false">Invoke-RestMethod https://llambda.net/api</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-api-root" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Configure CLI</p>
+    <div class="command-row">
+      <textarea id="cmd-configure-cli" class="command-text" readonly spellcheck="false">llambda api login</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-configure-cli" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Car test endpoint</p>
+    <div class="command-row">
+      <textarea id="cmd-car-test-endpoint" class="command-text" readonly spellcheck="false">Invoke-RestMethod https://llambda.net/api/car-test</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-car-test-endpoint" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+  </section>
+  <section class="install-panel">
+    <h2>What this provides</h2>
+    <ul class="plain-list">
+      <li>Authenticated web endpoints.</li>
+      <li>Chat and image-processing provision.</li>
+      <li>Compute-metered car testing endpoints.</li>
+    </ul>
+  </section>
+  <section class="install-panel">
+    <h2>Current packaging state</h2>
+    <p>The car-test endpoint exists; the broader API index and quota/account services are the next packaging step.</p>
+  </section>
+</main>
+  <script src="/static/downloads.js?v=20260616-products"></script>
+</body>
+</html>

@@ -1,0 +1,1004 @@
+{-# LANGUAGE OverloadedStrings #-}
+module Main where
+
+import Control.Concurrent
+import Control.Exception
+import Control.Monad
+import Data.Aeson
+import qualified Data.ByteString as BS
+import qualified Data.ByteString.Char8 as B8
+import qualified Data.ByteString.Lazy as BL
+import Data.Char
+import Data.List
+import Data.Maybe
+import qualified Collections
+import qualified ConnectorIdentity
+import qualified DownloadWatcher
+import qualified Inbox
+import qualified Landing
+import qualified SignedMessages
+import qualified InboxMcp
+import Network.Socket
+import Network.Socket.ByteString
+import System.Directory
+import System.Environment
+import System.Exit
+import System.FilePath
+import System.IO
+import System.Process
+
+port :: ServiceName
+port = "48731"
+
+data ChatRequest = ChatRequest { message :: String }
+
+instance FromJSON ChatRequest where
+  parseJSON = withObject "ChatRequest" $ \o -> ChatRequest <$> o .: "message"
+
+data ChatResponse = ChatResponse
+  { ok :: Bool
+  , reply :: String
+  , stages :: [String]
+  , status :: String
+  }
+
+instance ToJSON ChatResponse where
+  toJSON r = object ["ok" .= ok r, "reply" .= reply r, "stages" .= stages r, "status" .= status r]
+
+data AtlasResult = AtlasResult
+  { atlasOutput :: String
+  , atlasVerdict :: String
+  }
+
+instance FromJSON AtlasResult where
+  parseJSON = withObject "AtlasResult" $ \o ->
+    AtlasResult <$> o .: "output" <*> o .: "verdict"
+
+main :: IO ()
+main = getArgs >>= dispatch
+
+dispatch :: [String] -> IO ()
+dispatch [] = serveWithConsole
+dispatch ["serve"] = serve
+dispatch ["repl"] = repl
+dispatch ["health"] = healthValue >>= BL.putStr . encode
+dispatch ["configure", key] = configure key
+dispatch ("configure" : args) =
+  case configureArgs args of
+    Just (provider, key) -> configureProvider provider key
+    Nothing -> fail usage
+-- Leaving a message is a local act. The web agent reads these over MCP and has
+-- no route to write one, which is what keeps the inbox an inbox.
+dispatch ("message" : rest)
+  | not (null (unwords rest)) = leaveLocalMessage (unwords rest)
+dispatch ["interaction-key", "generate", interaction] = generateInteractionKey interaction
+dispatch ["interaction-key", "set", interaction, seed] = setInteractionKey interaction seed
+dispatch ["interaction-key", "show", interaction] = showInteractionKey interaction
+dispatch ["signed-messages"] = SignedMessages.readPendingMessages >>= BL.putStr . encode
+dispatch ["inbox"] = printInbox
+dispatch ["inbox", "clear"] = Inbox.clearMessages >> putStrLn "inbox cleared"
+-- Registering a collection is a local act at the console. A downloaded envelope
+-- names a collection symbolically and can only ever reach a root that someone
+-- sitting at this machine put on the allowlist first.
+dispatch ["collections"] = printCollections
+dispatch ["collection", "add", theId, path] = addCollection theId path
+dispatch ["collection", "remove", theId] = removeCollection theId
+dispatch ["collection", "resolve", theId] = resolveCollectionId theId
+-- The connector drives the landing and records what came back. The browser
+-- collects that record over the local listener and uploads it to the user's
+-- llambda interaction; the connector itself never talks to llambda.
+dispatch ["land", theId, gizmo, gadget, agent, patch] = landHere theId gizmo gadget agent patch
+dispatch ["results"] = printResults
+dispatch ["results", "clear"] = Landing.clearResults >> putStrLn "results cleared"
+dispatch _ = fail usage
+
+usage :: String
+usage =
+  unlines
+    [ "usage: llambda-local-connector [serve|repl|health|configure ...]",
+      "  (no args)  start HTTP on 127.0.0.1:48731 AND the key-setup console",
+      "  serve       HTTP only (keep window open for the website)",
+      "  repl        interactive keys only (type serve there if needed)",
+      "  message T   leave message T for the web agent to collect over MCP",
+      "  interaction-key generate ID       generate and activate a local Ed25519 identity",
+      "  interaction-key set ID SECRET     explicitly install an agent-generated 32-byte base64url seed",
+      "  interaction-key show ID           show only the public key",
+      "  signed-messages                    show pending signed envelopes",
+      "  inbox       show the messages left so far",
+      "  inbox clear discard them",
+      "  collections list the collections this machine will operate on",
+      "  collection add ID PATH / remove ID / resolve ID",
+      "  land ID GIZMO GADGET AGENT PATCH   land a patch into a registered collection",
+      "  results     show recorded landing results",
+      "  results clear discard them"
+    ]
+
+-- | Land a patch into a registered collection and record the result.
+--
+-- The collection is named symbolically and resolved through the allowlist. A
+-- patch cannot name the tree it lands into, which is the point: the only roots
+-- reachable here are ones registered locally at this console.
+landHere :: String -> String -> String -> String -> FilePath -> IO ()
+landHere theId gizmo gadget agent patch = do
+  resolved <- Collections.resolveCollection theId
+  case resolved of
+    Left problem -> fail problem
+    Right root -> do
+      absolutePatch <- makeAbsolute patch
+      entry <- Landing.landPatch theId root gizmo gadget agent absolutePatch
+      putStrLn (Landing.renderResult entry)
+
+printResults :: IO ()
+printResults = Landing.readResults >>= putStr . Landing.renderResults
+
+printCollections :: IO ()
+printCollections = Collections.readCollections >>= putStr . Collections.renderCollections
+
+addCollection :: String -> FilePath -> IO ()
+addCollection theId path = do
+  outcome <- Collections.registerCollection theId path
+  case outcome of
+    Left problem -> fail problem
+    Right entry ->
+      putStrLn ("registered " ++ Collections.collectionId entry ++ " -> " ++ Collections.collectionRoot entry)
+
+removeCollection :: String -> IO ()
+removeCollection theId = do
+  removed <- Collections.forgetCollection theId
+  putStrLn (if removed then "removed " ++ theId else "no collection registered as: " ++ theId)
+
+-- | Resolve a symbolic id the way a landing would, and show the result.
+resolveCollectionId :: String -> IO ()
+resolveCollectionId theId = do
+  outcome <- Collections.resolveCollection theId
+  case outcome of
+    Left problem -> fail problem
+    Right root -> putStrLn root
+
+-- | Leave a message and confirm what was stored.
+leaveLocalMessage :: String -> IO ()
+leaveLocalMessage text = do
+  outcome <- SignedMessages.leaveActiveMessage "local-message" text
+  case outcome of
+    Left problem -> fail problem
+    Right entry -> putStrLn ("left signed message " ++ show (SignedMessages.signedMessageId entry) ++ " for interaction " ++ SignedMessages.signedMessageInteraction entry)
+
+generateInteractionKey :: String -> IO ()
+generateInteractionKey interaction = ConnectorIdentity.generateIdentity interaction >>= printIdentityOutcome
+
+setInteractionKey :: String -> String -> IO ()
+setInteractionKey interaction seed = ConnectorIdentity.setIdentity interaction seed >>= printIdentityOutcome
+
+showInteractionKey :: String -> IO ()
+showInteractionKey interaction = ConnectorIdentity.identityFor interaction >>= printIdentityOutcome
+
+printIdentityOutcome :: Either String ConnectorIdentity.Identity -> IO ()
+printIdentityOutcome (Left problem) = fail problem
+printIdentityOutcome (Right identity) = do
+  putStrLn ("interaction_id=" ++ ConnectorIdentity.identityInteraction identity)
+  putStrLn ("public_key=" ++ ConnectorIdentity.publicKeyText identity)
+
+printInbox :: IO ()
+printInbox = do
+  messages <- Inbox.readMessages
+  putStr (InboxMcp.renderMessages messages)
+
+replCommands :: [String]
+replCommands = ["help", "providers", "status", "serve", "collections", "collection", "results", "interaction-key", "message", "inbox", "nemotron", "openai", "anthropic", "gemini", "mistral", "groq", "cohere", "deepseek", "xai", "grok", "cerebras", "github", "openrouter", "cloudflare", "workers-ai", "ollama", "quit", "exit"]
+
+-- | Installed / double-click launch: start the listener the website probes, and
+-- keep a console for provider keys. Old packages that only opened a REPL were
+-- invisible to chat.html's GET /health check.
+serveWithConsole :: IO ()
+serveWithConsole = do
+  putStrLn "llambda local connector"
+  putStrLn ("Starting HTTP listener on http://127.0.0.1:" ++ port ++ " ...")
+  listener <- forkIO serveGuarded
+  -- Give the bind a moment so a port conflict is printed before the prompt.
+  threadDelay 200000
+  putStrLn "If the site still cannot connect: keep this window open, then click Check again."
+  putStrLn "Configure keys with a provider name (e.g. nemotron). Type help or quit."
+  repl
+  killThread listener
+
+serveGuarded :: IO ()
+serveGuarded = do
+  outcome <- try serve :: IO (Either SomeException ())
+  case outcome of
+    Left err -> do
+      let msg = "LISTENER FAILED: " ++ show err
+      putStrLn msg
+      hPutStrLn stderr msg
+      putStrLn "Is another connector already using port 48731? Close it or reboot, then retry."
+    Right () -> pure ()
+
+repl :: IO ()
+repl = do
+  oldInput <- hGetBuffering stdin
+  oldOutput <- hGetBuffering stdout
+  hSetBuffering stdin NoBuffering
+  hSetBuffering stdout NoBuffering
+  putStrLn ("Website probes: http://127.0.0.1:" ++ port ++ "/health")
+  putStrLn "Type providers, a provider name, status, help, or quit."
+  replLoop
+  hSetBuffering stdin oldInput
+  hSetBuffering stdout oldOutput
+
+replLoop :: IO ()
+replLoop = do
+  line <- readReplLine "llambda> "
+  case words line of
+    [] -> replLoop
+    ["help"] -> replHelp >> replLoop
+    ["providers"] -> listProviders >> replLoop
+    ["status"] -> printStatus >> replLoop
+    ["serve"] -> putStrLn ("already listening on http://127.0.0.1:" ++ port) >> replLoop
+    ["inbox"] -> printInbox >> replLoop
+    ["inbox", "clear"] -> Inbox.clearMessages >> putStrLn "inbox cleared" >> replLoop
+    ["collections"] -> printCollections >> replLoop
+    ["collection", "add", theId, path] -> addCollection theId path >> replLoop
+    ["collection", "remove", theId] -> removeCollection theId >> replLoop
+    ["collection", "resolve", theId] -> resolveCollectionId theId >> replLoop
+    ["results"] -> printResults >> replLoop
+    ["results", "clear"] -> Landing.clearResults >> putStrLn "results cleared" >> replLoop
+    ["interaction-key", "generate", interaction] -> generateInteractionKey interaction >> replLoop
+    ["interaction-key", "set", interaction] -> do
+      seed <- readSecretLine "32-byte base64url connector seed: "
+      setInteractionKey interaction seed
+      replLoop
+    ["interaction-key", "show", interaction] -> showInteractionKey interaction >> replLoop
+    -- Take the message from the raw line, not from `words`, so spacing inside
+    -- the text survives the round trip to the agent that reads it.
+    ("message" : _ : _) -> leaveLocalMessage (dropCommandWord line) >> replLoop
+    ["quit"] -> putStrLn "bye"
+    ["exit"] -> putStrLn "bye"
+    [provider] | isProviderName provider -> configureProviderInteractive provider >> replLoop
+    cmd : _ -> putStrLn ("unknown command: " ++ cmd) >> replLoop
+
+-- | Everything after the first word of a REPL line, with its spacing intact.
+dropCommandWord :: String -> String
+dropCommandWord = dropWhile (== ' ') . dropWhile (/= ' ') . dropWhile (== ' ')
+
+replHelp :: IO ()
+replHelp = do
+  putStrLn "providers  list BYOK providers"
+  putStrLn "<provider> set a provider key, for example nemotron or openai"
+  putStrLn "status     show connector status"
+  putStrLn "collections list registered local collections"
+  putStrLn "collection add ID PATH / remove ID / resolve ID"
+  putStrLn "interaction-key generate ID / set ID / show ID"
+  putStrLn "results    show landing and compilation reports"
+  putStrLn "quit       close the launcher"
+
+listProviders :: IO ()
+listProviders = do
+  active <- activeProvider
+  configured <- configuredProviders
+  mapM_ (putStrLn . renderProvider active configured) (knownProviders configured)
+
+printStatus :: IO ()
+printStatus = do
+  healthValue >>= BL.putStr . encode
+  putStrLn ""
+
+configureProviderInteractive :: String -> IO ()
+configureProviderInteractive provider = do
+  if normaliseProvider provider == "ollama"
+    then activateProvider provider >> putStrLn "ollama selected for llambda local connector"
+    else do
+      key <- readSecretLine (provider ++ " API key: ")
+      if null (trim key)
+        then putStrLn (provider ++ " key unchanged.")
+        else do
+          configureProvider provider key
+          configureProviderExtras provider
+
+readReplLine :: String -> IO String
+readReplLine prompt = do
+  putStr prompt
+  hFlush stdout
+  go []
+  where
+    go chars = do
+      input <- try getChar :: IO (Either SomeException Char)
+      case input of
+        Left _ -> end (reverse "quit")
+        Right c -> case c of
+          '\r' -> end chars
+          '\n' -> end chars
+          '\t' -> complete chars >>= go
+          '\b' -> backspace chars >>= go
+          '\DEL' -> backspace chars >>= go
+          _ -> do
+            putChar c
+            hFlush stdout
+            go (c : chars)
+    end chars = do
+      putStrLn ""
+      pure (reverse chars)
+
+complete :: String -> IO String
+complete reversed = do
+  let current = reverse reversed
+      matches = filter (current `isPrefixOf`) replCommands
+  case matches of
+    [match] | length match > length current -> do
+      let suffix = drop (length current) match
+      putStr suffix
+      hFlush stdout
+      pure (reverse match)
+    [] -> pure reversed
+    _ -> do
+      putStrLn ""
+      putStrLn (unwords matches)
+      putStr "llambda> "
+      putStr current
+      hFlush stdout
+      pure reversed
+
+backspace :: String -> IO String
+backspace [] = pure []
+backspace (_ : rest) = do
+  putStr "\b \b"
+  hFlush stdout
+  pure rest
+
+readSecretLine :: String -> IO String
+readSecretLine prompt = do
+  oldEcho <- hGetEcho stdin
+  putStr prompt
+  hFlush stdout
+  hSetEcho stdin False
+  line <- getLine
+  hSetEcho stdin oldEcho
+  putStrLn ""
+  pure line
+
+configureArgs :: [String] -> Maybe (String, String)
+configureArgs ["--api-key", key] = Just ("nemotron", key)
+configureArgs ["--provider", provider, "--api-key", key] | isProviderName provider = Just (provider, key)
+configureArgs [providerFlag, "--api-key", key]
+  | providerPrefix `isPrefixOf` providerFlag =
+      let provider = drop (length providerPrefix) providerFlag
+       in if isProviderName provider then Just (provider, key) else Nothing
+configureArgs [provider, key] | isProviderName provider = Just (provider, key)
+configureArgs _ = Nothing
+
+providerPrefix :: String
+providerPrefix = "--provider="
+
+configure :: String -> IO ()
+configure = configureProvider "nemotron"
+
+configureProvider :: String -> String -> IO ()
+configureProvider rawProvider key = do
+  let provider = canonicalProviderName rawProvider
+  dir <- configDirectory
+  providerDir <- providerDirectory
+  createDirectoryIfMissing True dir
+  createDirectoryIfMissing True providerDir
+  writeFile (providerKeyPath providerDir provider) (key ++ "\n")
+  writeFile (activeProviderPath dir) (provider ++ "\n")
+  if provider == "nemotron"
+    then writeFile (dir </> "nvidia-api-key.local.txt") (key ++ "\n")
+    else pure ()
+  putStrLn (provider ++ " API key configured for llambda local connector")
+
+activateProvider :: String -> IO ()
+activateProvider rawProvider = do
+  let provider = canonicalProviderName rawProvider
+  dir <- configDirectory
+  createDirectoryIfMissing True dir
+  writeFile (activeProviderPath dir) (provider ++ "\n")
+
+configureProviderExtras :: String -> IO ()
+configureProviderExtras rawProvider =
+  case canonicalProviderName rawProvider of
+    "cloudflare" -> promptProviderSetting "cloudflare" "account-id" "Cloudflare account id"
+    _ -> pure ()
+
+promptProviderSetting :: String -> String -> String -> IO ()
+promptProviderSetting provider setting prompt = do
+  value <- readSettingLine (prompt ++ " (blank to skip): ")
+  if null (trim value)
+    then pure ()
+    else writeProviderSetting provider setting value
+
+readSettingLine :: String -> IO String
+readSettingLine prompt = do
+  putStr prompt
+  hFlush stdout
+  getLine
+
+writeProviderSetting :: String -> String -> String -> IO ()
+writeProviderSetting rawProvider setting value = do
+  providerDir <- providerDirectory
+  createDirectoryIfMissing True providerDir
+  writeFile (providerDir </> normaliseProvider rawProvider ++ "." ++ setting) (value ++ "\n")
+
+serve :: IO ()
+serve = withSocketsDo $ do
+  void (forkIO DownloadWatcher.watchDownloads)
+  addr <- resolve
+  bracketSocket addr $ \sock -> do
+    putStrLn "llambda local connector HTTP server"
+    putStrLn "listening on http://127.0.0.1:48731"
+    putStrLn "Keep this window open while using chat/monitor on llambda.net."
+    putStrLn "The site checks GET /health on this port."
+    putStrLn "For interactive API key setup: llambda-local-connector repl"
+    putStrLn "Press Ctrl+C to stop."
+    forever $ do
+      (conn, _) <- accept sock
+      void $ forkFinally (handleConnection conn) (const (close conn))
+
+resolve :: IO AddrInfo
+resolve = do
+  let hints = defaultHints { addrFlags = [AI_PASSIVE], addrSocketType = Stream, addrFamily = AF_INET }
+  head <$> getAddrInfo (Just hints) (Just "127.0.0.1") (Just port)
+
+bracketSocket :: AddrInfo -> (Socket -> IO a) -> IO a
+bracketSocket addr action = do
+  sock <- socket (addrFamily addr) (addrSocketType addr) (addrProtocol addr)
+  setSocketOption sock ReuseAddr 1
+  bind sock (addrAddress addr)
+  listen sock 16
+  result <- action sock
+  close sock
+  pure result
+
+handleConnection :: Socket -> IO ()
+handleConnection conn = do
+  request <- receiveRequest conn
+  case request of
+    Nothing -> sendJson conn 400 Nothing (object ["ok" .= False, "error" .= ("invalid request" :: String)])
+    Just (method, path, headers, body) -> route conn method path headers body
+
+route :: Socket -> B8.ByteString -> B8.ByteString -> [(B8.ByteString, B8.ByteString)] -> BS.ByteString -> IO ()
+route conn "OPTIONS" _ headers _ = sendEmpty conn 204 (allowedOrigin headers)
+route conn "GET" "/health" headers _ = healthValue >>= sendJson conn 200 (allowedOrigin headers)
+route conn "POST" "/chat" headers body = do
+  result <- case decodeStrict' body of
+    Nothing -> pure (ChatResponse False "Invalid chat request." [] "Request failed")
+    Just request -> runChat request
+  sendJson conn (if ok result then 200 else 500) (allowedOrigin headers) result
+route conn "POST" "/interaction-authorizations" headers body =
+  case allowedOrigin headers of
+    Nothing -> sendJson conn 403 Nothing (object ["ok" .= False, "error" .= ("origin refused" :: String)])
+    Just origin -> do
+      outcome <- DownloadWatcher.registerAuthorizationBody body
+      case outcome of
+        Left problem -> sendJson conn 400 (Just origin) (object ["ok" .= False, "error" .= problem])
+        Right () -> sendJson conn 200 (Just origin) (object ["ok" .= True])
+-- What the browser uploads to the user's llambda interaction. This is the only
+-- way a landing result leaves the machine: the page fetches it from here and
+-- posts it to llambda under the user's authenticated session, so the connector
+-- needs no credentials and no outbound reach of its own.
+route conn "GET" "/results" headers _ = do
+  results <- Landing.readPendingResults
+  sendJson conn 200 (allowedOrigin headers) (object ["ok" .= True, "results" .= results])
+route conn "GET" "/messages" headers _ = do
+  messages <- SignedMessages.readPendingMessages
+  sendJson conn 200 (allowedOrigin headers) (object ["ok" .= True, "messages" .= messages])
+route conn "GET" path headers _
+  | Just interaction <- messageInteractionId path = do
+      messages <- SignedMessages.readPendingMessagesFor interaction
+      sendJson conn 200 (allowedOrigin headers) (object ["ok" .= True, "messages" .= messages])
+route conn "GET" path headers _
+  | Just interaction <- interactionKeyId path = do
+      identity <- ConnectorIdentity.identityFor interaction
+      case identity of
+        Left problem -> sendJson conn 404 (allowedOrigin headers) (object ["ok" .= False, "error" .= problem])
+        Right configured -> sendJson conn 200 (allowedOrigin headers) (object ["ok" .= True, "interaction_id" .= interaction, "public_key" .= ConnectorIdentity.publicKeyText configured])
+route conn "POST" path headers _
+  | Just theId <- resultAckId path = do
+      acknowledged <- Landing.acknowledgeResult theId
+      sendJson conn (if acknowledged then 200 else 404) (allowedOrigin headers) (object ["ok" .= acknowledged, "result_id" .= theId])
+  | Just theId <- messageAckId path = do
+      acknowledged <- SignedMessages.acknowledgeMessage theId
+      sendJson conn (if acknowledged then 200 else 404) (allowedOrigin headers) (object ["ok" .= acknowledged, "message_id" .= theId])
+-- The inbox the web agent collects from, spoken as MCP JSON-RPC over the same
+-- local listener the site already uses. A notification carries no id and takes
+-- no reply, which is answered with 204 rather than an empty JSON body.
+route conn "POST" "/mcp" headers body =
+  case decodeStrict' body of
+    Nothing ->
+      sendJson conn 400 (allowedOrigin headers) (InboxMcp.rpcError Null (-32700) "parse error")
+    Just request -> do
+      rpcReply <- InboxMcp.handleRpc request
+      case rpcReply of
+        Nothing -> sendEmpty conn 204 (allowedOrigin headers)
+        Just value -> sendJson conn 200 (allowedOrigin headers) value
+route conn "GET" "/commands" headers _ =
+  sendJson
+    conn
+    200
+    (allowedOrigin headers)
+    ( object
+        [ "ok" .= True
+        , "product" .= ("atlas-token-broker" :: String)
+        , "commands" .= (["configure provider keys via connector console"] :: [String])
+        , "note" .= ("Gremlins/Dexter/agent REPL is not vendored in this product." :: String)
+        ]
+    )
+route conn "POST" "/repl" headers _ =
+  sendJson
+    conn
+    410
+    (allowedOrigin headers)
+    ( object
+        [ "ok" .= False
+        , "error" .= ("repl-removed" :: String)
+        , "note" .= ("Product is Atlas token broker only; no gremlins REPL." :: String)
+        ]
+    )
+route conn "GET" path headers _
+  | "/world/" `B8.isPrefixOf` path =
+      sendJson
+        conn
+        410
+        (allowedOrigin headers)
+        ( object
+            [ "ok" .= False
+            , "error" .= ("world-removed" :: String)
+            , "note" .= ("Universe periphery is not part of the token-broker product." :: String)
+            ]
+        )
+  | path == "/save-token/status" || path == "/save/export" || path == "/save/import" =
+      sendJson
+        conn
+        410
+        (allowedOrigin headers)
+        ( object
+            [ "ok" .= False
+            , "error" .= ("save-removed" :: String)
+            , "note" .= ("Sealed gremlins saves are not part of the token-broker product." :: String)
+            ]
+        )
+  | path == "/atlas/monitor" =
+      atlasMonitorValue [] >>= sendJson conn 200 (allowedOrigin headers)
+  | "/atlas/monitor-tail" `B8.isPrefixOf` path =
+      atlasMonitorValue (monitorTailArgs path) >>= sendJson conn 200 (allowedOrigin headers)
+  | "/atlas/monitor-job/" `B8.isPrefixOf` path =
+      atlasMonitorValue (monitorJobArgs path) >>= sendJson conn 200 (allowedOrigin headers)
+route conn "POST" path headers _
+  | path == "/save-token/provision" || path == "/save/export" || path == "/save/import" =
+      sendJson
+        conn
+        410
+        (allowedOrigin headers)
+        ( object
+            [ "ok" .= False
+            , "error" .= ("save-removed" :: String)
+            , "note" .= ("Sealed gremlins saves are not part of the token-broker product." :: String)
+            ]
+        )
+route conn _ _ headers _ = sendJson conn 404 (allowedOrigin headers) (object ["ok" .= False, "error" .= ("not found" :: String)])
+
+healthValue :: IO Value
+healthValue = do
+  active <- activeProvider
+  configured <- providerConfigured
+  allConfigured <- configuredProviders
+  atlas <- siblingExists "atlas"
+  nemotron <- siblingExists "nemotron"
+  let missing = [name | (name, present) <- packageSiblings atlas nemotron, not present]
+  pure $ object
+    [ "ok" .= True
+    , "runtime" .= ("llambda-local-connector" :: String)
+    , "version" .= ("0.2.0" :: String)
+    , "product" .= ("atlas-token-broker" :: String)
+    , "chatAdapter" .= ("atlas llm-chat token broker" :: String)
+    , "activeProvider" .= active
+    , "configuredProviders" .= allConfigured
+    , "providerConfigured" .= configured
+    , "nemotronConfigured" .= ("nemotron" `elem` allConfigured)
+    , "packageComplete" .= null missing
+    , "missingSiblings" .= missing
+    , "atlasAvailable" .= atlas
+    , "nemotronAvailable" .= nemotron
+    , "providerBridgeAvailable" .= atlas
+    , "vendored" .= (["atlas", "nemotron"] :: [String])
+    , "notVendored" .= (["dexter", "gremlins", "llambda-agent", "batman", "llambda-foundation"] :: [String])
+    , "atlasMonitorRoutes"
+        .= (["/atlas/monitor", "/atlas/monitor-tail", "/atlas/monitor-tail/<n>", "/atlas/monitor-job/<job-id>"] :: [String])
+    ]
+
+-- | Proxy Atlas monitor routes. Atlas resolves its mailbox from its own
+-- executable path (sibling of this connector in the MSIX package).
+atlasMonitorValue :: [String] -> IO Value
+atlasMonitorValue args = do
+  out <- runAtlasCommand args
+  pure $ case out of
+    Left err ->
+      object
+        [ "ok" .= False
+        , "error" .= err
+        , "args" .= args
+        ]
+    Right text ->
+      object
+        [ "ok" .= True
+        , "args" .= args
+        , "text" .= text
+        , "lines" .= lines text
+        ]
+
+monitorTailArgs :: B8.ByteString -> [String]
+monitorTailArgs path =
+  let rest = B8.unpack (B8.drop (B8.length "/atlas/monitor-tail") path)
+      n = dropWhile (== '/') rest
+   in if null n
+        then ["monitor-tail", "20"]
+        else ["monitor-tail", n]
+
+monitorJobArgs :: B8.ByteString -> [String]
+monitorJobArgs path =
+  let jid = dropWhile (== '/') (B8.unpack (B8.drop (B8.length "/atlas/monitor-job") path))
+   in if null jid then ["monitor-job"] else ["monitor-job", jid]
+
+runAtlasCommand :: [String] -> IO (Either String String)
+runAtlasCommand args = do
+  atlas <- siblingProgram "atlas"
+  case atlas of
+    Nothing -> pure (Left "atlas.exe is missing from the connector package.")
+    Just atlasExe -> do
+      outcome <-
+        try
+          ( readCreateProcessWithExitCode
+              ((proc atlasExe args) {cwd = Just (takeDirectory atlasExe)})
+              ""
+          ) ::
+          IO (Either SomeException (ExitCode, String, String))
+      pure $ case outcome of
+        Left err -> Left (show err)
+        Right (code, out, err) ->
+          case code of
+            ExitSuccess -> Right (trim out)
+            _ -> Left (trim (if null err then out else err))
+
+runChat :: ChatRequest -> IO ChatResponse
+runChat request = do
+  active <- activeProvider
+  configured <- providerConfigured
+  if not configured
+    then pure (ChatResponse False ("Configure a " ++ active ++ " API key in the llambda local connector.") [] "Provider not configured")
+    else runAtlasBrokerChat request
+
+-- | Product chat is Atlas token broker only: submit llm-chat, auto-work, collect.
+-- No Dexter, no gremlins postal, no shop-floor charge.
+--
+-- Do not stamp provider: into the charge. llm-chat is BrokerOp Nothing, so Atlas
+-- runs intelligence-based assessment (estimateJobsWorkload) and applies the
+-- selected backend via applyBrokerSelections. work --once skips that path;
+-- work --auto is what engages it. A forced provider line would also set
+-- jobNeedsProviderAssessment to false and fall back to manual dispatch.
+runAtlasBrokerChat :: ChatRequest -> IO ChatResponse
+runAtlasBrokerChat request = do
+  let prompt = trim (message request)
+  if null prompt
+    then pure (ChatResponse False "Empty message." [] "Request failed")
+    else do
+      let charge = brokerCharge
+      submitted <- runAtlasCommand ["submit-job", "llm-chat/1", "raw/1", "any/1", "1", charge, prompt]
+      case submitted of
+        Left err -> pure (ChatResponse False err [] "Request failed")
+        Right submitText ->
+          case parseSubmittedJob submitText of
+            Nothing ->
+              pure
+                ( ChatResponse
+                    False
+                    ("Atlas did not accept the job: " ++ take 400 submitText)
+                    []
+                    "Request failed"
+                )
+            Just jobId -> do
+              _ <- runAtlasCommand ["work", "--auto"]
+              collected <- runAtlasCommand ["collect", jobId]
+              pure (renderAtlasCollect collected)
+
+brokerCharge :: String
+brokerCharge =
+  unlines
+    [ "product: atlas-token-broker",
+      "You are a helpful product assistant for llambda.",
+      "Answer plainly and briefly.",
+      "Do not invent internal agent systems, shops, job boards, or universe mechanics."
+    ]
+
+parseSubmittedJob :: String -> Maybe String
+parseSubmittedJob raw =
+  let line =
+        case [l | l <- lines raw, "submitted job-" `isInfixOf` l] of
+          (l : _) -> trim l
+          [] -> trim raw
+   in case words line of
+        ["submitted", jobId] -> Just jobId
+        _ ->
+          case [w | w <- words line, "job-" `isPrefixOf` w] of
+            (j : _) -> Just j
+            [] -> Nothing
+
+renderAtlasCollect :: Either String String -> ChatResponse
+renderAtlasCollect (Left err) = ChatResponse False err [] "Request failed"
+renderAtlasCollect (Right raw) =
+  case decodeStrict' (B8.pack raw) of
+    Just result
+      | "Success" `isPrefixOf` atlasVerdict result ->
+          ChatResponse True (trim (atlasOutput result)) [] "Ready"
+      | otherwise ->
+          ChatResponse False (renderAtlasFailure result) [] "Request failed"
+    Nothing ->
+      -- Collect sometimes returns multi-line text rather than pure JSON.
+      if null (trim raw)
+        then ChatResponse False "Empty Atlas collect result." [] "Request failed"
+        else ChatResponse True (trim raw) [] "Ready"
+
+renderAtlasFailure :: AtlasResult -> String
+renderAtlasFailure result
+  | not (null (trim (atlasOutput result))) = trim (atlasOutput result)
+  | "Escape" `isPrefixOf` atlasVerdict result = dropFailurePrefix (atlasVerdict result)
+  | otherwise = atlasVerdict result
+
+dropFailurePrefix :: String -> String
+dropFailurePrefix verdict =
+  trim $
+    case dropWhile (/= ':') verdict of
+      ':' : rest -> rest
+      _ -> verdict
+
+
+
+providerConfigured :: IO Bool
+providerConfigured = do
+  active <- activeProvider
+  if active == "ollama"
+    then pure True
+    else providerHasKey active
+
+providerHasKey :: String -> IO Bool
+providerHasKey provider = do
+  providerDir <- providerDirectory
+  dir <- configDirectory
+  generic <- doesFileExist (providerKeyPath providerDir provider)
+  legacy <- if provider == "nemotron" then doesFileExist (dir </> "nvidia-api-key.local.txt") else pure False
+  pure (generic || legacy)
+
+activeProvider :: IO String
+activeProvider = do
+  dir <- configDirectory
+  let path = activeProviderPath dir
+  exists <- doesFileExist path
+  if exists
+    then do
+      raw <- readFile path
+      pure (canonicalProviderName (trim raw))
+    else pure "nemotron"
+
+configuredProviders :: IO [String]
+configuredProviders = do
+  providerDir <- providerDirectory
+  exists <- doesDirectoryExist providerDir
+  generic <-
+    if exists
+      then do
+        names <- listDirectory providerDir
+        pure [normaliseProvider (takeBaseName name) | name <- names, ".key" `isSuffixOf` name]
+      else pure []
+  nemotronLegacy <- providerHasKey "nemotron"
+  pure (unique (generic ++ if nemotronLegacy then ["nemotron"] else []))
+
+knownProviders :: [String] -> [String]
+knownProviders configured = unique (configured ++ filter isProviderName replCommands)
+
+renderProvider :: String -> [String] -> String -> String
+renderProvider active configured provider =
+  provider ++ activeMark ++ "  " ++ providerStatus
+  where
+    activeMark = if provider == active then " *" else ""
+    providerStatus
+      | provider == "ollama" = "local"
+      | provider `elem` configured = "configured"
+      | otherwise = "not configured"
+
+providerDirectory :: IO FilePath
+providerDirectory = do
+  dir <- configDirectory
+  pure (dir </> "providers")
+
+providerKeyPath :: FilePath -> String -> FilePath
+providerKeyPath dir provider = dir </> normaliseProvider provider ++ ".key"
+
+activeProviderPath :: FilePath -> FilePath
+activeProviderPath dir = dir </> "active-provider.txt"
+
+normaliseProvider :: String -> String
+normaliseProvider = map toLower . trim
+
+canonicalProviderName :: String -> String
+canonicalProviderName raw =
+  case normaliseProvider raw of
+    "claude" -> "anthropic"
+    "google" -> "gemini"
+    "grok" -> "xai"
+    "github-models" -> "github"
+    "workers-ai" -> "cloudflare"
+    provider -> provider
+
+isProviderName :: String -> Bool
+isProviderName raw =
+  let provider = normaliseProvider raw
+   in not (null provider) && all providerChar provider && not (provider `elem` ["help", "providers", "status", "serve", "quit", "exit"])
+  where
+    providerChar c = isAlphaNum c || c `elem` ['-', '_']
+
+unique :: Eq a => [a] -> [a]
+unique = go []
+  where
+    go seen [] = reverse seen
+    go seen (x : xs)
+      | x `elem` seen = go seen xs
+      | otherwise = go (x : seen) xs
+
+configDirectory :: IO FilePath
+configDirectory = getXdgDirectory XdgConfig "llambda"
+
+-- | Product package siblings: Atlas token broker only.
+-- Dexter, gremlins, llambda-agent and related stack are not vendored.
+packageSiblings :: Bool -> Bool -> [(String, Bool)]
+packageSiblings atlas nemotron =
+  [ ("atlas", atlas)
+  , ("nemotron", nemotron)
+  ]
+
+siblingProgram :: String -> IO (Maybe FilePath)
+siblingProgram name = do
+  exe <- getExecutablePath
+  let path = takeDirectory exe </> name ++ ".exe"
+  exists <- doesFileExist path
+  pure (if exists then Just path else Nothing)
+
+siblingExists :: String -> IO Bool
+siblingExists name = do
+  found <- siblingProgram name
+  pure (maybe False (const True) found)
+
+receiveRequest :: Socket -> IO (Maybe (B8.ByteString, B8.ByteString, [(B8.ByteString, B8.ByteString)], BS.ByteString))
+receiveRequest conn = gather BS.empty
+  where
+    gather acc = do
+      chunk <- recv conn 8192
+      if BS.null chunk
+        then pure Nothing
+        else do
+          let allBytes = acc <> chunk
+          case splitHeaders allBytes of
+            Nothing -> gather allBytes
+            Just (headBytes, body0) -> do
+              let ls = B8.split '\n' (stripCR headBytes)
+              case ls of
+                [] -> pure Nothing
+                requestLine : headerLines -> do
+                  let parts = B8.words requestLine
+                      headers = mapMaybeHeader headerLines
+                      contentLength = readLength headers
+                  body <- receiveBody conn contentLength body0
+                  pure $ case parts of
+                    method : path : _ -> Just (method, path, headers, body)
+                    _ -> Nothing
+
+splitHeaders :: BS.ByteString -> Maybe (BS.ByteString, BS.ByteString)
+splitHeaders bytes = do
+  index <- findSubsequence "\r\n\r\n" bytes
+  pure (BS.take index bytes, BS.drop (index + 4) bytes)
+
+findSubsequence :: BS.ByteString -> BS.ByteString -> Maybe Int
+findSubsequence needle haystack = find (\i -> needle `BS.isPrefixOf` BS.drop i haystack) [0 .. BS.length haystack - BS.length needle]
+
+stripCR :: BS.ByteString -> BS.ByteString
+stripCR = BS.filter (/= 13)
+
+mapMaybeHeader :: [B8.ByteString] -> [(B8.ByteString, B8.ByteString)]
+mapMaybeHeader = foldr add []
+  where
+    add line acc = case B8.break (== ':') line of
+      (name, value) | not (B8.null value) -> (B8.map toLower name, B8.dropWhile (== ' ') (B8.drop 1 value)) : acc
+      _ -> acc
+
+readLength :: [(B8.ByteString, B8.ByteString)] -> Int
+readLength headers = fromMaybe 0 $ do
+  raw <- lookup "content-length" headers
+  fst <$> B8.readInt raw
+
+receiveBody :: Socket -> Int -> BS.ByteString -> IO BS.ByteString
+receiveBody conn expected initial
+  | BS.length initial >= expected = pure (BS.take expected initial)
+  | otherwise = do
+      more <- recv conn (expected - BS.length initial)
+      if BS.null more then pure initial else receiveBody conn expected (initial <> more)
+
+allowedOrigin :: [(B8.ByteString, B8.ByteString)] -> Maybe B8.ByteString
+allowedOrigin headers = do
+  origin <- lookup "origin" headers
+  if originAllowed origin
+    then Just origin
+    else Nothing
+
+originAllowed :: B8.ByteString -> Bool
+originAllowed origin =
+  origin == "https://llambda.net"
+    || origin == "https://www.llambda.net"
+    || origin == "http://localhost:8788"
+    || origin == "http://127.0.0.1:8788"
+    || ".llambda.pages.dev" `B8.isSuffixOf` origin
+    || ".llambda.net" `B8.isSuffixOf` origin
+
+resultAckId :: B8.ByteString -> Maybe Int
+resultAckId path = do
+  rest <- B8.stripPrefix "/results/" path
+  raw <- B8.stripSuffix "/ack" rest
+  case B8.readInt raw of
+    Just (theId, trailing) | theId > 0 && B8.null trailing -> Just theId
+    _ -> Nothing
+
+messageAckId :: B8.ByteString -> Maybe Int
+messageAckId path = do
+  rest <- B8.stripPrefix "/messages/" path
+  raw <- B8.stripSuffix "/ack" rest
+  case B8.readInt raw of
+    Just (theId, trailing) | theId > 0 && B8.null trailing -> Just theId
+    _ -> Nothing
+
+interactionKeyId :: B8.ByteString -> Maybe String
+interactionKeyId path = do
+  raw <- B8.stripPrefix "/interaction-key?interaction_id=" path
+  let value = B8.unpack raw
+  if ConnectorIdentity.validInteraction value then Just value else Nothing
+
+messageInteractionId :: B8.ByteString -> Maybe String
+messageInteractionId path = do
+  raw <- B8.stripPrefix "/messages?interaction_id=" path
+  let value = B8.unpack raw
+  if ConnectorIdentity.validInteraction value then Just value else Nothing
+
+sendJson :: ToJSON a => Socket -> Int -> Maybe B8.ByteString -> a -> IO ()
+sendJson conn code origin value = do
+  let body = BL.toStrict (encode value)
+  sendAll conn (responseHead code origin "application/json; charset=utf-8" (BS.length body) <> body)
+
+sendEmpty :: Socket -> Int -> Maybe B8.ByteString -> IO ()
+sendEmpty conn code origin = sendAll conn (responseHead code origin "text/plain" 0)
+
+responseHead :: Int -> Maybe B8.ByteString -> B8.ByteString -> Int -> BS.ByteString
+responseHead code origin contentType contentLength = B8.concat
+  [ "HTTP/1.1 ", B8.pack (show code), " ", statusText code, "\r\n"
+  , "Content-Type: ", contentType, "\r\n"
+  , "Content-Length: ", B8.pack (show contentLength), "\r\n"
+  , "Connection: close\r\n"
+  , cors origin
+  , "\r\n"
+  ]
+
+cors :: Maybe B8.ByteString -> B8.ByteString
+cors Nothing = ""
+cors (Just origin) = B8.concat
+  [ "Access-Control-Allow-Origin: ", origin, "\r\n"
+  , "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
+  , "Access-Control-Allow-Headers: Content-Type, Authorization, Access-Control-Request-Private-Network\r\n"
+  -- Chrome Private Network Access: HTTPS pages (llambda.net) probing localhost.
+  , "Access-Control-Allow-Private-Network: true\r\n"
+  , "Vary: Origin\r\n"
+  ]
+
+statusText :: Int -> B8.ByteString
+statusText 200 = "OK"
+statusText 204 = "No Content"
+statusText 400 = "Bad Request"
+statusText 401 = "Unauthorized"
+statusText 403 = "Forbidden"
+statusText 404 = "Not Found"
+statusText 410 = "Gone"
+statusText _ = "Internal Server Error"
+
+trim :: String -> String
+trim = reverse . dropWhile (`elem` ['\r', '\n', ' ', '\t']) . reverse . dropWhile (`elem` ['\r', '\n', ' ', '\t'])

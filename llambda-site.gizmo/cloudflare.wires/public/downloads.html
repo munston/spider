@@ -1,0 +1,146 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Downloads</title>
+  <link rel="stylesheet" href="/static/site.css?v=20260724-connector">
+</head>
+<body>
+<main>
+  <h1>Downloads</h1>
+  <p class="lede">Installers, product pages, and local toolchain entry points for the llambda stack.</p>
+  <section class="install-panel">
+    <h2>Haskell toolchain prerequisite</h2>
+    <p>Run this first on Windows in a non-admin PowerShell session.</p>
+    <div class="command-row">
+      <textarea id="ghcup-command" class="command-text" readonly spellcheck="false">Set-ExecutionPolicy Bypass -Scope Process -Force;[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; try { &amp; ([ScriptBlock]::Create((Invoke-WebRequest https://www.haskell.org/ghcup/sh/bootstrap-haskell.ps1 -UseBasicParsing))) -Interactive -DisableCurl } catch { Write-Error $_ }</textarea>
+      <button class="copy-button" type="button" data-copy-target="ghcup-command" aria-label="Copy command">Copy</button>
+    </div>
+  </section>
+  <section class="product-grid">
+    <article class="product-card" id="lhc">
+      <div class="product-header">
+        <h2>Lambdascript compiler</h2>
+        <span class="badge">Compiler preview</span>
+      </div>
+      <figure class="product-card-image">
+        <img src="/static/images/lhc.png" alt="Lambdascript compiler product illustration">
+      </figure>
+      <p>Interop compiler track for Haskell plus C++ and TypeScript plus C++.</p>
+      <p><a href="/products/lhc.html">Product page</a></p>
+    <div class="command-row">
+      <textarea id="install-lhc" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/lhc.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-lhc" aria-label="Copy command">Copy</button>
+    </div>
+    </article>
+    <article class="product-card" id="wires">
+      <div class="product-header">
+        <h2>Wires</h2>
+        <span class="badge">Local package tool</span>
+      </div>
+      <figure class="product-card-image">
+        <img src="/static/images/wires.png" alt="Wires product illustration">
+      </figure>
+      <p>The Lambdascript package and project runner, occupying the role Cabal has for Haskell.</p>
+      <p><a href="/products/wires.html">Product page</a></p>
+    <div class="command-row">
+      <textarea id="install-wires" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/wires.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-wires" aria-label="Copy command">Copy</button>
+    </div>
+    </article>
+    <article class="product-card" id="gizmos-gadgets">
+      <div class="product-header">
+        <h2>Gizmos and Gadgets</h2>
+        <span class="badge">Development bays</span>
+      </div>
+      <figure class="product-card-image">
+        <img src="/static/images/gizmos-gadgets.png" alt="Gizmos and Gadgets product illustration">
+      </figure>
+      <p>Multi-program development bays with agent lanes; Forks is bundled into this track.</p>
+      <p><a href="/products/gizmos-gadgets.html">Product page</a></p>
+    <div class="command-row">
+      <textarea id="install-gizmos-gadgets" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/gizmos-gadgets.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-gizmos-gadgets" aria-label="Copy command">Copy</button>
+    </div>
+    </article>
+    <article class="product-card" id="foxhub">
+      <div class="product-header">
+        <h2>Foxhub</h2>
+        <span class="badge">Local forge</span>
+      </div>
+      <figure class="product-card-image">
+        <img src="/static/images/foxhub.png" alt="Foxhub product illustration">
+      </figure>
+      <p>A local and web project portal for offline repositories, lanes, and Forks workflows.</p>
+      <p><a href="/products/foxhub.html">Product page</a></p>
+    <div class="command-row">
+      <textarea id="install-foxhub" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/foxhub.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-foxhub" aria-label="Copy command">Copy</button>
+    </div>
+    </article>
+    <article class="product-card" id="web-chat">
+      <div class="product-header">
+        <h2>Web chat interface</h2>
+        <span class="badge">Windows MSIX required</span>
+      </div>
+      <figure class="product-card-image">
+        <img src="/static/images/web-chat.png" alt="Web chat interface product illustration">
+      </figure>
+      <p>Chat front-end for a Windows-only local connector MSIX that vendors Atlas as a local token broker with the user&#39;s provider key.</p>
+      <p><a href="/products/web-chat.html">Product page</a></p>
+    <div class="command-row">
+      <textarea id="install-web-chat" class="command-text" readonly spellcheck="false">start https://llambda.net/install/llambda-local-connector.msix</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-web-chat" aria-label="Copy command">Copy</button>
+    </div>
+    </article>
+    <article class="product-card" id="connectors">
+      <div class="product-header">
+        <h2>VS Code and Ollama connectors</h2>
+        <span class="badge">Editor connectors</span>
+      </div>
+      <figure class="product-card-image">
+        <img src="/static/images/connectors.png" alt="VS Code and Ollama connectors product illustration">
+      </figure>
+      <p>Local connectors and plugins for editor and model-runtime integration.</p>
+      <p><a href="/products/connectors.html">Product page</a></p>
+    <div class="command-row">
+      <textarea id="install-connectors" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/connectors.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-connectors" aria-label="Copy command">Copy</button>
+    </div>
+    </article>
+    <article class="product-card" id="web-api">
+      <div class="product-header">
+        <h2>llambda web API</h2>
+        <span class="badge">Hosted API</span>
+      </div>
+      <figure class="product-card-image">
+        <img src="/static/images/web-api.png" alt="llambda web API product illustration">
+      </figure>
+      <p>Endpoint surface for chat, image-processing, test benches, and account-scoped compute.</p>
+      <p><a href="/products/web-api.html">Product page</a></p>
+    <div class="command-row">
+      <textarea id="install-web-api" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/web-api.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-web-api" aria-label="Copy command">Copy</button>
+    </div>
+    </article>
+    <article class="product-card" id="centrifuge">
+      <div class="product-header">
+        <h2>Centrifuge</h2>
+        <span class="badge">Game development</span>
+      </div>
+      <figure class="product-card-image">
+        <img src="/static/images/centrifuge.png" alt="Centrifuge product illustration">
+      </figure>
+      <p>A Blender-operable game development environment for local agent-assisted work.</p>
+      <p><a href="/products/centrifuge.html">Product page</a></p>
+    <div class="command-row">
+      <textarea id="install-centrifuge" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/centrifuge.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-centrifuge" aria-label="Copy command">Copy</button>
+    </div>
+    </article>
+  </section>
+</main>
+  <script src="/static/downloads.js?v=20260616-products"></script>
+</body>
+</html>

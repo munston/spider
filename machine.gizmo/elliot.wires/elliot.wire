@@ -1,0 +1,4 @@
+name: elliot
+projects-folder: projects
+bin-folder: bin
+wire-entry: elliot

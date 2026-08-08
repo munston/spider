@@ -1,0 +1,36 @@
+# Gadget-root default buttons.plan.
+#
+# wires --generate-buttons looks for buttons.plan in the package directory and
+# falls back to the gadget root. Packages without a plan of their own -- a
+# library-only package such as elliot-repl, or any of the gizmos-and-gadgets
+# packages -- previously had neither, so generate-buttons failed with "missing
+# button plan" and refresh-gadget-lifecycle could not run for the gadget.
+#
+# A package that needs extra phases still overrides this by carrying its own
+# buttons.plan, as garrage does for --create-hello-project.
+
+sequence make
+button 01-prepare-verification.button --prepare-verification
+button 02-check.button --check
+button 03-object-check.button --object-check
+button 04-compile-wires.button --compile-wires
+button 05-cast.button --cast
+include install
+include test
+include documentation
+button 09-record-verification.button --record-verification
+
+sequence install
+button install-01-halt-project-bin.button --halt-project-bin
+button install-02-clean-project-bin.button --clean-project-bin
+button install-03-cabal-install.button --cabal-install
+button install-04-record-install.button --record-install
+
+sequence test
+button test-01-test.button --test
+button test-02-record-test.button --record-test
+
+sequence documentation
+button documentation-01-haddock.button --haddock
+button documentation-02-codfish.button --codfish
+button documentation-03-record-documentation.button --record-documentation

@@ -1,0 +1,151 @@
+site llambda
+  title: llambda.net
+  public-url: https://llambda.net/
+  ghcup: Set-ExecutionPolicy Bypass -Scope Process -Force;[System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; try { & ([ScriptBlock]::Create((Invoke-WebRequest https://www.haskell.org/ghcup/sh/bootstrap-haskell.ps1 -UseBasicParsing))) -Interactive -DisableCurl } catch { Write-Error $_ }
+
+page chat
+  title: llambda chat
+  path: chat.html
+  kind: chat-pane
+  nav: Chat
+  summary: Browser pane for Atlas token-broker chat, routed through a signed Windows MSIX local connector on the user's machine.
+  api: /api/chat
+  agent: atlas
+  adapter: atlas-llm-chat
+  placeholder: The web pane is live. Chat is Atlas token brokerage on your machine with your own provider key. The gremlins universe is not part of this product.
+
+product lhc
+  name: Lambdascript compiler
+  status: Compiler preview
+  summary: Interop compiler track for Haskell plus C++ and TypeScript plus C++.
+  image: lhc.png
+  asset: a_detailed_isometric_3d_game_like_ui_splash_scene.png
+  install-note: Installs the compiler channel after the llambda bootstrap manager is present.
+  install: irm https://llambda.net/install/lhc.ps1 | iex
+  command Bootstrap: irm https://llambda.net/install.ps1 | iex
+  command Install: llambda install lhc
+  command Verify: lhc --version
+  provides: Compiles Lambdascript sources.
+  provides: Targets the Haskell/C++ and TypeScript/C++ interoperability track.
+  provides: Forms the compiler layer used by Wires and downstream development tools.
+  packaging: The page is live now; the install command is the durable channel endpoint while signed compiler artifacts are attached.
+
+product wires
+  name: Wires
+  status: Local package tool
+  summary: The Lambdascript package and project runner, occupying the role Cabal has for Haskell.
+  image: wires.png
+  asset: Gemini_Generated_Image_y7lpaxy7lpaxy7lp.png
+  install-note: Installs the local project runner used to build, check, cast, and ship llambda projects.
+  install: irm https://llambda.net/install/wires.ps1 | iex
+  command Bootstrap: irm https://llambda.net/install.ps1 | iex
+  command Install: llambda install wires
+  command Verify: wires --version
+  command Check project: wires check
+  provides: Package and project layout management.
+  provides: Build/check/cast commands for local llambda projects.
+  provides: The base layer used by Gizmos and Gadgets.
+  packaging: A local Windows build exists in this codebase; release packaging still needs to publish a signed artifact.
+
+product gizmos-gadgets
+  name: Gizmos and Gadgets
+  status: Development bays
+  summary: Multi-program development bays with agent lanes; Forks is bundled into this track.
+  image: gizmos-gadgets.png
+  asset: Gemini_Generated_Image_4erhxu4erhxu4erh.png
+  install-note: Installs the multi-program development bay shell after Wires is available.
+  install: irm https://llambda.net/install/gizmos-gadgets.ps1 | iex
+  command Bootstrap: irm https://llambda.net/install.ps1 | iex
+  command Install: llambda install gizmos-gadgets
+  command Open bay: gizmos open
+  command Fork lane: forks lane new
+  provides: Local development bays for multiple programs.
+  provides: Agent lanes for delegated work.
+  provides: Forks workflow bundled with the development bay.
+  packaging: This product depends on Wires and Foxhub packaging; the page records the command contract before artifacts are published.
+
+product foxhub
+  name: Foxhub
+  status: Local forge
+  summary: A local and web project portal for offline repositories, lanes, and Forks workflows.
+  image: foxhub.png
+  asset: ChatGPT Image Jun 16, 2026, 10_30_10 AM.png
+  install-note: Installs the local repository portal needed for offline Gizmos and Gadgets workflows.
+  install: irm https://llambda.net/install/foxhub.ps1 | iex
+  command Bootstrap: irm https://llambda.net/install.ps1 | iex
+  command Install: llambda install foxhub
+  command Start local portal: foxhub serve
+  command Open: foxhub open
+  provides: Locally runnable project portal.
+  provides: Offline repository and lane management.
+  provides: Least-sufficient interface for project history and Forks.
+  packaging: The site page is the public product surface; the executable/service packaging is still being connected.
+
+product web-chat
+  name: Web chat interface
+  status: Windows MSIX required
+  summary: Chat front-end for a Windows-only local connector MSIX that vendors Atlas as a local token broker with the user's provider key.
+  image: web-chat.png
+  asset: web-chat-interface.png
+  install-note: Downloads the signed Windows MSIX installer for the local connector. The package vendors only the connector, atlas.exe, and nemotron.exe — not Dexter, gremlins, or the source tree.
+  install: start https://llambda.net/install/llambda-local-connector.msix
+  command Open: start https://llambda.net/chat.html
+  command Get Nemotron key: start https://build.nvidia.com/settings/api-keys
+  command Install local connector: start https://llambda.net/install/llambda-local-connector.msix
+  command Package connector: scripts\package-local-connector.bat
+  command Configure Nemotron key: llambda-local-connector.exe configure --provider nemotron --api-key <your-key>
+  provides: Web chat front-end.
+  provides: Windows-only MSIX local connector.
+  provides: Atlas llm-chat token brokerage with a user-provided key.
+  provides: No gremlins universe, Dexter ring, or source archive in the package.
+  packaging: The hosted page is live; the MSIX package is Atlas+nemotron+connector only.
+
+product connectors
+  name: VS Code and Ollama connectors
+  status: Editor connectors
+  summary: Local connectors and plugins for editor and model-runtime integration.
+  image: connectors.png
+  asset: Gemini_Generated_Image_ptn7qzptn7qzptn7.png
+  install-note: Installs editor and Ollama connector channel metadata for local development.
+  install: irm https://llambda.net/install/connectors.ps1 | iex
+  command Bootstrap: irm https://llambda.net/install.ps1 | iex
+  command Install: llambda install connectors
+  command VS Code: llambda connector vscode install
+  command Ollama: llambda connector ollama install
+  provides: VS Code integration.
+  provides: Ollama runtime connector.
+  provides: Local bridge between editor, models, and Wires projects.
+  packaging: Connector packaging should publish editor/runtime manifests; this page now fixes the URL and command contract.
+
+product web-api
+  name: llambda web API
+  status: Hosted API
+  summary: Endpoint surface for chat, image-processing, test benches, and account-scoped compute.
+  image: web-api.png
+  asset: Gemini_Generated_Image_y7qqlgy7qqlgy7qq.png
+  install-note: Documents the hosted API entry point and local CLI configuration command.
+  install: irm https://llambda.net/install/web-api.ps1 | iex
+  command API root: Invoke-RestMethod https://llambda.net/api
+  command Configure CLI: llambda api login
+  command Car test endpoint: Invoke-RestMethod https://llambda.net/api/car-test
+  provides: Authenticated web endpoints.
+  provides: Chat and image-processing provision.
+  provides: Compute-metered car testing endpoints.
+  packaging: The car-test endpoint exists; the broader API index and quota/account services are the next packaging step.
+
+product centrifuge
+  name: Centrifuge
+  status: Game development
+  summary: A Blender-operable game development environment for local agent-assisted work.
+  image: centrifuge.png
+  asset: a_high_detail_stylized_computer_ui_game_splash_sc.png
+  install-note: Installs the game-development environment channel after Wires and local connectors are available.
+  install: irm https://llambda.net/install/centrifuge.ps1 | iex
+  command Bootstrap: irm https://llambda.net/install.ps1 | iex
+  command Install: llambda install centrifuge
+  command Open project: centrifuge open
+  command Blender bridge: centrifuge blender connect
+  provides: Blender-operable game development workflow.
+  provides: Uses Wires, Gizmos and Gadgets, and Foxhub.
+  provides: Designed for local agents first, with BYOK APIs later.
+  packaging: This page defines the install contract while the Blender bridge and local-agent packaging are assembled.

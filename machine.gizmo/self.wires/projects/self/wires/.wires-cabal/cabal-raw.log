@@ -1,0 +1,8 @@
+stdout	Build profile: -w ghc-9.6.7 -O1
+stdout	In order, the following will be built (use -v for more details):
+stdout	- wires-0.1.0.0 (exe:wires) (file C:\GIZMOS\llambda.gizmos\machine.gizmo\self.wires\projects\self\wires\dist-newstyle\build\x86_64-windows\ghc-9.6.7\wires-0.1.0.0\cache\build changed)
+stdout	Preprocessing executable 'wires' for wires-0.1.0.0...
+stdout	Building executable 'wires' for wires-0.1.0.0...
+stdout	[2 of 2] Linking dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\wires-0.1.0.0\\x\\wires\\build\\wires\\wires.exe [Library changed]
+stderr	Configuration is affected by the following files:
+stderr	- cabal.project

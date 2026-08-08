@@ -1,0 +1,6 @@
+HTML_PATH: Cloudflare.html
+TITLE: Cloudflare
+
+--- TEXT ---
+CloudflareMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });cloudflareContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010CloudflareDocumentationverifiedRoutes :: [VerifiedRoute] #routeOptouts :: [RouteOptout] #go :: String -> [String] -> IO String #Produced by Haddock version 2.29.2
+

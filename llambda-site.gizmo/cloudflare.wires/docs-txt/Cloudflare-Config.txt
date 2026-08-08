@@ -1,0 +1,6 @@
+HTML_PATH: Cloudflare-Config.html
+TITLE: Cloudflare.Config
+
+--- TEXT ---
+Cloudflare.ConfigMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });cloudflareContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010Cloudflare.ConfigDocumentationdata CloudflareConfig #ConstructorsCloudflareConfig&nbsp;FieldscfAccountId :: String&nbsp;cfApiTokenPresent :: Bool&nbsp;cfProjectName :: String&nbsp;cfProductionBranch :: String&nbsp;cfPublicUrl :: String&nbsp;cfWorkingDirectory :: FilePath&nbsp;InstancesInstances details Show CloudflareConfig #&nbsp;Instance detailsDefined in Cloudflare.Config MethodsshowsPrec :: Int -> CloudflareConfig -> ShowSshow :: CloudflareConfig -> StringshowList :: [CloudflareConfig] -> ShowS Eq CloudflareConfig #&nbsp;Instance detailsDefined in Cloudflare.Config Methods(==) :: CloudflareConfig -> CloudflareConfig -> Bool(/=) :: CloudflareConfig -> CloudflareConfig -> BoolrequireEnv :: String -> IO (Either String String) #optionalEnv :: String -> String -> IO String #loadConfig :: FilePath -> IO (Either String CloudflareConfig) #requireToken :: FilePath -> IO (Either String String) #firstExistingFile :: [FilePath] -> IO (Maybe FilePath) #trim :: String -> String #isSpaceChar :: Char -> Bool #Produced by Haddock version 2.29.2
+

@@ -1,0 +1,3 @@
+gizmo-runtime\src\gizmo-runtime\deploy-to-projects.bat
+operations-hs\src\operations-hs\deploy-to-projects.bat
+merlin\src\merlin\deploy-to-projects.bat

@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>llambda.net</title>
+  <link rel="stylesheet" href="/static/site.css?v=20260724-connector">
+</head>
+<body>
+<div class="app-layout">
+  <aside class="sidebar">
+    <a class="sidebar-brand" href="/">llambda.net</a>
+    <p id="site-marker" class="sidebar-marker">llambda.net generated Haskell Cloudflare site</p>
+    <nav class="sidebar-nav" aria-label="Primary">
+      <a href="/">Chat</a>
+      <a href="/login.html">Login</a>
+      <a href="/downloads.html">Downloads</a>
+      <a href="/playground.html">Car test</a>
+      <a href="/account.html">Account</a>
+    </nav>
+  </aside>
+  <main class="chat-shell">
+  <header class="chat-header">
+    <div>
+      <h1>llambda chat</h1>
+      <p class="lede">Browser pane for Atlas token-broker chat, routed through a signed Windows MSIX local connector on the user&#39;s machine.</p>
+    </div>
+    <dl class="chat-meta">
+      <div><dt>Agent</dt><dd>atlas</dd></div>
+      <div><dt>Adapter</dt><dd>atlas-llm-chat</dd></div>
+    </dl>
+  </header>
+  <section class="chat-pane" data-api="/api/chat" data-agent="atlas" data-adapter="atlas-llm-chat" data-installer="/install/llambda-local-connector-setup.cmd" data-local-origins="http://127.0.0.1:48731 http://localhost:48731">
+    <div id="connector-state" class="connector-state" role="status">Checking Windows local connector...</div>
+    <section class="interaction-panel" aria-label="Shared interaction">
+      <div><strong>Interaction</strong> <span id="interaction-state">Sign in to open your interaction.</span></div>
+      <div class="toolbar"><button id="interaction-share" type="button" disabled>Enable ChatGPT access</button><input id="interaction-share-url" type="text" readonly aria-label="ChatGPT interaction URL" placeholder="A revocable read-only URL will appear here"></div>
+      <div id="result-inbox" class="result-inbox" aria-live="polite"><p>No local compilation reports uploaded yet.</p></div>
+    </section>
+    <div id="chat-log" class="chat-log" aria-live="polite">
+      <article class="chat-message system"><p>The web pane is live. Chat is Atlas token brokerage on your machine with your own provider key. The gremlins universe is not part of this product.</p></article>
+    </div>
+    <form id="chat-form" class="chat-form">
+      <label for="chat-input">Message</label>
+      <textarea id="chat-input" name="message" rows="4" spellcheck="true" placeholder="Type a Batman REPL-style command or a llambda-agent prompt"></textarea>
+      <div class="toolbar">
+        <button id="chat-submit" class="button-primary" type="submit">Send</button>
+        <span id="chat-status" class="status">Ready</span>
+      </div>
+    </form>
+  </section>
+  </main>
+  <aside class="periphery" aria-label="Peripheral operating environment">
+    <header class="periphery-header">
+      <p class="eyebrow">Operating environment</p>
+      <h2>Current context</h2>
+    </header>
+    <section class="periphery-section">
+      <h3>Session</h3>
+      <dl class="object-facts">
+        <div><dt>Surface</dt><dd>Chat</dd></div>
+        <div><dt>Agent</dt><dd>atlas</dd></div>
+        <div><dt>Adapter</dt><dd>atlas-llm-chat</dd></div>
+        <div><dt>Status</dt><dd>Windows connector required</dd></div>
+      </dl>
+    </section>
+    <section class="periphery-section">
+      <h3>Canonical objects</h3>
+      <div class="object-list">
+        <button type="button">Session</button>
+        <button type="button">Execution</button>
+        <button type="button">Artefact</button>
+        <button type="button">Evidence</button>
+        <button type="button">Provider</button>
+        <button type="button">Account</button>
+      </div>
+    </section>
+    <section class="periphery-section">
+      <h3>Execution</h3>
+      <ol class="phase-list">
+        <li><span>Request</span><strong>ready</strong></li>
+        <li><span>Plan</span><strong>waiting</strong></li>
+        <li><span>Run</span><strong>local machine</strong></li>
+        <li><span>Verify</span><strong>pending</strong></li>
+      </ol>
+    </section>
+    <section class="periphery-section">
+      <h3>Local connector</h3>
+      <p>If this browser cannot find local tooling, install the Windows connector, then return here and check again.</p>
+      <p><a class="periphery-action" href="/install/llambda-local-connector-setup.cmd">Download Windows setup</a></p>
+    </section>
+    <section class="periphery-section">
+      <h3>Nemotron key</h3>
+      <p>Get an NVIDIA NIM API key, then store it in the Windows connector installed by MSIX. The hosted site should not receive the key.</p>
+      <p><a class="periphery-action" href="https://build.nvidia.com/settings/api-keys" target="_blank" rel="noopener">Get NVIDIA API key</a></p>
+    </section>
+    <section class="periphery-section">
+      <h3>Evidence</h3>
+      <p>Claims, patches, tool calls, and verification records will open here as concrete session objects.</p>
+    </section>
+    <section class="periphery-section">
+      <h3>llambda-web kernel</h3>
+      <p>Core model: request, response, route, middleware, HTML, form decoding, WAI adapter, and signed Windows MSIX connector boundary.</p>
+    </section>
+  </aside>
+</div>
+  <script src="https://www.gstatic.com/firebasejs/12.14.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/12.14.0/firebase-auth-compat.js"></script>
+
+  <script src="/static/auth.js?v=20260616-products"></script>
+  <script src="/static/interaction-crypto.js?v=20260808-encrypted-interactions"></script>
+  <script src="/static/chat.js?v=20260808-encrypted-interactions"></script>
+</body>
+</html>

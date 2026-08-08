@@ -1,0 +1,4 @@
+aws-host.json
+aws-host.env.json
+managed/
+*.pem

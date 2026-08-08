@@ -1,0 +1,83 @@
+cabal-version: 3.0
+-- generated-by: wires cast 0.1
+name: cloudflare
+version: 0.1.0.0
+build-type: Simple
+
+library
+  exposed-modules:
+      Cloudflare
+      , Cloudflare.Build
+      , Cloudflare.Cli
+      , Cloudflare.Config
+      , Cloudflare.Placeholder
+      , Cloudflare.Process
+      , Cloudflare.Result
+      , Cloudflare.Site
+      , Cloudflare.Site.AuthJs
+      , Cloudflare.Site.Config
+      , Cloudflare.Site.Generate
+      , Cloudflare.Site.Html
+      , Cloudflare.Site.InteractionCrypto
+      , Cloudflare.Site.Proforma
+      , Cloudflare.Verify
+      , Cloudflare.Wrangler
+      , Cloudflare.WranglerArgs
+
+  hs-source-dirs:
+      lib
+  build-depends:
+      base >=4.14 && <5
+      , directory
+      , filepath
+      , folders
+      , process
+
+
+
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+executable cloudflare
+  main-is:
+      Main.hs
+  hs-source-dirs:
+      exe
+  build-depends:
+      base >=4.14 && <5
+      , directory
+      , filepath
+      , folders
+      , process
+      , cloudflare
+      , random
+      , time
+
+
+
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+test-suite cloudflare-cog
+  type:
+      exitcode-stdio-1.0
+  main-is:
+      CogMain.hs
+  hs-source-dirs:
+      cog
+
+  build-depends:
+      base >=4.14 && <5
+      , directory
+      , filepath
+      , folders
+      , process
+      , process >=1.6
+
+
+
+  default-language:
+      Haskell2010
+  ghc-options: -Wall

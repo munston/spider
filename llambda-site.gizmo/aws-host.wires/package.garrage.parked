@@ -1,0 +1,6 @@
+name: aws-host
+depends:
+  folders
+exposes:
+  AwsHost
+garrage-is: AwsHost.go

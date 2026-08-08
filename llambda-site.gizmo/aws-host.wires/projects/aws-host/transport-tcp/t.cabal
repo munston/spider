@@ -1,0 +1,40 @@
+cabal-version: 3.0
+name: t
+version: 0
+build-type: Simple
+
+library
+  exposed-modules:
+            DaemonTransportVerification
+        , ServerLib
+        , Transport
+        , Transport.TCP
+        , Transport.TcpWire
+  hs-source-dirs:
+      src
+  build-depends:
+      base >=4.14 && <5
+        , bytestring
+        , network
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+executable daemon-transport-verification
+    main-is: Main.hs
+    hs-source-dirs:
+        app
+      , src
+    other-modules:
+        DaemonTransportVerification
+      , ServerLib
+      , Transport
+      , Transport.TCP
+      , Transport.TcpWire
+    build-depends:
+            base >=4.14 && <5
+        , bytestring
+        , network
+    default-language: Haskell2010
+    ghc-options: -Wall
+

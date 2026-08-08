@@ -1,0 +1,8 @@
+packages:
+  src/codfish
+  ../wires
+  ../gofur/src/gofur
+  ../garrage/src/garrage
+  ../folders/src/folders
+  ../buttons
+  ../read-write-and-type

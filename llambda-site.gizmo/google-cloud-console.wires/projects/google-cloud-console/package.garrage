@@ -1,0 +1,6 @@
+name: google-cloud-console
+depends:
+  folders
+exposes:
+  GoogleCloudConsole
+garrage-is: GoogleCloudConsole.go

@@ -1,0 +1,40 @@
+HTML_PATH: RobocopCompat.html
+TITLE: RobocopCompat
+
+--- TEXT ---
+RobocopCompatMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });robocopContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010RobocopCompatDescriptionCompatibility helpers and small adapters taken from historical Robocop
+implementations. This module provides a tiny, dependency-light surface used
+to exercise the snapshot robocopy wrapper and to hold common formatting
+logic for status reporting.Provenance: adapted fragments and ideas from
+  1robocop_snapshotssnapshots20260506robocopsrcrobocopsrcRobocop.hs
+and earlier robocop versions under `1robocop` in the workspace.SynopsisrunRobocopySimple :: FilePath -> FilePath -> [String] -> IO StringformatRobocopyResult :: RobocopyResult -> StringtakePreview :: String -> StringduplicateProjectWithReplace :: FilePath -> FilePath -> IO RobocopyResultcopyTree :: FilePath -> FilePath -> [FilePath] -> [String] -> String -> String -> String -> String -> IO ()multiReplace :: String -> String -> String -> String -> String -> StringsplitOnChar :: Char -> String -> [String]listRecursivePaths :: FilePath -> IO [FilePath]renameIfMatches :: String -> String -> String -> String -> FilePath -> IO ()replaceStr :: String -> [(String, String)] -> StringreplaceAll :: String -> String -> String -> StringbreakOn :: String -> String -> Maybe (String, String)removeIfExists :: FilePath -> IO ()DocumentationrunRobocopySimple :: FilePath -> FilePath -> [String] -> IO String #Run robocopy with the given args and return a compact string summary.
+ This is a convenience wrapper for use from go routes or
+ from simple command handlers; larger integrations should call
+ robocopy directly and interpret the structured
+ result.
+ | Run the snapshot robocopy command and return a compact string
+ summary. This wrapper is aimed at simple command routes and tests
+ which prefer a short textual status rather than the structured
+ RobocopyResult.formatRobocopyResult :: RobocopyResult -> String #Render a short, human-readable summary of the robocopy result.
+ | Render a short, human-readable summary of the robocopy result.
+ The output is intentionally concise (previewing up to 100
+ characters) to make it suitable for logs and test assertions.takePreview :: String -> String #Strip CRs and take a short preview of the output.duplicateProjectWithReplace :: FilePath -> FilePath -> IO RobocopyResult #Duplicate a project directory, performing textual substitutions
+ of the source project name to the destination project name across
+ text files and renaming files/directories that contain the name.
+ Returns a structured RobocopyResult to match the snapshot API.
+ | Duplicate a project tree while performing conservative textual
+ substitutions. This function skips common build and VCS directories
+ and treats files with extensions from textExts as text for token
+ replacement. On success it also renames files/directories which
+ contain the original name to preserve expected basenames.copyTree :: FilePath -> FilePath -> [FilePath] -> [String] -> String -> String -> String -> String -> IO () #Recursively copy directory contents from s to d. For files
+ whose extension appears in textExts the function will attempt to
+ read them as text and apply multiReplace, falling back to a
+ binary copy on read errors to avoid corrupting non-text files.multiReplace :: String -> String -> String -> String -> String -> String #Replace multiple variants of the project name inside the given
+ text. We handle underscore and hyphen forms as well as a base-name
+ variant to cover messages like &quot;hello world!&quot; &#8594; &quot;hello alice!&quot;.splitOnChar :: Char -> String -> [String] #Utility: split a string on a single character, preserving empty
+ elements (useful for parsing tokens like &quot;hello_alice&quot;).listRecursivePaths :: FilePath -> IO [FilePath] #Recursively list all files and directories under a root. Returns
+ an empty list if the root does not exist.renameIfMatches :: String -> String -> String -> String -> FilePath -> IO () #Rename a file or directory whose basename contains the old token
+ (or its hyphen variant). The function is safe against overwriting
+ existing targets and will silently skip when a target exists.replaceStr :: String -> [(String, String)] -> String #Replace a list of (from,to) pairs in a string in order.replaceAll :: String -> String -> String -> String #Replace all non-overlapping occurrences of a with b.breakOn :: String -> String -> Maybe (String, String) #Lightweight first-occurrence breaker: returns (prefix,remainder)
+ where remainder begins at the matched pattern.removeIfExists :: FilePath -> IO () #Remove a file or directory (recursively) if it exists. Non-fatal on errors.Produced by Haddock version 2.29.2
+

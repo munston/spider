@@ -1,0 +1,34 @@
+Warning: The package list for 'hackage.haskell.org' is 20 days old.
+Run 'cabal update' to get the latest list of available packages.
+Wrote tarball sdist to
+c:\Users\guyas\Desktop\my_code\aws-host\dist-newstyle\sdist\buttons-0.1.0.0.tar.gz
+Wrote tarball sdist to
+c:\Users\guyas\Desktop\my_code\aws-host\dist-newstyle\sdist\aws-simple-instance-manager-0.1.0.0.tar.gz
+Wrote tarball sdist to
+c:\Users\guyas\Desktop\my_code\aws-host\dist-newstyle\sdist\ssh-access-interface-0.1.0.0.tar.gz
+Wrote tarball sdist to
+c:\Users\guyas\Desktop\my_code\aws-host\dist-newstyle\sdist\daemon-transport-verification-0.1.0.0.tar.gz
+Warning: The package list for 'hackage.haskell.org' is 20 days old.
+Run 'cabal update' to get the latest list of available packages.
+Resolving dependencies...
+Build profile: -w ghc-9.6.7 -O1
+In order, the following will be built (use -v for more details):
+ - aws-simple-instance-manager-0.1.0.0 (lib) (requires build)
+ - buttons-0.1.0.0 (exe:buttons) (requires build)
+ - aws-simple-instance-manager-0.1.0.0 (exe:aws-host-cli) (requires build)
+Starting     buttons-0.1.0.0 (exe:buttons)
+Starting     aws-simple-instance-manager-0.1.0.0 (lib)
+Building     buttons-0.1.0.0 (exe:buttons)
+Building     aws-simple-instance-manager-0.1.0.0 (lib)
+Installing   aws-simple-instance-manager-0.1.0.0 (lib)
+Installing   buttons-0.1.0.0 (exe:buttons)
+Completed    buttons-0.1.0.0 (exe:buttons)
+Completed    aws-simple-instance-manager-0.1.0.0 (lib)
+Starting     aws-simple-instance-manager-0.1.0.0 (exe:aws-host-cli)
+Building     aws-simple-instance-manager-0.1.0.0 (exe:aws-host-cli)
+Installing   aws-simple-instance-manager-0.1.0.0 (exe:aws-host-cli)
+Completed    aws-simple-instance-manager-0.1.0.0 (exe:aws-host-cli)
+Copying 'aws-host-cli.exe' to 'bin\aws-host-cli.exe'
+Copying 'buttons.exe' to 'bin\buttons.exe'
+Copying 'daemon-transport-verification.exe' to
+'bin\daemon-transport-verification.exe'

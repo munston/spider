@@ -1,0 +1,31 @@
+exposes:
+  Wires
+  Wires.Alive
+  Wires.Build
+  Wires.Check
+  Wires.Object
+  Wires.Cast
+  Wires.Folders
+  Wires.Project
+  Wires.Buttons
+  Wires.Versioning
+  Wires.Extensions.Alive
+  Wires.Extensions.Bolt
+  Wires.Extensions.Button
+  Wires.Extensions.ButtonSkip
+  Wires.Extensions.Buttons
+  Wires.Extensions.Cabal
+  Wires.Extensions.CabalProject
+  Wires.Extensions.Cog
+  Wires.Extensions.Hs
+  Wires.Extensions.Nut
+  Wires.Extensions.Proposal
+  Wires.Extensions.Snapshot
+  Wires.Extensions.Version
+  Wires.Extensions.Wire
+  Wires.Extensions.WireProject
+  Wires.Extensions.GofurCompat
+depends:
+  folders
+  gofur
+go-is: Wires.go

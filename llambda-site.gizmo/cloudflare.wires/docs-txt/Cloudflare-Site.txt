@@ -1,0 +1,6 @@
+HTML_PATH: Cloudflare-Site.html
+TITLE: Cloudflare.Site
+
+--- TEXT ---
+Cloudflare.SiteMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });cloudflareContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010Cloudflare.SiteDocumentationcheckCloudflare :: IO Result #deploySite :: IO Result #generateSite :: IO Result #listDeployments :: IO Result #verifySite :: IO Result #deployCogSite :: IO Result #verifyLocalGeneratedSite :: FilePath -> SiteConfig -> IO Result #ensurePagesProject :: CloudflareConfig -> IO Result #alreadyExists :: CommandResult -> Bool #lowerChar :: Char -> Char #pagesProjectUrl :: CloudflareConfig -> String #Produced by Haddock version 2.29.2
+

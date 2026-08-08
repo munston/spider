@@ -1,0 +1,6 @@
+HTML_PATH: Cloudflare-Wrangler.html
+TITLE: Cloudflare.Wrangler
+
+--- TEXT ---
+Cloudflare.WranglerMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });cloudflareContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010Cloudflare.WranglerDocumentationrunNpxWrangler :: FilePath -> [String] -> IO CommandResult #wranglerProjectList :: CloudflareConfig -> IO CommandResult #wranglerCreatePagesProject :: CloudflareConfig -> IO CommandResult #wranglerDeployPages :: CloudflareConfig -> FilePath -> IO CommandResult #wranglerDeploymentListJson :: CloudflareConfig -> IO CommandResult #Produced by Haddock version 2.29.2
+

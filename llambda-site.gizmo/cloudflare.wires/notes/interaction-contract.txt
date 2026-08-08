@@ -1,0 +1,84 @@
+llambda interaction and ChatGPT connector -- contract
+=====================================================
+
+What this is
+------------
+
+The interaction is the shared communication layer between a user's local
+development machine and ChatGPT. Neither side ever reaches the other. The user's
+browser is the only thing that touches both, and it does so under the user's own
+authenticated session.
+
+The path a compile result travels:
+
+  local connector (127.0.0.1:48731)
+    -> browser reads GET /results
+    -> browser POSTs to /api/interaction with the user's Firebase ID token
+    -> stored on the user's interaction
+    -> ChatGPT reads it over MCP at /mcp with an interaction-scoped bearer token
+
+The path a patch travels back is deliberately not automated. ChatGPT produces a
+patch as content; a human on the local side decides whether to land it. There is
+no tool on the MCP server that lands anything, writes to the interaction, or
+reaches the machine.
+
+Why the boundary is shaped this way
+-----------------------------------
+
+ChatGPT runs on OpenAI's servers and cannot reach 127.0.0.1. That is not an
+obstacle to work around: it is the property that keeps a cloud model from having
+any reach into a developer's machine. Do not add an outbound call from the
+Worker to a local connector, and do not add a tunnel, to "fix" it.
+
+The connector holds no site credentials and makes no outbound calls of its own.
+Everything it publishes is read from its local listener by a page the user has
+open. If the user is not signed in and does not have the page open, nothing
+leaves the machine.
+
+Required bindings
+-----------------
+
+INTERACTION_KV        KV namespace. Holds interactions, their event history,
+                      and the hashes of MCP tokens. Without it /api/interaction
+                      fails on write and /mcp cannot authorise anyone.
+
+FIREBASE_PROJECT_ID   Already required by save-token. Used to verify the
+                      audience and issuer of a Firebase ID token. Verification
+                      fails closed when it is absent, so a missing binding means
+                      nobody can authenticate rather than everybody can.
+
+Keys written under INTERACTION_KV:
+
+  interaction:<id>                  the interaction record
+  interaction:account:<accountId>   account -> interaction id, so a user's URL
+                                    is stable across sign-ins
+  interaction:<id>:events           bounded event history, newest last
+  mcp:<sha256 of token>             token hash -> interaction id
+
+Tokens
+------
+
+Enabling ChatGPT access mints a random bearer token and stores only its SHA-256.
+The plaintext is returned once, in that response, because the user has to paste
+it into ChatGPT's connector settings. It cannot be recovered afterwards; the
+remedy for a lost token is to disable and re-enable, which revokes the old hash.
+
+A token resolves to exactly one interaction and grants read access to that
+interaction only. It is not a site session and confers nothing else.
+
+Event shape
+-----------
+
+Uploaded events are normalised by name into a fixed shape and every other field
+is dropped. Uploaded content is data, never instruction: nothing in an event is
+executed, and a result cannot introduce keys that a later reader might act on.
+Diagnostics are capped at ten lines per event, matching the house limit on
+reported compiler errors.
+
+Adding the connector in ChatGPT
+-------------------------------
+
+MCP connectors are not plugins and do not appear in the plugin store. The user
+adds the URL shown on their interaction page as a custom MCP connector in
+ChatGPT's settings, with the token as a bearer credential. The transport is
+Streamable HTTP: JSON-RPC 2.0 over HTTPS POST.

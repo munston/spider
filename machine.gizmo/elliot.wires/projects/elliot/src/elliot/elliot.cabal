@@ -1,0 +1,97 @@
+cabal-version: 3.0
+-- generated-by: wires cast 0.1
+name: elliot
+version: 0.1.0.0
+build-type: Simple
+
+library
+  exposed-modules:
+      Elliot
+      , Elliot.UnifiedDiff.Apply
+      , Elliot.Ship
+
+  other-modules:
+      Elliot.Cog
+      , Elliot.Cog.Tooling
+      , Elliot.Creation
+      , Elliot.DescriptorEdit
+      , Elliot.UnifiedDiff
+      , Elliot.Shielding
+      , Elliot.Bootstrap
+      , Elliot.Versioning
+      , Elliot.Versioning.Manifest
+      , Elliot.Versioning.Report
+      , Elliot.Versioning.Snapshot
+      , Elliot.HsContract
+      , Elliot.FileEdit
+      , Elliot.FileEdit.Patch
+      , Elliot.FileEdit.Diff
+
+  hs-source-dirs:
+      lib
+  build-depends:
+      base >=4.14 && <5
+      , directory
+      , filepath
+      , aeson
+      , bytestring
+      , folders
+      , elliot-repl
+      , process
+      , text
+      , robocop
+      , gizmo-runtime
+
+
+
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+executable elliot
+  main-is:
+      Main.hs
+  hs-source-dirs:
+      exe
+  build-depends:
+      base >=4.14 && <5
+      , directory
+      , filepath
+      , aeson
+      , bytestring
+      , folders
+      , elliot-repl
+      , process
+      , text
+      , elliot
+
+
+
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+test-suite elliot-cog
+  type:
+      exitcode-stdio-1.0
+  main-is:
+      CogMain.hs
+  hs-source-dirs:
+      cog
+
+  build-depends:
+      base >=4.14 && <5
+      , directory
+      , elliot
+      , aeson
+      , bytestring
+      , folders
+      , elliot-repl
+      , process
+      , text
+
+
+
+  default-language:
+      Haskell2010
+  ghc-options: -Wall

@@ -1,0 +1,12 @@
+# Minimal bootstrap .gadgets format for junction proof.
+# This file would live at machine.gizmos/machine.gizmo/machine.gadgets.
+# Paths are relative to this .gadgets file unless absolute.
+gizmo machine
+
+gadget self root=self.wires cabal=self.wires/cabal.project
+gadget gizmos-and-gadgets root=gizmos-and-gadgets.wires cabal=gizmos-and-gadgets.wires/cabal.project
+
+expose-lib self wires-core path=self.wires/projects/self/wires
+expose-bin self onepush path=self.wires/bin
+
+junction gizmos-and-gadgets self libs=wires-core bins=onepush

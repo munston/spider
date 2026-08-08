@@ -1,0 +1,598 @@
+Dexter uses Atlas as an out-of-process Ring device. `Dexter.AtlasClient` resolves the junction-authorized `atlas` executable, submits a soft job, invokes `atlas work --drain`, then collects the terminal result. Dexter’s swarm supplies the decomposition and synthesis structure; Atlas supplies mailbox admission, realization, retry accounting and provider execution.
+
+The intended relationship is sound:
+
+`Dexter swarm → several logical jobs → Atlas queue → Atlas estimates aggregate work → Atlas selects and batches compatible jobs → provider calls → Dexter combines results`
+
+The present implementation only realizes parts of that chain.
+
+The intelligence-bearing batching code is already in Atlas. `work --drain` calls `drainAuto`, which repeatedly calls `workAutoBatch`. That obtains a learned work limit, peeks at up to twelve queued jobs, asks Nemotron to score them when more than one job is present, selects an initial queue prefix within capacity, groups compatible jobs and processes those groups.
+
+Atlas’s estimator sends a single prompt containing all candidate jobs:
+
+```text
+ATLAS_WORKLOAD_ESTIMATE_V1
+JOB <job-id>: <score>
+```
+
+Each score is constrained to the range 1–10. Missing or failed estimates fall back to a simple text-size measure:
+
+```haskell
+(length payload + length charge + 79) `div` 80
+```
+
+This is the location where Atlas is already applying intelligence to a collection of queued requests. However, the score is a generic workload unit. It is not currently a monetary cost, token count, latency estimate or provider-relative cost.
+
+The main logical obstruction is that Dexter normally defeats queue accumulation. `runSoftJob` performs:
+
+```text
+submit one job
+work --drain
+collect that job
+```
+
+Unless several Dexter processes or concurrent leaves have already submitted jobs before one of them starts draining, Atlas usually sees only one queued job. For one job, `estimateJobsWorkload` deliberately skips Nemotron and uses the local size estimate. Dexter therefore invokes an auto-batching worker, but its synchronous submit-and-drain protocol generally prevents a meaningful batch from forming.
+
+A proper Dexter use of Atlas batching needs a split submission protocol:
+
+```text
+submit all independent leaf jobs
+retain their Atlas job IDs
+invoke work --auto or work --drain once
+collect all results
+perform Dexter conjunction
+```
+
+This should occur at the swarm level, not inside each `AtlasJobWorker`. Dexter knows the ring frontier and therefore knows which leaves are independent and can be submitted together. Atlas should not be required to infer dependency structure from arrival timing.
+
+There is a more immediate implementation incompatibility. Atlas only performs real provider batching for `ProvisionedOp`:
+
+```haskell
+Just (ProvisionedOp program mkArgs) ->
+    realizeProvisionedBatch ...
+```
+
+The new brokerage operations are:
+
+```haskell
+("llm-chat", 1)      → BrokerOp Nothing
+("nemotron-chat", 1) → BrokerOp (Just "nemotron")
+```
+
+`BrokerOp` groups fall through to `processSingles`. Consequently, the newly implemented token-broker routes cannot use Atlas’s provider batching machinery at all. Even when several compatible `llm-chat` jobs are queued, each is executed separately through `brokerChat`.
+
+This is the clearest point where the two partial implementations have failed to join. The older batch mechanism understands provisioned executables. The newer provider-core mechanism understands brokered providers. There is no `realizeBrokerBatch`.
+
+The required extension is structurally direct:
+
+```haskell
+processBatchGroup env root jobs =
+  case lookupOperation (jobOperation firstJob) of
+    Just (LocalOp f) ->
+      realizeLocalBatch env root f jobs
+    Just (BrokerOp forcedProvider) ->
+      realizeBrokerBatch env root forcedProvider jobs
+    Just (ProvisionedOp program mkArgs) ->
+      realizeProvisionedBatch env root program mkArgs jobs
+    _ ->
+      processSingles env root jobs
+```
+
+`realizeBrokerBatch` should resolve the provider once, construct one `ATLAS_BATCH_V1` prompt, issue one provider-core call, parse the job-labelled responses and terminate each mailbox job separately. This would preserve independent contracts, results and audit records while amortizing the provider call.
+
+The compatibility criterion is also presently insufficient for brokerage. Jobs are considered compatible when operation, header, contract, budget and live mode agree. For `BrokerOp Nothing`, two jobs might request different providers through their charge text yet still appear compatible at the operation level. Before grouping, Atlas must resolve an allocation for every job. Compatibility should then include the resolved device:
+
+```text
+provider
+model
+adapter version
+header
+contract
+budget policy
+live mode
+response format
+```
+
+This suggests a necessary ordering:
+
+```text
+estimate jobs
+allocate each job to a device
+group by compatible allocation
+pack groups within provider capacity
+execute each batch
+```
+
+At present the ordering is instead:
+
+```text
+estimate jobs
+group by operation metadata
+execute or process singly
+```
+
+The current Nemotron estimator also estimates task difficulty independently of provider. That can control total work admitted into a batch, but it cannot determine economic cost. A score of 7 has no direct meaning unless related to a candidate device. Cost must be provider-relative.
+
+The assessment result should therefore distinguish at least:
+
+```haskell
+data WorkEstimate = WorkEstimate
+  { estimatedInputTokens  :: Int
+  , estimatedOutputTokens :: Int
+  , requiredStrength      :: Int
+  , batchingClass         :: String
+  , confidence            :: Double
+  }
+```
+
+The allocator can then calculate a candidate cost for each provider/model:
+
+```text
+predicted cost =
+    input-token price
+  + output-token price
+  + expected retry cost
+  + allocator overhead
+```
+
+For free-tier providers, price may be zero while quota consumption, latency and failure probability remain non-zero costs. Those should not be collapsed into a single nominal dollar field.
+
+Atlas already has two rudimentary learning mechanisms. `BatchLearning` records client outcomes and adjusts a global work limit. A separate capacity log records estimated work, provider calls and provider failures, then derives the largest previously successful capacity below the first observed failure. This is useful but currently coarse. It learns one global batch capacity rather than capacities by provider, model, task class and response format.
+
+The ledger should instead be keyed approximately as:
+
+```text
+provider/model
+batching class
+number of jobs
+estimated input tokens
+estimated output tokens
+aggregate difficulty
+success or failure
+actual calls
+actual tokens
+latency
+contract outcomes
+```
+
+Dexter can contribute stronger evidence than an external client because it observes the whole computation. It knows whether a leaf was accepted, whether conjunction preserved the required structure, and whether the final swarm result succeeded. That feedback should be sent to Atlas after collection. Atlas can then distinguish transport success from useful task completion.
+
+The current `batch-feedback` interface is capable of receiving only:
+
+```text
+job id
+outcome
+score
+source
+```
+
+That is sufficient as an initial feedback channel, but not sufficient for provider allocation learning. It does not associate the feedback with a model, allocation estimate or batch. Those associations should either be recoverable from the terminal audit record or included in a structured feedback record.
+
+There is also an unnecessary cost in the current estimator design. Every queued group of two or more jobs produces one forced Nemotron assessment call. For small or obvious jobs, the assessor may cost more than the workers being allocated. Atlas should use a staged estimator:
+
+```text
+deterministic token and operation analysis
+historical lookup
+cheap classifier when ambiguity remains
+strong-model assessment only for uncertain or high-cost batches
+```
+
+Nemotron is best used to estimate semantic difficulty, batching compatibility or output complexity. It should not be used merely to count prompt size or classify obvious fixed operations.
+
+The best division of responsibility is therefore:
+
+Dexter determines the computation graph, exposes independent leaf frontiers and submits those leaves together.
+
+Atlas estimates work, chooses providers, packs compatible jobs into provider batches, executes them and records allocation evidence.
+
+Provider-core performs native provider calls and returns actual usage metadata where available.
+
+Dexter collects the independent results, evaluates their usefulness through the Ring contracts and reports downstream success back to Atlas.
+
+The most important immediate findings are that Dexter’s per-job drain prevents reliable accumulation, and Atlas’s real batching excludes `BrokerOp`. Until those are corrected, the intelligent workload estimator and the token broker remain adjacent systems rather than one operational brokerage.
+
+
+-----------------
+
+Yes. The implementation confirms both misunderstandings.
+
+Atlas was intended to be the scheduler beneath Ring intelligence work, not merely a provider endpoint. Dexter should expose a frontier of independent Ring jobs to Atlas; Atlas should assess them collectively, allocate them to suitable models, batch compatible work, execute it, and return individually governed results. The notes explicitly distinguish simple provider avocado tests from the later intelligence-based assessment needed for backend selection, model strength matching and token-efficient batch allocation. 
+
+The implemented Dexter path defeats that scheduler role. In `Dexter/AtlasClient.hs:464–487`, every `runSoftJob` performs an entire closed transaction:
+
+```text
+submit one job
+work --drain
+collect that job
+```
+
+Each Ring leaf therefore submits its own job and immediately drains Atlas. Atlas rarely has several Dexter jobs queued at once. Its scheduler cannot see the Ring frontier, compare the jobs or form an economically useful batch. Dexter is treating Atlas as a synchronous RPC server rather than as a job scheduler.
+
+This is reinforced in `Dexter/Worker.hs:29–45`. Every `AtlasJobWorker` independently calls `runSoftJob`. Although the Ring structure knows that several leaves are parallel or otherwise independent, that structure is not communicated to Atlas. The scheduling information is lost before Atlas receives the work.
+
+The correct structure should be:
+
+```text
+Ring identifies an independent leaf frontier
+Dexter submits every job in that frontier
+Atlas assesses the queued frontier
+Atlas allocates and batches jobs
+Dexter collects all corresponding results
+Ring performs conjunction and further stages
+```
+
+Dexter should not invoke `work --drain` from inside an individual leaf call. Submission, scheduling and collection need separate client operations.
+
+The second misunderstanding is visible in `Atlas.TokenBroker`. The function `brokerProviderFromCharge` reads a literal `provider:<name>` line from the charge and otherwise defaults to Nemotron. `brokerComplete` then switches directly on that name. This is manual dispatch, not intelligence-based brokerage.
+
+There is no implemented decision of the form:
+
+```text
+this task is simple
+this cheap model is adequate
+this stronger model is unnecessary
+this provider is quota-constrained
+this batch should be allocated elsewhere
+```
+
+The caller supplies the provider, or Nemotron is silently chosen. Atlas does not compare model strengths, costs, quotas or rate limits.
+
+The current provider table contains only dispatch identities. It has no model capability records, price information, free-tier quota state, context limits, rate limits, latency observations, reliability estimates or contract-specific performance history. Consequently, even if Atlas wanted to make an intelligent choice, the data required to make that choice does not exist in the broker.
+
+Atlas does contain an intelligence call, but it has been applied to the wrong decision. In `Atlas.hs:1381–1403`, `estimateJobsWorkload` sends all queued jobs to Nemotron and asks for a score from 1 to 10. Those scores are then used only to decide how many jobs fit under a global batch work limit.
+
+It does not ask Nemotron:
+
+```text
+which model can perform this job adequately?
+what is the minimum required intelligence?
+which provider is cheapest among adequate options?
+which quota should be conserved?
+which jobs can safely share a provider batch?
+```
+
+The intelligence call estimates generic load, not provider suitability or economic cost.
+
+Even that load estimate is not consistently retained. `selectJobsWithinWorkLimit` uses the Nemotron estimates to select jobs, but later `claimedWorkEstimate` recalculates work solely from character count:
+
+```haskell
+estimateJobWork job =
+  max 1 ((length payload + length charge + 79) `div` 80)
+```
+
+Thus the recorded `batchEstimatedWork` and learned capacity observations do not necessarily contain the intelligent estimates used for selection. The implementation discards its own assessment when generating the learning evidence.
+
+The batching implementation also excludes the new broker route. In `Atlas.hs:1451–1459`, a group is genuinely batched only for:
+
+```haskell
+LocalOp
+ProvisionedOp
+```
+
+`BrokerOp`, which represents `llm-chat` and `nemotron-chat`, falls through to `processSingles`.
+
+This means multiple jobs routed through the new multi-provider broker are never placed into one provider request. They are individually executed. The provider brokerage and the batch scheduler are separate, non-composing implementations.
+
+The older `ProvisionedOp` batching path does construct `ATLAS_BATCH_V1`, issue one call and split the answers by job ID. However, Atlas’s registry now defines:
+
+```haskell
+("llm-chat", 1)      -> BrokerOp Nothing
+("nemotron-chat", 1) -> BrokerOp (Just "nemotron")
+```
+
+There are no current `ProvisionedOp` entries in that registry. The functional provider-batching branch is therefore effectively disconnected from the actual LLM operations.
+
+The compatibility test is also inadequate for model allocation. `compatibleClaim` compares operation, header, contract, budget and live mode. It does not compare selected provider or model. Because provider selection is hidden inside charge text, two `llm-chat` jobs requesting different providers can initially appear compatible. Conversely, no allocation pass occurs before grouping.
+
+The correct ordering is:
+
+```text
+assess each job
+determine minimum model strength
+enumerate eligible provider/model devices
+calculate effective cost and quota pressure
+select a device
+group jobs sharing that device and compatible semantics
+pack batches within that device’s token and rate limits
+execute
+record actual outcome and resource use
+```
+
+The implementation currently does:
+
+```text
+estimate generic workload
+select a queue prefix
+group by operation metadata
+read provider name from charge
+execute broker jobs singly
+```
+
+The cost-learning mechanism is likewise misdirected. `providerBatchWorkLimit` learns one global work limit from `estimated`, `providerCalls` and `providerFailures`. It is not keyed by provider, model or task class. A failure from one provider can therefore affect a global capacity used for all providers, while successful performance by one model can incorrectly justify larger batches for another.
+
+The records do not identify actual model variants either. Device evidence is typically stored as keys such as `("groq",1)` or `("nemotron",1)`. This cannot distinguish a cheap small model from an expensive large model hosted by the same provider. Model strength and cost selection therefore cannot be learned from the recorded results.
+
+Rate limits are not part of scheduling. The provider adapters may encounter rate-limit errors during execution, but Atlas does not represent remaining quota, reset time, requests-per-minute, tokens-per-minute or free-tier allowance as scheduler state. A “lower rate limit” backend cannot be conserved or avoided proactively because the scheduler has no such concept.
+
+The strongest evidence of the misunderstanding is the default behaviour:
+
+```haskell
+[] -> "nemotron"
+```
+
+When no provider is specified, the broker does not perform an assessment. It simply uses Nemotron. This preserves the original strong-provider route while presenting it as generalized brokerage.
+
+A sound correction requires three structural changes.
+
+First, Dexter’s Atlas client must expose separate `submitSoftJob`, `runScheduler` and `collectSoftJob` operations. Ring frontier execution should submit jobs collectively before invoking Atlas.
+
+Second, Atlas needs an explicit allocation phase. A job assessment should produce something like:
+
+```haskell
+data JobAssessment = JobAssessment
+  { requiredStrength :: Strength
+  , estimatedInputTokens :: Int
+  , estimatedOutputTokens :: Int
+  , taskClass :: TaskClass
+  , batchClass :: BatchClass
+  , confidence :: Double
+  }
+```
+
+Provider/model devices should declare:
+
+```haskell
+data ModelDevice = ModelDevice
+  { provider :: Provider
+  , model :: Model
+  , strength :: Strength
+  , inputPrice :: Cost
+  , outputPrice :: Cost
+  , contextLimit :: Int
+  , batchLimit :: Int
+  , rateLimit :: RateLimit
+  , quotaState :: QuotaState
+  , reliability :: Evidence
+  }
+```
+
+Atlas can then choose the cheapest device meeting the assessed requirement, while penalizing scarce quota, high retry probability and rate-limit pressure.
+
+Third, `BrokerOp` needs a real batch realization path. Provider selection must happen before grouping, and jobs allocated to the same provider/model should be submitted through one provider-core batch request where supported.
+
+The current code is therefore not merely incomplete around the edges. Its central control flow embodies the wrong abstraction:
+
+```text
+Atlas as synchronous named-provider executor
+```
+
+rather than:
+
+```text
+Atlas as intelligent scheduler and token-allocation broker for Ring work
+```
+
+The provider adapters, mailbox machinery, job envelopes and basic batch prompt format remain reusable. The scheduling boundary and allocation policy need to be restructured.
+
+------
+
+# Revised Atlas Brokerage Implementation Plan
+
+## Prerequisite: restore the existing verification path
+
+The interrupted agent had already reached successful compilation of Atlas, Dexter, Ring and provider-core. The remaining failure was in the structural checker used by Elliot, where base modules such as `GHC.TypeLits` and `Unsafe.Coerce` were classified incorrectly.
+
+The checker correction should be rebuilt and the previously failing Elliot onepush repeated before changing brokerage behaviour. This is not part of the brokerage redesign. It restores confidence that subsequent failures arise from the new patches rather than from the interrupted tooling state.
+
+No further brokerage work should begin until the existing tree passes its routine structural checks.
+
+## Stage 1: allow Atlas to observe concurrent Ring work
+
+### Intention
+
+Atlas is already a mailbox scheduler. Ring intelligence jobs should enter that mailbox in a form that allows Atlas to see several pending jobs together.
+
+### Codebase observations
+
+Dexter’s `runSoftJob` currently performs three operations as one synchronous call:
+
+```text
+submit-job
+work --drain
+collect
+```
+
+The drain therefore occurs immediately after each submission.
+
+Atlas already supports queued work, `work --auto`, `work --drain`, peeking several jobs, selecting several jobs under a work limit, claiming them and grouping them. The missing behaviour is not a new scheduler. It is the opportunity for the existing scheduler to observe more than one Ring job.
+
+The code examined does not yet justify a newly invented “Ring frontier” abstraction. The exact point at which Dexter already possesses several independent jobs must first be located and evidenced. Only that existing multi-job call site should be changed.
+
+### Patch specification
+
+First separate the existing Dexter Atlas client operation into submission, draining and collection primitives while preserving `runSoftJob` as the current compatibility wrapper.
+
+Then identify the nearest existing Dexter call site that already holds several independent Atlas-bound jobs. At that site only:
+
+```text
+submit all jobs
+drain Atlas once
+collect the submitted job IDs
+```
+
+Do not move scheduling policy into Dexter. Do not redesign Ring traversal. Do not introduce a new graph or frontier type unless the current Ring or Dexter code already contains an equivalent abstraction.
+
+### Completion evidence
+
+The patch is complete when a controlled Dexter test demonstrates that at least two jobs are present in the Atlas queue before one drain, and both results remain associated with their original job IDs.
+
+## Stage 2: make Atlas choose the backend
+
+### Intention
+
+Multiple providers exist so Atlas can select an appropriate backend according to the intelligence required by a job and the relative expense or scarcity of the available models.
+
+### Codebase observations
+
+Atlas already performs one intelligence-bearing scheduling operation. When several jobs are queued, `estimateJobsWorkload` asks Nemotron to assign each job a bounded workload score.
+
+That score is currently used only to decide how many jobs fit inside the learned batch capacity.
+
+`TokenBroker` does not make a selection. It reads `provider:<name>` from the charge and otherwise defaults to Nemotron. `brokerComplete` is a direct provider dispatch table.
+
+The codebase therefore already contains:
+
+```text
+a queue of jobs
+a Nemotron assessment call
+a bounded per-job score
+a provider dispatch boundary
+```
+
+It does not contain evidenced representations of exact token prices, latency costs, retry probabilities, quota reset times or statistical confidence. Those should not be introduced in this stage.
+
+### Patch specification
+
+Change the existing assessment so that it returns, for each queued job:
+
+```text
+job identifier
+work or difficulty score
+selected provider key
+```
+
+The provider choice must be constrained to the providers registered by the existing broker dispatch surface.
+
+The initial policy should remain deliberately small. Providers should be arranged through a declared configuration into ordered capability or cost tiers. The assessor selects the lowest tier it judges adequate. Scarce or lower-rate-limit providers may be placed later in that ordering or excluded by configuration.
+
+This policy should use relative ordering rather than invented monetary calculations. Exact prices and live quota accounting can only be added later when the codebase contains a real source for those values.
+
+An explicit `provider:` charge may remain as a test or administrative override. In ordinary `llm-chat` work, absence of that override must invoke assessment rather than silently selecting Nemotron.
+
+The selected provider must be carried as scheduler state after assessment. It should not be re-derived later from user charge text.
+
+### Completion evidence
+
+Tests should establish only the supported claims:
+
+```text
+an explicit provider override still dispatches correctly
+an unforced simple job can select a lower-tier provider
+an unforced harder job can select a stronger provider
+an unknown selected provider is rejected
+the selection is visible in the Atlas result or audit output
+```
+
+This stage should not claim learning from experience, monetary optimization or dynamic quota management.
+
+## Stage 3: apply the selection to Atlas batching
+
+### Intention
+
+Jobs selected for the same backend should use Atlas’s existing batching mechanism rather than being realized as unrelated single calls.
+
+### Codebase observations
+
+`workAutoBatch` already peeks, estimates, selects, claims and groups jobs.
+
+`processBatchGroup` only batches `LocalOp` and `ProvisionedOp`.
+
+The current LLM routes are `BrokerOp`, so they fall through to `processSingles`.
+
+Atlas already has a structured batch realization convention for provisioned work. The correction should reuse that established mechanism rather than invent native provider batch APIs or a second scheduler.
+
+The current compatibility check compares operation, header, contract, budget and live mode. Once Atlas selects providers, jobs sent in one provider call must also share that selected provider.
+
+### Patch specification
+
+Associate each claimed broker job with the provider selected in Stage 2.
+
+Group broker jobs only when the existing compatibility conditions hold and the selected provider is the same.
+
+Add a `BrokerOp` batch realization branch using the established Atlas batch prompt and job-labelled response convention. Each returned component must still pass through its own contract and terminate its own mailbox job.
+
+The provider adapter should receive one batch prompt. Provider-core should remain responsible only for the native call. It should not absorb scheduling or provider-selection policy.
+
+The implementation should record enough existing batch statistics to show:
+
+```text
+number of jobs
+number of groups
+number of provider calls
+number of provider failures
+```
+
+No new evidence database is required.
+
+### Completion evidence
+
+A cog should submit at least two compatible unforced `llm-chat` jobs, allow Atlas to select the same provider for both, and demonstrate:
+
+```text
+one provider call
+two separately collectible Atlas results
+independent contract handling
+```
+
+A second test should show that jobs selected for different providers are not placed in the same provider batch.
+
+## Patch sequence
+
+The work should be landed in the same order as the behavioural dependency:
+
+```text
+1. verification-tool restoration
+2. Dexter queue exposure
+3. Atlas backend assessment and selection
+4. Atlas BrokerOp batching
+```
+
+The Dexter and Atlas changes remain separate Elliot landings because they belong to different gadgets.
+
+Each stage should follow the evidentiary procedure:
+
+```text
+read the stage intention
+distil the minimum propositions
+locate the current definitions and callers
+record supporting and contradictory evidence
+remove unsupported assumptions
+define the smallest patch
+land through Elliot
+compile
+run the relevant generated cogs
+```
+
+## Explicit exclusions
+
+The following elements from the earlier plan are not presently justified and should not be included in these patches:
+
+```text
+new statistical confidence systems
+exact token-price accounting
+latency pricing
+retry-cost prediction
+dynamic quota-reset tracking
+new downstream Dexter feedback protocols
+provider-specific learning databases
+automatic failure escalation taxonomies
+native provider batch implementations
+large new assessment or allocation module hierarchies
+```
+
+They may become later stages only after the corrected scheduler, selection and batching path is operational and the codebase provides concrete evidence that they are needed.
+
+## Completion condition
+
+The brokerage is minimally operational when the code demonstrates:
+
+```text
+Dexter permits several Ring intelligence jobs to coexist in Atlas
+Atlas assesses those jobs together
+Atlas chooses among configured backend tiers
+the default path is assessed rather than forced to Nemotron
+jobs chosen for the same provider can share one realization call
+each Atlas job retains its own governed result
+```
+
+This is the smallest implementation that follows both the stated intention and the machinery already present in the codebase.

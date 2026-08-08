@@ -1,0 +1,168 @@
+wires:cabal:begin:build-only
+wires:cabal:resolving
+wires:cabal:profile	-w ghc-9.6.7 -O1
+wires:cabal:noise	In order, the following will be built (use -v for more details):
+wires:cabal:noise	- gizmo-runtime-0.1.0.0 (lib) (first run)
+wires:cabal:noise	- elliot-0.1.0.0 (lib) (configuration changed)
+wires:cabal:noise	- elliot-0.1.0.0 (exe:elliot) (configuration changed)
+wires:cabal:configuring	library for gizmo-runtime-0.1.0.0
+wires:cabal:preprocessing	library for gizmo-runtime-0.1.0.0...
+wires:cabal:building-lib	gizmo-runtime-0.1.0.0...
+wires:cabal:compiling	[1 of 9] Compiling GizmoRuntime.Model ( lib\\GizmoRuntime\\Model.hs, C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\elliot.wires\\projects\\elliot\\src\\elliot\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\gizmo-runtime-0.1.0.0\\build\\GizmoRuntime\\Model.o )
+wires:cabal:compiling	[2 of 9] Compiling GizmoRuntime.InstallFreshness ( lib\\GizmoRuntime\\InstallFreshness.hs, C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\elliot.wires\\projects\\elliot\\src\\elliot\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\gizmo-runtime-0.1.0.0\\build\\GizmoRuntime\\InstallFreshness.o )
+wires:cabal:compiling	[3 of 9] Compiling GizmoRuntime.Context ( lib\\GizmoRuntime\\Context.hs, C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\elliot.wires\\projects\\elliot\\src\\elliot\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\gizmo-runtime-0.1.0.0\\build\\GizmoRuntime\\Context.o )
+wires:cabal:compiling	[4 of 9] Compiling GizmoRuntime.CabalProject ( lib\\GizmoRuntime\\CabalProject.hs, C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\elliot.wires\\projects\\elliot\\src\\elliot\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\gizmo-runtime-0.1.0.0\\build\\GizmoRuntime\\CabalProject.o )
+wires:cabal:compiling	[5 of 9] Compiling GizmoRuntime.BinSurface ( lib\\GizmoRuntime\\BinSurface.hs, C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\elliot.wires\\projects\\elliot\\src\\elliot\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\gizmo-runtime-0.1.0.0\\build\\GizmoRuntime\\BinSurface.o )
+wires:cabal:compiling	[6 of 9] Compiling GizmoRuntime.Onepush ( lib\\GizmoRuntime\\Onepush.hs, C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\elliot.wires\\projects\\elliot\\src\\elliot\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\gizmo-runtime-0.1.0.0\\build\\GizmoRuntime\\Onepush.o )
+wires:cabal:compiling	[7 of 9] Compiling GizmoRuntime.Parser ( lib\\GizmoRuntime\\Parser.hs, C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\elliot.wires\\projects\\elliot\\src\\elliot\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\gizmo-runtime-0.1.0.0\\build\\GizmoRuntime\\Parser.o )
+wires:cabal:compiling	[8 of 9] Compiling GizmoRuntime.Programs ( lib\\GizmoRuntime\\Programs.hs, C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\elliot.wires\\projects\\elliot\\src\\elliot\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\gizmo-runtime-0.1.0.0\\build\\GizmoRuntime\\Programs.o )
+wires:cabal:compiling	[9 of 9] Compiling GizmoRuntime     ( lib\\GizmoRuntime.hs, C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\elliot.wires\\projects\\elliot\\src\\elliot\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\gizmo-runtime-0.1.0.0\\build\\GizmoRuntime.o )
+wires:cabal:configuring	library for elliot-0.1.0.0
+wires:cabal:preprocessing	library for elliot-0.1.0.0...
+wires:cabal:building-lib	elliot-0.1.0.0...
+wires:cabal:compiling	[10 of 18] Compiling Elliot.Ship      ( lib\\Elliot\\Ship.hs, dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\elliot-0.1.0.0\\build\\Elliot\\Ship.o ) [Source file changed]
+wires:cabal:compiling	[18 of 18] Compiling Elliot           ( lib\\Elliot.hs, dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\elliot-0.1.0.0\\build\\Elliot.o ) [Elliot.Ship changed]
+wires:cabal:configuring	executable 'elliot' for elliot-0.1.0.0
+wires:cabal:preprocessing	executable 'elliot' for elliot-0.1.0.0...
+wires:cabal:building-exe	'elliot' for elliot-0.1.0.0...
+wires:cabal:noise	[2 of 2] Linking dist-newstyle\\\\build\\\\x86_64-windows\\\\ghc-9.6.7\\\\elliot-0.1.0.0\\\\x\\\\elliot\\\\build\\\\elliot\\\\elliot.exe [Library changed]
+wires:cabal:noise	Configuration is affected by the following files:
+wires:cabal:noise	- cabal.project
+wires:cabal:warning	cabal|The package list for 'hackage.haskell.org' is 69 days old.
+wires:cabal:noise	Run 'cabal update' to get the latest list of available packages.
+wires:cabal:warning	lib/Elliot/Ship.hs:226:57|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `handle' shadows the existing binding
+wires:cabal:noise	imported from `Control.Exception' at lib\\Elliot\\Ship.hs:24:1-24
+wires:cabal:noise	(and originally defined in `Control.Exception.Base')
+wires:cabal:noise	|
+wires:cabal:noise	226 |   code <- withCreateProcess (proc program args) (\\_ _ _ handle -> waitForProcess handle)
+wires:cabal:noise	|                                                         ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:213:24|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `overrides'
+wires:cabal:noise	|
+wires:cabal:noise	213 |     Right (configFile, overrides, "repl", _) -> runRepl configFile >> pure ""
+wires:cabal:noise	|                        ^^^^^^^^^
+wires:cabal:warning	lib/Elliot.hs:265:3|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `cwd' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at lib\\Elliot.hs:29:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	265 |   cwd <- getCurrentDirectory
+wires:cabal:noise	|   ^^^
+wires:cabal:warning	lib/Elliot.hs:418:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	418 | dispatch config "codebase-safety-status" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:420:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	420 | dispatch config "codebase-safety-advance" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:476:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	476 | dispatch config "ensure-agent-lane" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:488:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	488 | dispatch config "delete-agent-lane" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:668:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	668 | dispatch config "module-transfer-patch" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:673:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	673 | dispatch config "module-transfer-submit" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:678:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	678 | dispatch config "read-hs" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:686:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	686 | dispatch config "grep-hs" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:691:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	691 | dispatch config "read-project" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:699:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	699 | dispatch config "grep-project" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:704:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	704 | dispatch config "hs-diff" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:712:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	712 | dispatch config "hs-patch" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:720:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	720 | dispatch config "hs-submit" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:726:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	726 | dispatch config "hs-json-diff-submit" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:731:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	731 | dispatch config "hs-json-diff-apply" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:737:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	737 | dispatch config "hs-reconcile-submit" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:739:38|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `findFile' shadows the existing binding
+wires:cabal:noise	imported from `System.Directory' at lib\\Elliot.hs:24:1-23
+wires:cabal:noise	|
+wires:cabal:noise	739 | dispatch config "hs-replace" (path : findFile : replaceFile : _) = do
+wires:cabal:noise	|                                      ^^^^^^^^
+wires:cabal:warning	lib/Elliot.hs:742:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	742 | dispatch config "hs-replace" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:744:45|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `findFile' shadows the existing binding
+wires:cabal:noise	imported from `System.Directory' at lib\\Elliot.hs:24:1-23
+wires:cabal:noise	|
+wires:cabal:noise	744 | dispatch config "hs-replace-submit" (path : findFile : replaceFile : title : _) = do
+wires:cabal:noise	|                                             ^^^^^^^^
+wires:cabal:warning	lib/Elliot.hs:747:45|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `findFile' shadows the existing binding
+wires:cabal:noise	imported from `System.Directory' at lib\\Elliot.hs:24:1-23
+wires:cabal:noise	|
+wires:cabal:noise	747 | dispatch config "hs-replace-submit" (path : findFile : replaceFile : _) = do
+wires:cabal:noise	|                                             ^^^^^^^^
+wires:cabal:warning	lib/Elliot.hs:750:10|-|Wunused-matches
+wires:cabal:noise	Defined but not used: `config'
+wires:cabal:noise	|
+wires:cabal:noise	750 | dispatch config "hs-replace-submit" _ =
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:warning	lib/Elliot.hs:1479:10|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `handle' shadows the existing binding
+wires:cabal:noise	imported from `Control.Exception' at lib\\Elliot.hs:3:1-24
+wires:cabal:noise	(and originally defined in `Control.Exception.Base')
+wires:cabal:noise	|
+wires:cabal:noise	1479 |   (path, handle) <- openTempFile tempDir "elliot-patch-"
+wires:cabal:noise	|          ^^^^^^
+wires:cabal:unclassified:117
+wires:cabal:end:0

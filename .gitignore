@@ -1,0 +1,29 @@
+# Cabal build state. Never tracked, and never a runtime source for executables
+# (write-protected note, rule 3). Vendored binaries under <gadget>.wires/bin are
+# tracked deliberately, because gizmos-and-gadgets vendors them on purpose.
+dist-newstyle/
+
+# Forks operational state: lane submissions, amalgamation scratch, acceptance
+# and promotion worktrees. Per-collection working state rather than source, and
+# elliot ship already strips it from a staged tree.
+#
+# It must not be tracked for the same reason as the inbox below: a promotion
+# worktree under promotions/ is its own Git repository, so recording it produces
+# a gitlink with no .gitmodules whose contents no clone can recover. This
+# collection currently holds promotion state inherited from the tree it was
+# copied from, including a whole foreign gizmo; ignoring the directory keeps
+# that out of this collection's history without destroying it.
+.forks/
+
+# Local credentials and signing material must never enter governed history.
+API_key.txt
+assets/worker-API-token.txt
+.msix/
+
+# Isolated acceptance-test state is local and disposable.
+.acceptance-state/
+.landing-result-test/
+.repl-test/
+.repl-test2/
+.watcher-test/
+.watcher-test2/

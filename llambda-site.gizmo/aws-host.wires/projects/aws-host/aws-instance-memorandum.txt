@@ -1,0 +1,48 @@
+AWS instance memorandum
+
+Current objective
+Create a brand new EC2 instance and have it runnable in the next phase, with follow-on lifecycle control from the installed CLI.
+
+What changed
+1. AwsSimpleInstanceManager now supports default AMI resolution through AWS SSM using Amazon Linux 2023 when AWS_HOST_AMI is not provided.
+2. The library now exposes lifecycle helpers for create, status by instance id, start, stop, and terminate.
+3. A new executable aws-host-cli was added to the aws-host package.
+4. The integration proof path now prints the launch AMI and can keep the instance running when AWS_HOST_KEEP_RUNNING=1.
+
+Compiler entrypoint constraint
+Use only this wrapper for compiler interaction:
+c:\Users\guyas\Desktop\aws-host-install-from-desktop.bat
+
+Wrapper behavior
+1. pushd into c:\Users\guyas\Desktop\my_code\aws-host
+2. call install.bat
+3. popd back out
+
+Expected installed executable
+aws-host-cli.exe in:
+c:\Users\guyas\Desktop\my_code\aws-host\bin
+
+Intended CLI commands after install succeeds
+1. aws-host-cli create
+2. aws-host-cli status <instance-id>
+3. aws-host-cli start <instance-id>
+4. aws-host-cli stop <instance-id>
+5. aws-host-cli terminate <instance-id>
+
+Create command inputs
+1. AWS_HOST_CONFIG optional, defaults to aws-host.json if present.
+2. AWS_HOST_AMI optional override. If absent, the code resolves Amazon Linux 2023 automatically from SSM.
+3. AWS_HOST_INSTANCE_TYPE optional, defaults to t3.nano.
+4. AWS_HOST_SECURITY_GROUP optional, defaults to aws-host-proof-sg.
+5. AWS_HOST_KEY_NAME optional, defaults to aws-host-proof-key.
+6. AWS_HOST_NAME optional, defaults to aws-host-proof.
+
+Important operational note
+If the chosen key pair already exists in AWS but the local PEM file is missing, ensureKey currently fails intentionally. In that case, use a fresh AWS_HOST_KEY_NAME so a new key pair and local PEM are created together.
+
+Next run-phase target
+1. Finish install through the Desktop wrapper.
+2. Confirm aws-host-cli.exe is present.
+3. Run aws-host-cli create.
+4. Capture the printed instance id, host address, and launch AMI.
+5. Use aws-host-cli status/start/stop/terminate to prove lifecycle management.

@@ -1,0 +1,19 @@
+wires:cabal:begin:build-only
+wires:cabal:resolving
+wires:cabal:profile	-w ghc-9.6.7 -O1
+wires:cabal:noise	In order, the following will be built (use -v for more details):
+wires:cabal:noise	- cloudflare-0.1.0.0 (lib) (file lib\\Cloudflare\\Site\\Html.hs changed)
+wires:cabal:noise	- cloudflare-0.1.0.0 (exe:cloudflare) (dependency rebuilt)
+wires:cabal:preprocessing	library for cloudflare-0.1.0.0...
+wires:cabal:building-lib	cloudflare-0.1.0.0...
+wires:cabal:compiling	[10 of 17] Compiling Cloudflare.Site.Html ( lib\\Cloudflare\\Site\\Html.hs, dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\cloudflare-0.1.0.0\\build\\Cloudflare\\Site\\Html.o ) [Source file changed]
+wires:cabal:compiling	[11 of 17] Compiling Cloudflare.Site.Generate ( lib\\Cloudflare\\Site\\Generate.hs, dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\cloudflare-0.1.0.0\\build\\Cloudflare\\Site\\Generate.o ) [Source file changed]
+wires:cabal:preprocessing	executable 'cloudflare' for cloudflare-0.1.0.0...
+wires:cabal:building-exe	'cloudflare' for cloudflare-0.1.0.0...
+wires:cabal:noise	[2 of 2] Linking dist-newstyle\\\\build\\\\x86_64-windows\\\\ghc-9.6.7\\\\cloudflare-0.1.0.0\\\\x\\\\cloudflare\\\\build\\\\cloudflare\\\\cloudflare.exe [Library changed]
+wires:cabal:noise	Configuration is affected by the following files:
+wires:cabal:noise	- cabal.project
+wires:cabal:warning	cabal|The package list for 'hackage.haskell.org' is 70 days old.
+wires:cabal:noise	Run 'cabal update' to get the latest list of available packages.
+wires:cabal:unclassified:7
+wires:cabal:end:0

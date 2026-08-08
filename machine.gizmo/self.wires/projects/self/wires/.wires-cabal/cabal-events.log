@@ -1,0 +1,11 @@
+wires:cabal:begin:build-only
+wires:cabal:profile	-w ghc-9.6.7 -O1
+wires:cabal:noise	In order, the following will be built (use -v for more details):
+wires:cabal:noise	- wires-0.1.0.0 (exe:wires) (file C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\self.wires\\projects\\self\\wires\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\wires-0.1.0.0\\cache\\build changed)
+wires:cabal:preprocessing	executable 'wires' for wires-0.1.0.0...
+wires:cabal:building-exe	'wires' for wires-0.1.0.0...
+wires:cabal:noise	[2 of 2] Linking dist-newstyle\\\\build\\\\x86_64-windows\\\\ghc-9.6.7\\\\wires-0.1.0.0\\\\x\\\\wires\\\\build\\\\wires\\\\wires.exe [Library changed]
+wires:cabal:noise	Configuration is affected by the following files:
+wires:cabal:noise	- cabal.project
+wires:cabal:unclassified:5
+wires:cabal:end:0

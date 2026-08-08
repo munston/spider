@@ -1,0 +1,209 @@
+stdout	Resolving dependencies...
+stdout	Build profile: -w ghc-9.6.7 -O1
+stdout	In order, the following will be built (use -v for more details):
+stdout	- folders-0.1.0.0 (lib) (first run)
+stdout	- aws-host-0.1.0.0 (lib) (first run)
+stdout	- aws-host-0.1.0.0 (exe:aws-host) (first run)
+stdout	Configuring library for folders-0.1.0.0...
+stdout	Preprocessing library for folders-0.1.0.0...
+stdout	Building library for folders-0.1.0.0...
+stdout	[1 of 5] Compiling Folders.Project  ( lib\Folders\Project.hs, C:\GIZMOS\llambda.gizmos\llambda-site.gizmo\aws-host.wires\projects\aws-host\aws-host\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders\Project.o )
+stdout	[2 of 5] Compiling Folders.Routes   ( lib\Folders\Routes.hs, C:\GIZMOS\llambda.gizmos\llambda-site.gizmo\aws-host.wires\projects\aws-host\aws-host\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders\Routes.o )
+stdout	[3 of 5] Compiling Folders          ( lib\Folders.hs, C:\GIZMOS\llambda.gizmos\llambda-site.gizmo\aws-host.wires\projects\aws-host\aws-host\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders.o )
+stdout	[4 of 5] Compiling Folders.Shape    ( lib\Folders\Shape.hs, C:\GIZMOS\llambda.gizmos\llambda-site.gizmo\aws-host.wires\projects\aws-host\aws-host\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders\Shape.o )
+stdout	[5 of 5] Compiling Folders.StageLine ( lib\Folders\StageLine.hs, C:\GIZMOS\llambda.gizmos\llambda-site.gizmo\aws-host.wires\projects\aws-host\aws-host\dist-newstyle\build\x86_64-windows\ghc-9.6.7\folders-0.1.0.0\build\Folders\StageLine.o )
+stdout	Configuring library for aws-host-0.1.0.0...
+stdout	Preprocessing library for aws-host-0.1.0.0...
+stdout	Building library for aws-host-0.1.0.0...
+stdout	[1 of 2] Compiling AwsHost          ( lib\AwsHost.hs, dist-newstyle\build\x86_64-windows\ghc-9.6.7\aws-host-0.1.0.0\build\AwsHost.o )
+stdout	[2 of 2] Compiling AwsSimpleInstanceManager ( src\AwsSimpleInstanceManager.hs, dist-newstyle\build\x86_64-windows\ghc-9.6.7\aws-host-0.1.0.0\build\AwsSimpleInstanceManager.o )
+stdout	Configuring executable 'aws-host' for aws-host-0.1.0.0...
+stdout	Preprocessing executable 'aws-host' for aws-host-0.1.0.0...
+stdout	Building executable 'aws-host' for aws-host-0.1.0.0...
+stdout	[1 of 1] Compiling Main             ( exe\Main.hs, dist-newstyle\build\x86_64-windows\ghc-9.6.7\aws-host-0.1.0.0\x\aws-host\build\aws-host\aws-host-tmp\Main.o )
+stdout	[2 of 2] Linking dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\aws-host-0.1.0.0\\x\\aws-host\\build\\aws-host\\aws-host.exe
+stderr	Configuration is affected by the following files:
+stderr	- cabal.project
+stderr	Warning: The package list for 'hackage.haskell.org' is 69 days old.
+stderr	Run 'cabal update' to get the latest list of available packages.
+stderr	src\AwsSimpleInstanceManager.hs:229:19: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	229 | resolveDefaultAmi env = do
+stderr	|                   ^^^
+stderr	src\AwsSimpleInstanceManager.hs:240:21: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	240 | ensureSecurityGroup env groupName = do
+stderr	|                     ^^^
+stderr	src\AwsSimpleInstanceManager.hs:273:10: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	273 | allowTcp env securityGroup (Port portNumber) = do
+stderr	|          ^^^
+stderr	src\AwsSimpleInstanceManager.hs:294:11: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	294 | ensureKey env keyName = do
+stderr	|           ^^^
+stderr	src\AwsSimpleInstanceManager.hs:295:3: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `keyPath' shadows the existing binding
+stderr	defined at src\AwsSimpleInstanceManager.hs:423:1
+stderr	|
+stderr	295 |   keyPath <- keyMaterialPath keyName
+stderr	|   ^^^^^^^
+stderr	src\AwsSimpleInstanceManager.hs:332:12: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	332 | createHost env spec = do
+stderr	|            ^^^
+stderr	src\AwsSimpleInstanceManager.hs:380:14: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	380 | describeHost env host = describeHostId env (hostId0 host)
+stderr	|              ^^^
+stderr	src\AwsSimpleInstanceManager.hs:383:16: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	383 | describeHostId env instanceId = do
+stderr	|                ^^^
+stderr	src\AwsSimpleInstanceManager.hs:388:11: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	388 | startHost env instanceId = do
+stderr	|           ^^^
+stderr	src\AwsSimpleInstanceManager.hs:400:10: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	400 | stopHost env instanceId = do
+stderr	|          ^^^
+stderr	src\AwsSimpleInstanceManager.hs:412:19: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	412 | hostPublicAddress env host = do
+stderr	|                   ^^^
+stderr	src\AwsSimpleInstanceManager.hs:426:15: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	426 | terminateHost env host = terminateHostId env (hostId0 host)
+stderr	|               ^^^
+stderr	src\AwsSimpleInstanceManager.hs:429:17: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	429 | terminateHostId env instanceId = do
+stderr	|                 ^^^
+stderr	src\AwsSimpleInstanceManager.hs:488:17: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	488 | getDefaultVpcId env = do
+stderr	|                 ^^^
+stderr	src\AwsSimpleInstanceManager.hs:499:19: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	499 | findSecurityGroup env vpcId groupName = do
+stderr	|                   ^^^
+stderr	src\AwsSimpleInstanceManager.hs:511:9: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	511 | findKey env keyName = do
+stderr	|         ^^^
+stderr	src\AwsSimpleInstanceManager.hs:540:24: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	540 | waitForInstanceRunning env instanceId =
+stderr	|                        ^^^
+stderr	src\AwsSimpleInstanceManager.hs:544:24: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	544 | waitForInstanceStopped env instanceId =
+stderr	|                        ^^^
+stderr	src\AwsSimpleInstanceManager.hs:548:27: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	548 | waitForInstanceTerminated env instanceId =
+stderr	|                           ^^^
+stderr	src\AwsSimpleInstanceManager.hs:552:9: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	552 | waitFor env waiterName instanceId = do
+stderr	|         ^^^
+stderr	src\AwsSimpleInstanceManager.hs:564:18: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	564 | describeInstance env instanceId = do
+stderr	|                  ^^^
+stderr	src\AwsSimpleInstanceManager.hs:591:16: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	591 | resolveImageId env spec
+stderr	|                ^^^
+stderr	src\AwsSimpleInstanceManager.hs:616:9: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	616 | awsJson env args = do
+stderr	|         ^^^
+stderr	src\AwsSimpleInstanceManager.hs:621:15: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	621 | awsJsonEither env args = do
+stderr	|               ^^^
+stderr	src\AwsSimpleInstanceManager.hs:630:11: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	630 | awsNoJson env args = do
+stderr	|           ^^^
+stderr	src\AwsSimpleInstanceManager.hs:635:17: warning: [GHC-63397] [-Wname-shadowing]
+stderr	This binding for `env' shadows the existing binding
+stderr	imported from `System.Process' at src\AwsSimpleInstanceManager.hs:14:1-21
+stderr	(and originally defined in `process-1.6.19.0:System.Process.Common')
+stderr	|
+stderr	635 | awsNoJsonEither env args = do
+stderr	|                 ^^^

@@ -1,0 +1,9 @@
+name: llambda-micron
+depends:
+  elliot
+  wires
+  operations-hs
+  gizmo-runtime
+exposes:
+  LlambdaMicron
+garrage-is: LlambdaMicron.go

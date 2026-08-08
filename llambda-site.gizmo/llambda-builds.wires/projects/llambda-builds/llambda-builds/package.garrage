@@ -1,0 +1,6 @@
+name: llambda-builds
+depends:
+  elliot
+exposes:
+  LlambdaBuilds
+garrage-is: LlambdaBuilds.go

@@ -1,0 +1,4 @@
+name: aws-host
+projects-folder: projects
+bin-folder: bin
+wire-entry: aws-host

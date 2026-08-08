@@ -1,0 +1,6 @@
+HTML_PATH: Cloudflare-Verify.html
+TITLE: Cloudflare.Verify
+
+--- TEXT ---
+Cloudflare.VerifyMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });cloudflareContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010Cloudflare.VerifyDocumentationverifyPublicUrl :: FilePath -> String -> IO Result #verifyPublicUrlContainsAfter :: Int -> FilePath -> String -> String -> IO Result #Produced by Haddock version 2.29.2
+

@@ -1,0 +1,21 @@
+sequence make
+button 01-prepare-verification.button --prepare-verification
+include install
+include test
+include documentation
+button 09-record-verification.button --record-verification
+
+sequence install
+button install-01-halt-project-bin.button --halt-project-bin
+button install-02-clean-project-bin.button --clean-project-bin
+button install-03-cabal-install.button --cabal-install
+button install-04-record-install.button --record-install
+
+sequence test
+button test-01-test.button --test
+button test-02-record-test.button --record-test
+
+sequence documentation
+button documentation-01-haddock.button --haddock
+button documentation-02-codfish.button --codfish
+button documentation-03-record-documentation.button --record-documentation

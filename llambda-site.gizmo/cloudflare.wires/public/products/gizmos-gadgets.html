@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gizmos and Gadgets</title>
+  <link rel="stylesheet" href="/static/site.css?v=20260724-connector">
+</head>
+<body>
+<main>
+  <p><a href="/downloads.html">Downloads</a></p>
+  <h1>Gizmos and Gadgets</h1>
+  <p class="lede">Multi-program development bays with agent lanes; Forks is bundled into this track.</p>
+  <figure class="product-hero">
+    <img src="/static/images/gizmos-gadgets.png" alt="Gizmos and Gadgets product illustration">
+  </figure>
+  <section class="install-panel">
+    <div class="product-header">
+      <h2>Install</h2>
+      <span class="badge">Development bays</span>
+    </div>
+    <p>Installs the multi-program development bay shell after Wires is available.</p>
+    <div class="command-row">
+      <textarea id="install-gizmos-gadgets" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/gizmos-gadgets.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-gizmos-gadgets" aria-label="Copy command">Copy</button>
+    </div>
+    <h3>Expanded commands</h3>
+    <div class="command-group">
+      <p class="command-label">Bootstrap</p>
+    <div class="command-row">
+      <textarea id="cmd-bootstrap" class="command-text" readonly spellcheck="false">irm https://llambda.net/install.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-bootstrap" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Install</p>
+    <div class="command-row">
+      <textarea id="cmd-install" class="command-text" readonly spellcheck="false">llambda install gizmos-gadgets</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-install" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Open bay</p>
+    <div class="command-row">
+      <textarea id="cmd-open-bay" class="command-text" readonly spellcheck="false">gizmos open</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-open-bay" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Fork lane</p>
+    <div class="command-row">
+      <textarea id="cmd-fork-lane" class="command-text" readonly spellcheck="false">forks lane new</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-fork-lane" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+  </section>
+  <section class="install-panel">
+    <h2>What this provides</h2>
+    <ul class="plain-list">
+      <li>Local development bays for multiple programs.</li>
+      <li>Agent lanes for delegated work.</li>
+      <li>Forks workflow bundled with the development bay.</li>
+    </ul>
+  </section>
+  <section class="install-panel">
+    <h2>Current packaging state</h2>
+    <p>This product depends on Wires and Foxhub packaging; the page records the command contract before artifacts are published.</p>
+  </section>
+</main>
+  <script src="/static/downloads.js?v=20260616-products"></script>
+</body>
+</html>

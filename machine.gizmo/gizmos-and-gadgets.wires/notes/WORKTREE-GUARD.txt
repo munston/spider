@@ -1,0 +1,113 @@
+WORKTREE GUARD
+==============
+
+Why this exists
+---------------
+
+Landing a patch ends by copying the governed gizmo directory over the live
+working tree. That copy is the point of landing: it is how the promoted state
+becomes the state on disk. It is also, unavoidably, destructive. Anything
+sitting in the live tree that has not been landed is replaced by whatever the
+promoted ref says that file contains, and there is no record anywhere that the
+replaced content ever existed. It is not in a commit, not in a lane, not in a
+reflog. It is simply gone.
+
+Note that the destruction is asymmetric, which is what makes it so easy to
+misjudge. Robocopy runs without /PURGE, so a file that exists only in the live
+tree survives a landing untouched. A file that exists in both, but differs, is
+reverted. The consequence is that creating a new module and landing something
+else appears to be safe, while modifying an existing module and landing
+something else silently discards the modification. The first case teaches the
+wrong lesson and the second collects the bill.
+
+This cost real work three times in a single session. Each time the rule that
+should have prevented it already existed: the write-protected note forbids
+direct edits to the live tree and directs all changes through patches, and
+codebase-safety-advance exists precisely as the sanctioned recovery route. The
+rule was correct, understood, and restated after each loss. It still failed,
+because a rule that depends on remembering it at the moment of temptation is not
+a control. It is an intention.
+
+What the guard does
+-------------------
+
+The guard converts that intention into a mechanism. Both landers now run
+worktree-guard as step zero, before anything is fetched, reset, or copied. The
+guard synchronizes the local branch to the promoted ref, enumerates every path
+in the working tree that differs from it, discards the paths that are noise, and
+then refuses the entire operation if anything remains. When it refuses it names
+the files, so the reader is told not merely that work exists but which work.
+
+The exclusion that makes this usable is that paths carried by the incoming patch
+are not counted. Those files are supposed to be replaced -- replacing them is
+the whole purpose of the landing -- so flagging them would make the guard fire
+on every landing and be disabled within the hour. What the guard refuses is
+collateral: modifications to files the patch says nothing about, which the
+landing would revert as a side effect nobody asked for and nobody would notice.
+That is exactly the failure mode described above, and it is the only one the
+guard is trying to catch.
+
+Alongside the patch exclusion there is an ignore set covering build output and
+governance bookkeeping: dist-newstyle, .wires-cabal, .wires-verification, bin
+directories, skip and stamp markers, button files, buttons.plan, and the forks
+trees themselves. These differ from the promoted ref constantly and by design,
+and treating them as unlanded work would drown the signal.
+
+Using it
+--------
+
+When the guard refuses, there are three honest responses and they correspond to
+three different situations. If the work in the tree is wanted, land it -- author
+it into a patch and put it through the lander, which is what should have
+happened to begin with. If the work is wanted but not finished, move it into a
+scratchpad, where it lives on a lane and survives every landing that follows;
+see SCRATCHPADS.txt. If the work is genuinely unwanted, discard it deliberately
+by passing --allow-unlanded, which proceeds exactly as before.
+
+That third option is deliberately present and deliberately explicit. A guard
+with no override gets removed the first time it blocks something urgent. A guard
+whose override has to be typed, by name, saying what it does, records a decision
+instead of an accident. The distinction the guard is drawing is not between safe
+and unsafe operations; it is between destroying work on purpose and destroying
+it without knowing.
+
+Relationship to the rest of the formalism
+-----------------------------------------
+
+The guard is a backstop, not a workflow. The intended path remains the one the
+write-protected note describes and SCRATCHPADS.txt documents: work happens in a
+scratchpad on the agent's own lane, is submitted, amalgamated and promoted, and
+arrives in the live tree through a landing. An agent following that path never
+sees the guard fire, because there is never anything unlanded in the live tree
+to protect. The guard exists for the case where that path was not followed, and
+its job is to make the departure visible at the moment it would become
+irreversible rather than afterwards, when the only remaining evidence is that
+something one remembers writing is no longer there.
+
+Advancing the tree: worktree-sync
+---------------------------------
+
+The guard has a counterpart. Landing ends by copying the governed gizmo over
+the live tree, so a landing leaves the tree current by construction. A
+scratchpad submission does not: it commits, amalgamates and promotes, and stops
+at main. The work is safe, versioned and shared, and it is not on disk. Before
+worktree-sync existed there was no way to close that gap short of performing an
+unrelated landing, and the tree would report the freshly promoted file as
+missing indefinitely.
+
+worktree-sync advances the live tree to the promoted ref. It refuses on the same
+rule the guard uses, because it is the same danger seen from the other side:
+anything in the tree that the promoted ref does not know about would be
+overwritten, so it must be landed or moved into a scratchpad first, and
+--allow-unlanded discards it deliberately if that is really the intent. Run it
+after any scratchpad submission; it prints "already current" and does nothing
+when there is nothing to do, so running it more often than necessary costs
+nothing.
+
+One asymmetry is worth stating because it explains a rule that otherwise looks
+arbitrary. The guard does not refuse on a path the tree lacks but the promoted
+ref still holds. That is not work at risk: the content exists in main, and the
+landing about to run will restore it. The guard exists to prevent loss without
+record, and a file recoverable from the promoted ref is by definition still on
+record. Additions and modifications in the tree are the cases where the only
+copy is the one about to be overwritten, and those are what it refuses on.

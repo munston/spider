@@ -1,0 +1,8 @@
+01-clean-deploy-skips.button
+02-run-deploy.button
+03-run-deploy-again.button
+04-verify-daemon.button
+05-cleanup-daemon.button
+06-assert-daemon-stopped.button
+07-redeploy-after-cleanup.button
+08-verify-redeployed-daemon.button

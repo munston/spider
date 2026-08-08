@@ -1,0 +1,52 @@
+USER PACKAGE CONTENTS MANIFESTO
+Product: Atlas token broker (regressed from gremlins-universe web product).
+
+WHY THIS REGRESSION
+
+The gremlins universe cannot be shielded from leaking shop-floor intellectual
+property through user-facing chat. Operator names, board rows, ranks, and
+internal control surfaces surface in natural language no matter how carefully
+the charge is worded. The public Windows product therefore no longer vendors
+that stack.
+
+WHAT THE PACKAGE CONTAINS
+
+Sibling executables only, flat beside the connector, no source tree:
+
+  llambda-local-connector.exe  loopback service for the website
+  atlas.exe                    governed job mailbox and token broker
+  nemotron.exe                 live provider client for brokered calls
+  README.txt                   one page; no secrets
+
+WHAT THE PACKAGE MUST NEVER CONTAIN
+
+  dexter.exe
+  gremlins.exe
+  llambda-agent.exe
+  batman.exe
+  llambda-foundation.exe
+  source trees, dist-newstyle, notes, Elliot, forks ledgers, package
+  descriptors, installer.bat, onepush.bat, or other developer surfaces
+
+The packaging script fails the build if a forbidden binary or source artefact
+appears in the payload, or if a required sibling is missing.
+
+WHAT THE PRODUCT DOES
+
+The browser talks only to the local connector. Chat submits Atlas llm-chat
+jobs (BrokerOp Nothing, no forced provider: line). Atlas then runs its
+intelligence-based assessment to choose a registered backend broker, applies
+that selection, works the mailbox with work --auto, and collect returns the
+artifact. Provider keys stay under %APPDATA%/llambda for whatever backends the
+user has configured. That is Atlas token brokerage, not a gremlins universe.
+
+WHAT THE PRODUCT DOES NOT DO
+
+It does not run postal correspondence, mogwai roleplay, universe ticks,
+academy, sealed gremlins saves, or Dexter rings. Those remain developer /
+internal stack capabilities outside this package.
+
+VERSION
+
+Package version 0.2.0.0 marks the product regression. MSIX will not replace an
+older gremlins-stack install without the version bump.

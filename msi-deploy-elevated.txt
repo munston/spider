@@ -1,0 +1,2 @@
+C:\Users\guyas\Desktop\codebase\11\machine.gizmos\llambda-site.gizmo\cloudflare.wires\scripts\deploy-llambda-site.bat
+

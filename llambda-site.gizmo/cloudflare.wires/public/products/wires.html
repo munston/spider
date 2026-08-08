@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Wires</title>
+  <link rel="stylesheet" href="/static/site.css?v=20260724-connector">
+</head>
+<body>
+<main>
+  <p><a href="/downloads.html">Downloads</a></p>
+  <h1>Wires</h1>
+  <p class="lede">The Lambdascript package and project runner, occupying the role Cabal has for Haskell.</p>
+  <figure class="product-hero">
+    <img src="/static/images/wires.png" alt="Wires product illustration">
+  </figure>
+  <section class="install-panel">
+    <div class="product-header">
+      <h2>Install</h2>
+      <span class="badge">Local package tool</span>
+    </div>
+    <p>Installs the local project runner used to build, check, cast, and ship llambda projects.</p>
+    <div class="command-row">
+      <textarea id="install-wires" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/wires.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-wires" aria-label="Copy command">Copy</button>
+    </div>
+    <h3>Expanded commands</h3>
+    <div class="command-group">
+      <p class="command-label">Bootstrap</p>
+    <div class="command-row">
+      <textarea id="cmd-bootstrap" class="command-text" readonly spellcheck="false">irm https://llambda.net/install.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-bootstrap" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Install</p>
+    <div class="command-row">
+      <textarea id="cmd-install" class="command-text" readonly spellcheck="false">llambda install wires</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-install" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Verify</p>
+    <div class="command-row">
+      <textarea id="cmd-verify" class="command-text" readonly spellcheck="false">wires --version</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-verify" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Check project</p>
+    <div class="command-row">
+      <textarea id="cmd-check-project" class="command-text" readonly spellcheck="false">wires check</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-check-project" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+  </section>
+  <section class="install-panel">
+    <h2>What this provides</h2>
+    <ul class="plain-list">
+      <li>Package and project layout management.</li>
+      <li>Build/check/cast commands for local llambda projects.</li>
+      <li>The base layer used by Gizmos and Gadgets.</li>
+    </ul>
+  </section>
+  <section class="install-panel">
+    <h2>Current packaging state</h2>
+    <p>A local Windows build exists in this codebase; release packaging still needs to publish a signed artifact.</p>
+  </section>
+</main>
+  <script src="/static/downloads.js?v=20260616-products"></script>
+</body>
+</html>

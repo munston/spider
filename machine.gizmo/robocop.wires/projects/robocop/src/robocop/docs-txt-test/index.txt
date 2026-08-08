@@ -1,0 +1,6 @@
+HTML_PATH: index.html
+TITLE: robocop
+
+--- TEXT ---
+robocopMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });robocopContentsIndexrobocop&nbsp;Modulesrobocop-0.1.0.0&nbsp;Robocop&nbsp;RobocopCompat&nbsp;RobocopySnapshotProduced by Haddock version 2.29.2
+

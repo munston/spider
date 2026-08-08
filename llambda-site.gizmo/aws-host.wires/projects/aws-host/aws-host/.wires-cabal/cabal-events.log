@@ -1,0 +1,212 @@
+wires:cabal:begin:build-only
+wires:cabal:resolving
+wires:cabal:profile	-w ghc-9.6.7 -O1
+wires:cabal:noise	In order, the following will be built (use -v for more details):
+wires:cabal:noise	- folders-0.1.0.0 (lib) (first run)
+wires:cabal:noise	- aws-host-0.1.0.0 (lib) (first run)
+wires:cabal:noise	- aws-host-0.1.0.0 (exe:aws-host) (first run)
+wires:cabal:configuring	library for folders-0.1.0.0
+wires:cabal:preprocessing	library for folders-0.1.0.0...
+wires:cabal:building-lib	folders-0.1.0.0...
+wires:cabal:compiling	[1 of 5] Compiling Folders.Project  ( lib\\Folders\\Project.hs, C:\\GIZMOS\\llambda.gizmos\\llambda-site.gizmo\\aws-host.wires\\projects\\aws-host\\aws-host\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\folders-0.1.0.0\\build\\Folders\\Project.o )
+wires:cabal:compiling	[2 of 5] Compiling Folders.Routes   ( lib\\Folders\\Routes.hs, C:\\GIZMOS\\llambda.gizmos\\llambda-site.gizmo\\aws-host.wires\\projects\\aws-host\\aws-host\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\folders-0.1.0.0\\build\\Folders\\Routes.o )
+wires:cabal:compiling	[3 of 5] Compiling Folders          ( lib\\Folders.hs, C:\\GIZMOS\\llambda.gizmos\\llambda-site.gizmo\\aws-host.wires\\projects\\aws-host\\aws-host\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\folders-0.1.0.0\\build\\Folders.o )
+wires:cabal:compiling	[4 of 5] Compiling Folders.Shape    ( lib\\Folders\\Shape.hs, C:\\GIZMOS\\llambda.gizmos\\llambda-site.gizmo\\aws-host.wires\\projects\\aws-host\\aws-host\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\folders-0.1.0.0\\build\\Folders\\Shape.o )
+wires:cabal:compiling	[5 of 5] Compiling Folders.StageLine ( lib\\Folders\\StageLine.hs, C:\\GIZMOS\\llambda.gizmos\\llambda-site.gizmo\\aws-host.wires\\projects\\aws-host\\aws-host\\dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\folders-0.1.0.0\\build\\Folders\\StageLine.o )
+wires:cabal:configuring	library for aws-host-0.1.0.0
+wires:cabal:preprocessing	library for aws-host-0.1.0.0...
+wires:cabal:building-lib	aws-host-0.1.0.0...
+wires:cabal:compiling	[1 of 2] Compiling AwsHost          ( lib\\AwsHost.hs, dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\aws-host-0.1.0.0\\build\\AwsHost.o )
+wires:cabal:compiling	[2 of 2] Compiling AwsSimpleInstanceManager ( src\\AwsSimpleInstanceManager.hs, dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\aws-host-0.1.0.0\\build\\AwsSimpleInstanceManager.o )
+wires:cabal:configuring	executable 'aws-host' for aws-host-0.1.0.0
+wires:cabal:preprocessing	executable 'aws-host' for aws-host-0.1.0.0...
+wires:cabal:building-exe	'aws-host' for aws-host-0.1.0.0...
+wires:cabal:compiling	[1 of 1] Compiling Main             ( exe\\Main.hs, dist-newstyle\\build\\x86_64-windows\\ghc-9.6.7\\aws-host-0.1.0.0\\x\\aws-host\\build\\aws-host\\aws-host-tmp\\Main.o )
+wires:cabal:noise	[2 of 2] Linking dist-newstyle\\\\build\\\\x86_64-windows\\\\ghc-9.6.7\\\\aws-host-0.1.0.0\\\\x\\\\aws-host\\\\build\\\\aws-host\\\\aws-host.exe
+wires:cabal:noise	Configuration is affected by the following files:
+wires:cabal:noise	- cabal.project
+wires:cabal:warning	cabal|The package list for 'hackage.haskell.org' is 69 days old.
+wires:cabal:noise	Run 'cabal update' to get the latest list of available packages.
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:229:19|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	229 | resolveDefaultAmi env = do
+wires:cabal:noise	|                   ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:240:21|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	240 | ensureSecurityGroup env groupName = do
+wires:cabal:noise	|                     ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:273:10|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	273 | allowTcp env securityGroup (Port portNumber) = do
+wires:cabal:noise	|          ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:294:11|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	294 | ensureKey env keyName = do
+wires:cabal:noise	|           ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:295:3|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `keyPath' shadows the existing binding
+wires:cabal:noise	defined at src\\AwsSimpleInstanceManager.hs:423:1
+wires:cabal:noise	|
+wires:cabal:noise	295 |   keyPath <- keyMaterialPath keyName
+wires:cabal:noise	|   ^^^^^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:332:12|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	332 | createHost env spec = do
+wires:cabal:noise	|            ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:380:14|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	380 | describeHost env host = describeHostId env (hostId0 host)
+wires:cabal:noise	|              ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:383:16|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	383 | describeHostId env instanceId = do
+wires:cabal:noise	|                ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:388:11|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	388 | startHost env instanceId = do
+wires:cabal:noise	|           ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:400:10|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	400 | stopHost env instanceId = do
+wires:cabal:noise	|          ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:412:19|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	412 | hostPublicAddress env host = do
+wires:cabal:noise	|                   ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:426:15|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	426 | terminateHost env host = terminateHostId env (hostId0 host)
+wires:cabal:noise	|               ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:429:17|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	429 | terminateHostId env instanceId = do
+wires:cabal:noise	|                 ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:488:17|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	488 | getDefaultVpcId env = do
+wires:cabal:noise	|                 ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:499:19|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	499 | findSecurityGroup env vpcId groupName = do
+wires:cabal:noise	|                   ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:511:9|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	511 | findKey env keyName = do
+wires:cabal:noise	|         ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:540:24|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	540 | waitForInstanceRunning env instanceId =
+wires:cabal:noise	|                        ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:544:24|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	544 | waitForInstanceStopped env instanceId =
+wires:cabal:noise	|                        ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:548:27|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	548 | waitForInstanceTerminated env instanceId =
+wires:cabal:noise	|                           ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:552:9|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	552 | waitFor env waiterName instanceId = do
+wires:cabal:noise	|         ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:564:18|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	564 | describeInstance env instanceId = do
+wires:cabal:noise	|                  ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:591:16|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	591 | resolveImageId env spec
+wires:cabal:noise	|                ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:616:9|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	616 | awsJson env args = do
+wires:cabal:noise	|         ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:621:15|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	621 | awsJsonEither env args = do
+wires:cabal:noise	|               ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:630:11|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	630 | awsNoJson env args = do
+wires:cabal:noise	|           ^^^
+wires:cabal:warning	src/AwsSimpleInstanceManager.hs:635:17|GHC-63397|Wname-shadowing
+wires:cabal:noise	This binding for `env' shadows the existing binding
+wires:cabal:noise	imported from `System.Process' at src\\AwsSimpleInstanceManager.hs:14:1-21
+wires:cabal:noise	(and originally defined in `process-1.6.19.0:System.Process.Common')
+wires:cabal:noise	|
+wires:cabal:noise	635 | awsNoJsonEither env args = do
+wires:cabal:noise	|                 ^^^
+wires:cabal:unclassified:163
+wires:cabal:end:0

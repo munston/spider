@@ -1,0 +1,6 @@
+HTML_PATH: Cloudflare-Placeholder.html
+TITLE: Cloudflare.Placeholder
+
+--- TEXT ---
+Cloudflare.PlaceholderMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });cloudflareContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010Cloudflare.PlaceholderDocumentationwriteIndexWithMarker :: FilePath -> String -> IO () #writePlaceholderIndex :: FilePath -> IO String #escapeHtml :: String -> String #escapeChar :: Char -> String #Produced by Haddock version 2.29.2
+

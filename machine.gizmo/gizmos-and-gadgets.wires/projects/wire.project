@@ -1,0 +1,5 @@
+packages:
+  operations-hs/src/operations-hs
+  accelerator/src/accelerator
+  merlin/src/merlin
+  gizmo-runtime/src/gizmo-runtime

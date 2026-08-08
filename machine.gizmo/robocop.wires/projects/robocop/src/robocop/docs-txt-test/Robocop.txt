@@ -1,0 +1,24 @@
+HTML_PATH: Robocop.html
+TITLE: Robocop
+
+--- TEXT ---
+RobocopMathJax.Hub.Config({ tex2jax: { processClass: "mathjax", ignoreClass: ".*" } });robocopContentsIndexSafe HaskellSafe-InferredLanguageHaskell2010RobocopDescriptionRobocop package runtime helpers and test routes.This module exposes small command routes consumed by the cog test
+ harness. The primary entrypoint for the package runtime is the
+ go dispatcher which accepts string options and arguments and
+ returns a textual result used by the cog to assert correctness.The module intentionally keeps its surface small so tests can call
+ into the binary using simple string values rather than a richer API.SynopsisrobocopBuildMarker :: StringverifiedRoutes :: [VerifiedRoute]routeOptouts :: [RouteOptout]go :: String -> [String] -> IO StringsplitOnChar :: Char -> String -> [String]DocumentationrobocopBuildMarker :: String #A local build marker embedded in the source.Changing this string updates the package thumbprint which is
+ convenient during iterative verification runs to force a rebuild
+ of the package inside the canonical `install.bat` flow.verifiedRoutes :: [VerifiedRoute] #Routes exposed to the wires verification harness with precog
+ predicates. Each entry is used by the generator to record the
+ expected behaviour for quick verification runs.routeOptouts :: [RouteOptout] #Route opt-outs (none for this package).go :: String -> [String] -> IO String #Dispatch string-based command options used by the package
+ executable. The go function is intentionally simple to make it
+ easy to exercise from the cog runner which shell-invokes the built
+ executable and inspects the textual stdout result.Supported options:--robocop: a sanity-check route returning the constant string
+   &quot;hello robocop!&quot;.--robocopy-run src dst: perform duplication of src &#8594; dst and
+   return a short status string (success/failure).--robocopy-verify-hello src dst: refresh dst, duplicate
+   src &#8594; dst, verify that dstlibHelloWorld.hs contains the
+   expected greeting &quot;hello name!&quot; (where name is the last
+   underscore-separated token of dst), return that greeting on
+   success or a failure string otherwise. The route removes dst on
+   success or failure so the workspace is left clean by default.splitOnChar :: Char -> String -> [String] #Produced by Haddock version 2.29.2
+

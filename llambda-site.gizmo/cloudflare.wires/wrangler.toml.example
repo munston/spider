@@ -1,0 +1,46 @@
+# Example Pages configuration for the llambda site. NOT ACTIVE.
+#
+# This file is deliberately named .example and is not picked up by wrangler.
+# Read the warning below before renaming it to wrangler.toml.
+#
+# WARNING -- renaming this file changes how the live site is configured.
+#
+# The llambda Pages project currently has no wrangler.toml. Its bindings live in
+# the Cloudflare dashboard under Settings -> Functions. As soon as a wrangler.toml
+# exists, `wrangler pages deploy` takes configuration from it, and any binding the
+# file does not declare can stop being present on the deployment. The live
+# /api/save-token function depends on SAVE_TOKEN_KV and LLAMBDA_SAVE_KEK, so an
+# incomplete file here breaks a working production endpoint.
+#
+# Every binding the deployed functions reference is therefore declared below.
+# Verify each id and value against the dashboard before using this file at all.
+# If in doubt, add the INTERACTION_KV binding in the dashboard instead and leave
+# this file as an example: that path changes nothing else.
+
+name = "llambda"
+pages_build_output_dir = "public"
+compatibility_date = "2026-08-08"
+
+# KV namespaces. Ids are account-specific and must be filled in from
+# `wrangler kv namespace list` or the dashboard. The placeholders below are not
+# valid ids, so a deploy with them unedited fails loudly rather than deploying a
+# site whose storage silently does not bind.
+
+[[kv_namespaces]]
+binding = "SAVE_TOKEN_KV"
+id = "FILL-IN-EXISTING-SAVE-TOKEN-KV-ID"
+
+[[kv_namespaces]]
+binding = "INTERACTION_KV"
+id = "FILL-IN-NEW-INTERACTION-KV-ID"
+
+# Plain variables. FIREBASE_PROJECT_ID is not a secret -- it is the public
+# project id, and verification fails closed without it.
+
+[vars]
+FIREBASE_PROJECT_ID = "FILL-IN-FIREBASE-PROJECT-ID"
+
+# LLAMBDA_SAVE_KEK is a secret and must NOT be written here. Set it with
+#   wrangler pages secret put LLAMBDA_SAVE_KEK --project-name llambda
+# or leave it configured in the dashboard. A secret committed to this file would
+# be in the repository and in every shipped archive.

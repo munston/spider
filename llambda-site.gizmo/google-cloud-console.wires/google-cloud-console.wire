@@ -1,0 +1,4 @@
+name: google-cloud-console
+projects-folder: projects
+bin-folder: bin
+wire-entry: google-cloud-console

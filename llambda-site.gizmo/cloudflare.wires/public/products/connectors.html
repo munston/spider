@@ -1,0 +1,72 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VS Code and Ollama connectors</title>
+  <link rel="stylesheet" href="/static/site.css?v=20260724-connector">
+</head>
+<body>
+<main>
+  <p><a href="/downloads.html">Downloads</a></p>
+  <h1>VS Code and Ollama connectors</h1>
+  <p class="lede">Local connectors and plugins for editor and model-runtime integration.</p>
+  <figure class="product-hero">
+    <img src="/static/images/connectors.png" alt="VS Code and Ollama connectors product illustration">
+  </figure>
+  <section class="install-panel">
+    <div class="product-header">
+      <h2>Install</h2>
+      <span class="badge">Editor connectors</span>
+    </div>
+    <p>Installs editor and Ollama connector channel metadata for local development.</p>
+    <div class="command-row">
+      <textarea id="install-connectors" class="command-text" readonly spellcheck="false">irm https://llambda.net/install/connectors.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="install-connectors" aria-label="Copy command">Copy</button>
+    </div>
+    <h3>Expanded commands</h3>
+    <div class="command-group">
+      <p class="command-label">Bootstrap</p>
+    <div class="command-row">
+      <textarea id="cmd-bootstrap" class="command-text" readonly spellcheck="false">irm https://llambda.net/install.ps1 | iex</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-bootstrap" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Install</p>
+    <div class="command-row">
+      <textarea id="cmd-install" class="command-text" readonly spellcheck="false">llambda install connectors</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-install" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">VS Code</p>
+    <div class="command-row">
+      <textarea id="cmd-vs-code" class="command-text" readonly spellcheck="false">llambda connector vscode install</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-vs-code" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+    <div class="command-group">
+      <p class="command-label">Ollama</p>
+    <div class="command-row">
+      <textarea id="cmd-ollama" class="command-text" readonly spellcheck="false">llambda connector ollama install</textarea>
+      <button class="copy-button" type="button" data-copy-target="cmd-ollama" aria-label="Copy command">Copy</button>
+    </div>
+    </div>
+  </section>
+  <section class="install-panel">
+    <h2>What this provides</h2>
+    <ul class="plain-list">
+      <li>VS Code integration.</li>
+      <li>Ollama runtime connector.</li>
+      <li>Local bridge between editor, models, and Wires projects.</li>
+    </ul>
+  </section>
+  <section class="install-panel">
+    <h2>Current packaging state</h2>
+    <p>Connector packaging should publish editor/runtime manifests; this page now fixes the URL and command contract.</p>
+  </section>
+</main>
+  <script src="/static/downloads.js?v=20260616-products"></script>
+</body>
+</html>

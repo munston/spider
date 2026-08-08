@@ -1,0 +1,5 @@
+name: operations-hs
+depends:
+exposes:
+  OperationsHost
+garrage-is: OperationsHost.go
