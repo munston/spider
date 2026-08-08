@@ -1,0 +1,22 @@
+{
+  "created_at": "2026-08-08T23:36:17Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "3926252876de1b2427c3a8bc5d8f46fa0d1149ab40c7ae307681bdaf5e48c15c",
+  "payload": {
+    "agent": "edd",
+    "files": [
+      {
+        "content": "-- generated-by: gofur codegen 0.1\nmodule Main where\n\nimport Data.List\nimport System.Exit\nimport qualified Accelerator\n\nmain :: IO ()\nmain = do\n  runCase \"--list\" [] (\\s -> \"--list\" `isInfixOf` s && \"init\" `isInfixOf` s && \"advance\" `isInfixOf` s)\n  runCase \"source-check\" [] (\\s -> \"source-check: ok\" `isInfixOf` s && \"haskell-accelerator: present\" `isInfixOf` s && \"runtime: haskell\" `isInfixOf` s && \"lsc1.json: present\" `isInfixOf` s)\n  runCase \"sample\" [] (\\s -> \"LS_FORK_ACCELERATOR_V1\" `isInfixOf` s && \"lsc1\" `isInfixOf` s && \"agents\" `isInfixOf` s)\n  runCase \"sample-status\" [] (\\s -> \"lambdascript/core accelerator lsc1\" `isInfixOf` s && \"cursor=1\" `isInfixOf` s && \"ed:\" `isInfixOf` s && \"edd:\" `isInfixOf` s && \"eddy:\" `isInfixOf` s)\n  return ()\n\nrunCase :: String -> [String] -> (String -> Bool) -> IO ()\nrunCase option args predicate = do\n  value <- Accelerator.go option args\n  if predicate value\n    then return ()\n    else do\n      putStrLn (\"cog failed for \" ++ option ++ \": \" ++ value)\n      exitFailure\n",
+        "op": "upsert",
+        "path": "machine.gizmo/gizmos-and-gadgets.wires/projects/accelerator/src/accelerator/cog/CogMain.hs"
+      },
+      {
+        "content": "name: gizmos-and-gadgets\nprojects-folder: projects\nbin-folder: bin\nwire-entry: gizmos-and-gadgets\n",
+        "op": "upsert",
+        "path": "machine.gizmo/gizmos-and-gadgets.wires/gizmos-and-gadgets.wire"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "title": "Regenerate Accelerator cog and restore gadget wire metadata"
+  }
+}

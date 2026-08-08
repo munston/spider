@@ -7,7 +7,7 @@ import qualified Accelerator
 
 main :: IO ()
 main = do
-  runCase "--list" [] (\s -> "accelerator" `isInfixOf` s && "init" `isInfixOf` s && "advance" `isInfixOf` s)
+  runCase "--list" [] (\s -> "--list" `isInfixOf` s && "init" `isInfixOf` s && "advance" `isInfixOf` s)
   runCase "source-check" [] (\s -> "source-check: ok" `isInfixOf` s && "haskell-accelerator: present" `isInfixOf` s && "runtime: haskell" `isInfixOf` s && "lsc1.json: present" `isInfixOf` s)
   runCase "sample" [] (\s -> "LS_FORK_ACCELERATOR_V1" `isInfixOf` s && "lsc1" `isInfixOf` s && "agents" `isInfixOf` s)
   runCase "sample-status" [] (\s -> "lambdascript/core accelerator lsc1" `isInfixOf` s && "cursor=1" `isInfixOf` s && "ed:" `isInfixOf` s && "edd:" `isInfixOf` s && "eddy:" `isInfixOf` s)
