@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-08T17:24:50Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "f4799557392fc7f82778c1500179586e6d724292311899ff59da022224f15e11",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "written by lane ed\n",
+        "op": "upsert",
+        "path": "notes/lane-ed.txt"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "multi-lane test for ed",
+    "title": "lane ed"
+  }
+}

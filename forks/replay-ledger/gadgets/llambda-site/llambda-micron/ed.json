@@ -1,0 +1,28 @@
+{
+  "agent": "ed",
+  "created_at": "2026-08-08T17:24:50Z",
+  "entries": [
+    {
+      "agent": "ed",
+      "created_at": "2026-08-08T17:24:50Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "f4799557392fc7f82778c1500179586e6d724292311899ff59da022224f15e11",
+      "payload_path": "forks/replay-ledger/payloads/f4/f4799557392fc7f82778c1500179586e6d724292311899ff59da022224f15e11.json",
+      "sequence": 1,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/llambda-micron/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/llambda-micron/ed",
+      "title": "lane ed"
+    }
+  ],
+  "format": "LS_FORK_REPLAY_LEDGER_V1",
+  "next_sequence": 2,
+  "target": {
+    "kind": "ref",
+    "target_ref": "gadget-agents/llambda-site/llambda-micron/ed"
+  },
+  "updated_at": "2026-08-08T17:24:50Z"
+}
