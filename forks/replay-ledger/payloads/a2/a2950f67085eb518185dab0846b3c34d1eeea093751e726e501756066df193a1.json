@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-08T23:33:15Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "a2950f67085eb518185dab0846b3c34d1eeea093751e726e501756066df193a1",
+  "payload": {
+    "agent": "edd",
+    "files": [
+      {
+        "content": "edge test edd\n",
+        "op": "upsert",
+        "path": "llambda-site.gizmo/notes/edge-edd.txt"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "consecutive landing test",
+    "title": "rough edge edd"
+  }
+}
