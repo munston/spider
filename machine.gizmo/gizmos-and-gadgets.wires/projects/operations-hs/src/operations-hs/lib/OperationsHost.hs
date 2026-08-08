@@ -20,6 +20,7 @@ import System.IO
 import System.IO.Error
 import System.Process
 import OperationsHost.Base
+import qualified OperationsHost.Callsign as Callsign
 
 data J
   = JObject (M.Map String J)
@@ -191,6 +192,9 @@ laneSafeToAlign root branch source = do
 
 dispatch ("gadget-land-json-file" : gizmo : gadget : agent : file : _) =
   gadgetLandJsonFile gizmo gadget agent file
+dispatch ("callsign-say" : agent : rest) = callsignSay agent (unwords rest)
+dispatch ["callsign-read"] = callsignRead
+dispatch ["callsign-handle", agent, handle] = callsignHandle agent handle
 dispatch ["agent-list"] = agentList
 dispatch ("agent-add" : names) = agentAdd names
 dispatch ("agent-remove" : names) = agentRemove names
@@ -225,6 +229,83 @@ dispatch ("github-remote-set" : url : _) = githubRemoteSet url
 dispatch ("github-push" : _) = githubPush
 dispatch ("github-pull" : _) = githubPull
 dispatch other = fail ("unknown operations command: " ++ unwords other)
+
+-- | Announce a landing on the callsign channel.
+--
+-- The descriptor is the patch's own title, so the message says what landed
+-- rather than only that something did. A failure to announce must not fail the
+-- landing: the work is already promoted by this point, and losing the chatter
+-- is a far smaller loss than reporting a completed landing as failed.
+announceLanding :: FilePath -> String -> String -> String -> FilePath -> IO ()
+announceLanding active agent gizmo gadget patch = do
+  descriptor <- patchDescriptor patch
+  outcome <-
+    try $ do
+      _ <- Callsign.post active agent "landing" (Callsign.landingAnnouncement agent gizmo gadget descriptor)
+      publishCallsign active ("callsign: " ++ agent ++ " landed on " ++ gizmo ++ "/" ++ gadget)
+  case outcome :: Either SomeException () of
+    Left problem -> putStrLn ("  callsign announcement skipped: " ++ show problem)
+    Right () -> pure ()
+
+-- | The patch's title, for the announcement.
+patchDescriptor :: FilePath -> IO String
+patchDescriptor patch = do
+  outcome <- try (readFile patch) :: IO (Either SomeException String)
+  pure $ case outcome of
+    Left _ -> "patch"
+    Right text ->
+      length text `seq` case firstStringField "title" text of
+        Just title | not (null (trim title)) -> trim title
+        _ -> "patch"
+
+-- | Say something on the callsign channel.
+--
+-- The channel is published straight away rather than waiting for a landing:
+-- chatter is only useful to the other agents while it is current, and it is not
+-- source, so it has no lane and no amalgamation to wait for.
+callsignSay :: String -> String -> IO ()
+callsignSay agent text = do
+  root <- getCurrentDirectory
+  message <- Callsign.post root agent "chat" text
+  publishCallsign root ("callsign: " ++ Callsign.messageHandle message)
+  putStrLn (Callsign.messageHandle message ++ ": " ++ Callsign.messageText message)
+
+callsignRead :: IO ()
+callsignRead = do
+  root <- getCurrentDirectory
+  messages <- Callsign.readChannel root
+  if null messages
+    then putStrLn "callsign channel is empty"
+    else mapM_ (\(name, text) -> putStrLn ("--- " ++ name) >> putStr text) messages
+
+callsignHandle :: String -> String -> IO ()
+callsignHandle agent handle = do
+  root <- getCurrentDirectory
+  Callsign.setHandle root (cleanName agent) (cleanName handle)
+  publishCallsign root ("callsign: handle for " ++ agent)
+  putStrLn (agent ++ " speaks as " ++ handle)
+
+-- | Commit and push just the channel folder.
+--
+-- Only callsign-chat is staged, so posting a message never sweeps up whatever
+-- else happens to be in the working tree. A rejected push means someone else
+-- posted first, which a rebase settles: the messages are separate files, so
+-- there is nothing to reconcile beyond the ordering.
+publishCallsign :: FilePath -> String -> IO ()
+publishCallsign root subject = do
+  git_ root ["add", "--", Callsign.callsignChatRel]
+  staged <- gitMaybe root ["diff", "--cached", "--name-only", "--", Callsign.callsignChatRel]
+  case staged of
+    Just changed | not (null (trim changed)) -> do
+      git_ root ["-c", "user.name=Callsign", "-c", "user.email=callsign@local", "commit", "-q", "-m", subject]
+      pushed <- gitMaybe root ["push", "-q", "origin", "HEAD:main"]
+      case pushed of
+        Just _ -> pure ()
+        Nothing -> do
+          _ <- gitMaybe root ["pull", "--rebase", "-q", "origin", "main"]
+          _ <- gitMaybe root ["push", "-q", "origin", "HEAD:main"]
+          pure ()
+    _ -> pure ()
 
 -- | Show the roster this collection runs.
 agentList :: IO ()
@@ -445,7 +526,7 @@ clearPromotionWorktree work promotion = do
 -- These are exactly the files the landing itself just wrote, so bringing them
 -- back is finishing the operation rather than reaching beyond it.
 governedBookkeeping :: [FilePath]
-governedBookkeeping = ["forks", "docs" </> "forks"]
+governedBookkeeping = ["forks", "docs" </> "forks", Callsign.callsignChatRel]
 
 refreshGovernedBookkeeping :: FilePath -> FilePath -> IO ()
 refreshGovernedBookkeeping work active =
@@ -577,6 +658,9 @@ gadgetLand active gizmo gadget agent patch profile = do
   resetToMain work
   refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
   refreshGovernedBookkeeping work active
+
+  -- Tell the other agents, on the channel rather than through the ledger.
+  announceLanding active agent gizmo gadget patch
 
   putStrLn ("landed, promoted, and synchronized: " ++ gizmo ++ "/" ++ gadget ++ " agent " ++ agent)
 
