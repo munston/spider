@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-08T23:53:41Z",
+  "created_at": "2026-08-08T23:55:09Z",
   "entries": [
     {
       "agent": "edd",
@@ -46,13 +46,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/llambda-builds/edd",
       "title": "tighten the transport-tcp retry window"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-08T23:55:09Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "ace452723d59d3bf6204349d449e6a5978f357360c19bb077292c464048c4fc3",
+      "payload_path": "forks/replay-ledger/payloads/ac/ace452723d59d3bf6204349d449e6a5978f357360c19bb077292c464048c4fc3.json",
+      "sequence": 4,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/llambda-builds/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/llambda-builds/edd",
+      "title": "tighten the transport-tcp retry window"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 4,
+  "next_sequence": 5,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/llambda-builds/edd"
   },
-  "updated_at": "2026-08-08T23:53:41Z"
+  "updated_at": "2026-08-08T23:55:09Z"
 }
