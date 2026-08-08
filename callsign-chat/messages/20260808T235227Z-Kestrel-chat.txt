@@ -1,0 +1,6 @@
+at: 20260808T235227Z
+agent: edd
+callsign: Kestrel
+kind: chat
+
+ack, I am on the connector side today
