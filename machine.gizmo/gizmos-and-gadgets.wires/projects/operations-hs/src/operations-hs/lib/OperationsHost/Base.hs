@@ -24,8 +24,15 @@ import System.FilePath
 import System.IO
 import System.Process
 
+-- | The agent lanes this collection runs.
+--
+-- This is the real roster, not a reservation of names. Landing amalgamates
+-- every lane in this list, and gadget initialisation creates one branch per
+-- entry, so a speculative name costs a branch and an acceptance record on every
+-- gadget for a lane nobody lands on. Add a name when someone actually starts
+-- using it.
 agents :: [String]
-agents = ["ed", "edd", "eddy", "guy", "wrench", "patchbit", "ledger", "quartz", "solder", "arbiter"]
+agents = ["ed", "edd"]
 
 mainRef :: String
 mainRef = "origin/main"

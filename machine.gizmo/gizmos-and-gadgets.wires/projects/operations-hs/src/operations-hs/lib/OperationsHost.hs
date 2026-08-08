@@ -470,9 +470,15 @@ gadgetLand active gizmo gadget agent patch profile = do
     putStrLn "[6/12] ensure agent lane"
     ensureAgentLane gizmo gadget agent
 
+    -- Accepting is tolerated to fail, because the first landing on a gadget has
+    -- no epoch open yet. It is not tolerated to fail *silently*: a lane that is
+    -- genuinely out of sync is refused two steps later by the land itself, and
+    -- swallowing the reason here turns a clear "sync the lane" into a confusing
+    -- refusal with no cause attached.
     putStrLn "[7/12] accept current epoch"
     gadgetAcceptEpoch gizmo gadget agent
-      `catch` \(_ :: SomeException) -> pure ()
+      `catch` \problem ->
+        putStrLn ("  accept epoch skipped: " ++ show (problem :: SomeException))
 
     putStrLn "[8/12] land JSON patch"
     gadgetLandJsonFile gizmo gadget agent patch

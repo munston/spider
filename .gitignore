@@ -27,3 +27,13 @@ assets/worker-API-token.txt
 .repl-test2/
 .watcher-test/
 .watcher-test2/
+
+# Build outputs must not be governed.
+#
+# Landing checks the tree out and its build step cleans bin/ before reinstalling,
+# so tracking compiled binaries made every landing fight the executables it was
+# trying to replace -- including, on Windows, the running connector and micron
+# themselves. Binaries are reproducible from source, and shipping restores the
+# bootstrap tools from the live tree rather than from history.
+bin/
+.wires-cabal/

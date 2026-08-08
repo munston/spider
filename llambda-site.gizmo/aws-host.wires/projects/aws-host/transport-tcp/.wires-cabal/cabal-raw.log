@@ -1,6 +1,0 @@
-stdout	Resolving dependencies...
-stdout	Up to date
-stderr	Configuration is affected by the following files:
-stderr	- cabal.project
-stderr	Warning: The package list for 'hackage.haskell.org' is 69 days old.
-stderr	Run 'cabal update' to get the latest list of available packages.
