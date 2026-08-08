@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-08-08T23:12:46Z",
+  "current_epoch": 1,
+  "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
+  "gadget": "llambda-builds",
+  "gizmo": "llambda-site",
+  "required_commit": "738810b856a711badfab0f6258ddcba36a3b450a"
+}
