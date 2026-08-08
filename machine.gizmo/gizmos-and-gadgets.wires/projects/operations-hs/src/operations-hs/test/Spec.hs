@@ -527,7 +527,7 @@ scratchpadIn sb agent =
 
 
 agents :: [String]
-agents = ["ed", "edd", "eddy", "guy"]
+agents = ["ed", "edd"]
 
 trim :: String -> String
 trim = reverse . dropWhile (`elem` [' ', '\n', '\r', '\t']) . reverse . dropWhile (`elem` [' ', '\n', '\r', '\t'])
