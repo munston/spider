@@ -1,15 +1,35 @@
+{-# LANGUAGE OverloadedStrings #-}
+
 -- | A deliberately small compiler assistant: one live BYOK Nemotron turn,
 -- followed by one signed advisory message. It never edits, retries or lands.
 module Mog where
 
 import Control.Exception
+import Data.Aeson
+import Data.Aeson.Types
+import qualified Data.ByteString.Char8 as BS
+import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.List
+import qualified Data.Text as T
+import Network.HTTP.Client
+import Network.HTTP.Client.TLS
+import Network.HTTP.Types.Header
+import Network.HTTP.Types.Status
 import System.Directory
-import System.Environment
-import System.Exit
 import System.FilePath
-import System.Process
 import qualified SignedMessages
+
+newtype NvidiaResponse = NvidiaResponse T.Text
+
+instance FromJSON NvidiaResponse where
+  parseJSON = withObject "NvidiaResponse" $ \response -> do
+    choices <- response .: "choices" :: Parser [Value]
+    case choices of
+      [] -> fail "response contained no choices"
+      choiceValue : _ -> do
+        messageValue <- withObject "choice" (.: "message") choiceValue
+        content <- withObject "message" (.: "content") messageValue
+        pure (NvidiaResponse content)
 
 adviseCompileFailure :: String -> Int -> Maybe String -> String -> [String] -> IO ()
 adviseCompileFailure interaction resultId patchId summary diagnostics = do
@@ -29,22 +49,61 @@ adviseCompileFailure interaction resultId patchId summary diagnostics = do
 
 oneShotCompileAdvice :: String -> [String] -> IO String
 oneShotCompileAdvice summary diagnostics = do
-  executable <- getExecutablePath
-  let nemotron = takeDirectory executable </> "nemotron.exe"
-  present <- doesFileExist nemotron
+  outcome <- try (callNemotron (compilePrompt summary diagnostics)) :: IO (Either SomeException (Either String String))
+  pure $ case outcome of
+    Left problem -> "Nemotron compiler assistance failed: " ++ show problem
+    Right (Left problem) -> "Nemotron compiler assistance failed: " ++ problem
+    Right (Right response) -> response
+
+-- | The mog contains the one provider call it needs. It does not require or
+-- ship the gremlins universe, Atlas, Dexter, or a separate nemotron executable.
+callNemotron :: String -> IO (Either String String)
+callNemotron prompt = do
+  key <- readNemotronKey
+  manager <- newManager tlsManagerSettings
+  initial <- parseRequest "https://integrate.api.nvidia.com/v1/chat/completions"
+  let body =
+        encode
+          ( object
+              [ "model" .= ("nvidia/nemotron-3-super-120b-a12b" :: String),
+                "messages" .= [object ["role" .= ("user" :: String), "content" .= prompt]],
+                "max_tokens" .= (4096 :: Int),
+                "temperature" .= (0.2 :: Double),
+                "top_p" .= (0.95 :: Double),
+                "stream" .= False,
+                "chat_template_kwargs" .= object ["enable_thinking" .= False]
+              ]
+          )
+      request =
+        initial
+          { method = "POST",
+            requestHeaders = [(hAuthorization, BS.pack ("Bearer " ++ key)), (hContentType, "application/json")],
+            responseTimeout = responseTimeoutMicro (5 * 60 * 1000000),
+            requestBody = RequestBodyLBS body
+          }
+  response <- httpLbs request manager
+  let code = statusCode (responseStatus response)
+      responseBytes = responseBody response
+  if code >= 300
+    then pure (Left ("HTTP " ++ show code ++ ": " ++ take 4000 (BL.unpack responseBytes)))
+    else pure $ case eitherDecode responseBytes of
+      Left problem -> Left ("JSON decode failed: " ++ problem)
+      Right (NvidiaResponse content) -> Right (trim (T.unpack content))
+
+readNemotronKey :: IO String
+readNemotronKey = do
+  config <- getXdgDirectory XdgConfig "llambda"
+  readFirstKey [config </> "providers" </> "nemotron.key", config </> "nvidia-api-key.local.txt"]
+
+readFirstKey :: [FilePath] -> IO String
+readFirstKey [] = fail "Nemotron BYOK key is not configured. Type nemotron in the connector REPL to add it."
+readFirstKey (path : rest) = do
+  present <- doesFileExist path
   if not present
-    then pure "Nemotron compiler assistance unavailable: nemotron.exe is missing from the connector package."
+    then readFirstKey rest
     else do
-      outcome <-
-        try
-          ( readCreateProcessWithExitCode
-              ((proc nemotron ["--chat", compilePrompt summary diagnostics]) {cwd = Just (takeDirectory nemotron)})
-              ""
-          ) :: IO (Either SomeException (ExitCode, String, String))
-      pure $ case outcome of
-        Left problem -> "Nemotron compiler assistance failed: " ++ show problem
-        Right (ExitSuccess, out, _) -> trim out
-        Right (_, out, err) -> "Nemotron compiler assistance failed: " ++ trim (if null err then out else err)
+      value <- trim <$> readFile path
+      if null value then readFirstKey rest else pure value
 
 compilePrompt :: String -> [String] -> String
 compilePrompt summary diagnostics =
