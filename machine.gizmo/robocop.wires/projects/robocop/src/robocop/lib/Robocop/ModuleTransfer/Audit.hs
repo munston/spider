@@ -4,7 +4,7 @@ where
 import Robocop.HsText
 import Robocop.ModuleTransfer.Build
 import Robocop.ModuleTransfer.Types
-import Robocop.ReadWriteAndType (fileTextBody, readFileText)
+import Robocop.ReadWriteAndType
 import System.Directory
 import System.FilePath
 

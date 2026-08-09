@@ -3,7 +3,7 @@ module Robocop.FileEdit.Grep where
 import Control.Monad
 import Data.List
 import Robocop.FileEdit.Path
-import Robocop.ReadWriteAndType (fileTextBody, readFileText)
+import Robocop.ReadWriteAndType
 import System.Directory
 import System.FilePath
 

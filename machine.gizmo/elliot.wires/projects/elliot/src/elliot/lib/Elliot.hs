@@ -536,6 +536,11 @@ dispatch config "delete-gizmo-path" [path] =
   deleteGizmoPath config path
 dispatch config "check-gizmo-isolated" [path] =
   runRuntime config ["check-gizmo-isolated", cfgAuthority config, path]
+-- A collection is provisioned as a machine or as a micron. The runtime has
+-- taken the mode since the two shapes diverged and the usage text advertises
+-- both, but this seam forwarded only the one-argument form, so micron was
+-- reachable from the runtime and from the help and from nowhere a user could
+-- actually type. The mode is passed through; the runtime validates it.
 dispatch config "create-gizmos-root" [collection] =
   runRuntime config ["create-gizmos-root", cfgAuthority config, collection]
 dispatch config "create-gizmos-root" [collection, mode] =
