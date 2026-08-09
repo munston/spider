@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-09T18:12:16Z",
+  "agent": "replpipeline",
+  "epoch": 2,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "llambda-micron",
+  "gizmo": "llambda-site",
+  "required_commit": "a29f963e7ce0ccbcbe840ba4e3885a81f88c4a8d",
+  "status": "accepted"
+}
