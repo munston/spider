@@ -7,6 +7,7 @@ import Merlin.Scan
 import qualified Merlin.Scan.Guards as Guards
 import qualified Merlin.Scan.Gearbox as Gearbox
 import qualified Merlin.Scan.ForeignRoot as ForeignRoot
+import qualified Merlin.Scan.CommittedRoot as CommittedRoot
 import Merlin.Types
 import System.Directory
 import System.Exit
@@ -172,20 +173,26 @@ cogForeignRootClean = do
           ]
     Just root -> do
       issues <- ForeignRoot.scanForeignRoots root
-      gears <- ForeignRoot.loadForeignRootGears root
-      let links = ForeignRoot.foreignRootGearLinks
+      committed <- CommittedRoot.scanForeignRootsCommitted root
+      foreignGears <- ForeignRoot.loadForeignRootGears root
+      committedGears <- CommittedRoot.loadCommittedGears root
+      let gears = foreignGears ++ committedGears
+          links = ForeignRoot.foreignRootGearLinks ++ CommittedRoot.committedGearLinks
           foreign_ = [i | i@(Issue _ _ _ rule _) <- issues, rule == "foreign-root"]
           pads = [i | i@(Issue _ _ _ rule _) <- issues, rule == "foreign-root-scratchpad"]
           coherency = Gearbox.linkSetFailures links gears
           inert = Gearbox.inertGearsFor links gears
           gearCount = length gears
-          gearFloor = length (ForeignRoot.foreignRootGearCandidates root)
+          gearFloor =
+            length (ForeignRoot.foreignRootGearCandidates root)
+              + length (CommittedRoot.committedGearCandidates root)
           gearCountOk = gearCount == gearFloor
           coherencyOk = null coherency
           loadBearing = Gearbox.everyGearLoadBearing links gears
           ok =
             null foreign_
               && null pads
+              && null committed
               && gearCountOk
               && coherencyOk
               && loadBearing
@@ -196,6 +203,8 @@ cogForeignRootClean = do
               "foreign-root: " ++ show (length foreign_),
               "foreign-root-scratchpad: " ++ show (length pads),
               "foreign-root-clear: " ++ tagEq (null foreign_ && null pads),
+              "committed-foreign-root: " ++ show (length committed),
+              "committed-root-clear: " ++ tagEq (null committed),
               "foreign-gear-count: " ++ show gearCount,
               "foreign-gear-floor: " ++ show gearFloor,
               "foreign-gear-count-ok: " ++ tagEq gearCountOk,
@@ -206,7 +215,7 @@ cogForeignRootClean = do
             ]
               ++ ["inert-gear: " ++ g | g <- inert]
               ++ ["coherency-failure: " ++ f | f <- coherency]
-              ++ [renderForeignIssue i | i <- take 40 (foreign_ ++ pads)]
+              ++ [renderForeignIssue i | i <- take 40 (foreign_ ++ pads ++ committed)]
           )
 
 renderForeignIssue :: Issue -> String

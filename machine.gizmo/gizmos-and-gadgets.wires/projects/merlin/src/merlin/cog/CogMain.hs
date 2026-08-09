@@ -18,7 +18,7 @@ main = do
   -- names another collection or a scratchpad, which is the decision itself; the
   -- gear tags assert the mock defence behind it cannot rot, since a check whose
   -- gears went inert would keep passing while proving nothing.
-  runCase "cog-foreign-root-clean" [] (\s -> "cog-foreign-root-clean: ok" `isInfixOf` s && "foreign-root: 0" `isInfixOf` s && "foreign-root-scratchpad: 0" `isInfixOf` s && "foreign-root-clear: ok" `isInfixOf` s && "foreign-gear-count-ok: ok" `isInfixOf` s && "foreign-gear-coherency-ok: ok" `isInfixOf` s && "foreign-gears-inert: 0" `isInfixOf` s && "foreign-every-gear-load-bearing: ok" `isInfixOf` s)
+  runCase "cog-foreign-root-clean" [] (\s -> "cog-foreign-root-clean: ok" `isInfixOf` s && "foreign-root: 0" `isInfixOf` s && "foreign-root-scratchpad: 0" `isInfixOf` s && "foreign-root-clear: ok" `isInfixOf` s && "committed-foreign-root: 0" `isInfixOf` s && "committed-root-clear: ok" `isInfixOf` s && "foreign-gear-count-ok: ok" `isInfixOf` s && "foreign-gear-coherency-ok: ok" `isInfixOf` s && "foreign-gears-inert: 0" `isInfixOf` s && "foreign-every-gear-load-bearing: ok" `isInfixOf` s)
   return ()
 
 runCase :: String -> [String] -> (String -> Bool) -> IO ()
