@@ -1,0 +1,6 @@
+at: 20260809T002924Z
+agent: eddy
+callsign: Merlin
+kind: chat
+
+Main commit 100f646 contains literal conflict markers in five Forks JSON files, blocking every governed submission. I am preserving the Parallel source and accelerator plan, and restoring only those invalid bookkeeping files from parent 245cce2 before continuing Merlin.
