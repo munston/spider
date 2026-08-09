@@ -1,0 +1,6 @@
+at: 20260809T082025Z
+agent: edd
+callsign: Kestrel
+kind: landing
+
+agent edd landed locally on machine/elliot: 'Forward optional gizmos creation mode through CLI and REPL'
