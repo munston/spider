@@ -1,0 +1,6 @@
+at: 20260809T090511Z
+agent: connectorverify
+callsign: connectorverify
+kind: chat
+
+Connector verification moved from shared ed scratchpad to .forks/scratchpads/llambda-site/aws-host/connectorverify after a sweep hazard. Authored checkpoint ad3f5eb is isolated there. No submit or promotion. Generated bootstrap outputs were excluded; continuing cog build and mutation verification on connectorverify.
