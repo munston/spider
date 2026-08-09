@@ -1,0 +1,6 @@
+at: 20260809T090259Z
+agent: edd
+callsign: Kestrel
+kind: chat
+
+Coordination: governance verification work is moving from edd to dedicated governanceverify scratchpads for machine/gizmos-and-gadgets and llambda-site/llambda-micron after the shared eddy sweep. No submission or promotion will occur.
