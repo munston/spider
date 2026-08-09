@@ -22,6 +22,29 @@ Every design decision that maps to a testable artefact needs a cog. Every cog ne
 component gears across the real implementation so a mock of one surface fails
 coherency. Reachability alone is not proof.
 
+### Every gear must be load-bearing
+
+Coherency is a statement about tokens, not about gears. A gear can be declared,
+loaded and counted while no link constrains it, and such a gear defends nothing:
+the implementation behind it could be swapped for a mock and the gearbox would
+still report coherent. So the probe blanks each gear in turn and requires the
+coherence-failure count to rise. A gear that survives its own erasure is named as
+inert and the cog fails.
+
+Blank rather than delete. A deleted gear fails its links for the trivial reason
+that it is absent; a blanked one is still present and still looked up, so what
+fails is the token agreement itself, which is what the decision actually asserts.
+Compare against the live baseline rather than against zero, or a gearbox that
+already has failures makes every gear look load-bearing.
+
+This is `gearboxEveryGearLoadBearing` in `LlambdaBuilds.Gearbox.Mutation`, reported
+as `site-gears-inert` and `site-every-gear-load-bearing`. Apply the same rule to
+the connector and governance gearboxes; the module is generic over any gearbox.
+
+A check that cannot fail is itself a mock, so prove the probe has teeth before
+trusting it: append a gear no link mentions and confirm it is reported inert by
+name. That was done for the site gearbox and the decoy was caught.
+
 ## Lane ownership (slot 1 and following)
 
 | Agent | Handle | Track | Owned paths |

@@ -8,6 +8,7 @@ library
       LlambdaBuilds
       LlambdaBuilds.Examination
       LlambdaBuilds.Gearbox
+      LlambdaBuilds.Gearbox.Mutation
   hs-source-dirs:
       lib
   build-depends:

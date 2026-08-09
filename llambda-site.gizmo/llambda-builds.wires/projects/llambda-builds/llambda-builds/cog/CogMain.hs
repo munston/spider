@@ -31,7 +31,9 @@ requiredSnippets "cog-exam-site-gears" =
   [ "cog-exam-site-gears: ok",
     "site-gear-count-ok: ok",
     "site-gear-coherency-ok: ok",
-    "site-mock-detected: ok"
+    "site-mock-detected: ok",
+    "site-gears-inert: 0",
+    "site-every-gear-load-bearing: ok"
   ]
 requiredSnippets "cog-exam-artefacts" = ["cog-exam-artefacts: ok", "artefacts-missing: 0"]
 requiredSnippets "cog-exam-ship-inputs" = ["cog-exam-ship-inputs: ok", "ship-inputs-ok: ok"]

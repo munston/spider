@@ -9,6 +9,7 @@ module LlambdaBuilds.Examination where
 import Control.Monad
 import Data.List
 import LlambdaBuilds.Gearbox
+import LlambdaBuilds.Gearbox.Mutation
 import System.Directory
 import System.FilePath
 
@@ -231,7 +232,9 @@ cogExamSiteGears = do
       coherencyOk = null coherency
       missing = maturityMissingGears maturity
       mockDetected = gearboxMutationDetected maturity
-      ok = gearCountOk && coherencyOk && null missing && mockDetected
+      inert = gearboxInertGears maturity
+      everyGearOk = gearboxEveryGearLoadBearing maturity
+      ok = gearCountOk && coherencyOk && null missing && mockDetected && everyGearOk
   pure $
     unlines
       ( [ "cog-exam-site-gears: " ++ tagEq ok,
@@ -243,8 +246,11 @@ cogExamSiteGears = do
           "site-gear-coherency-ok: " ++ tagEq coherencyOk,
           "site-gears-missing: " ++ show (length missing),
           "site-mock-detected: " ++ tagEq mockDetected,
+          "site-gears-inert: " ++ show (length inert),
+          "site-every-gear-load-bearing: " ++ tagEq everyGearOk,
           "site-gears-ok: " ++ tagEq ok
         ]
+          ++ ["inert-gear: " ++ g | g <- inert]
           ++ ["missing-gear: " ++ g | g <- missing]
           ++ ["coherency-failure: " ++ f | f <- take 12 coherency]
       )
