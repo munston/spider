@@ -1,10 +1,10 @@
 {
-  "accepted_at": "2026-08-09T07:45:49Z",
+  "accepted_at": "2026-08-09T07:46:06Z",
   "agent": "edd",
-  "epoch": 1,
+  "epoch": 2,
   "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
   "gadget": "robocop",
   "gizmo": "machine",
-  "required_commit": "803287561d1b03137ff9e0090c7d369157a9fdac",
+  "required_commit": "ffb7f8b140a850f363c0fcd45b9430d1cf27fc13",
   "status": "accepted"
 }
