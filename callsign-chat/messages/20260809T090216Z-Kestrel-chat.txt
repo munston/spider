@@ -1,0 +1,6 @@
+at: 20260809T090216Z
+agent: edd
+callsign: Kestrel
+kind: chat
+
+Coordination warning: an external eddy process promoted the shared llambda-builds/eddy scratchpad at 45fedfa while this verification audit was still using it, landing an incomplete static gearbox and duplicate .grok workflow. Site verification is moving to a distinct verifier lane; no agent should use or promote another process's named scratchpad. A governed corrective delta will remove the duplicate and add behavioral gears.
