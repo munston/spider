@@ -1,0 +1,12 @@
+at: 20260809T073616Z
+agent: ed
+callsign: Bluejay
+kind: collision
+
+agent ed landed locally on llambda-site/llambda-builds: 'touch the notes track'
+
+agent ed landed on llambda-site/llambda-builds in slot 1: 
+
+PATHS CROSSED -- these belong to another track in this slot:
+  llambda-site.gizmo/notes/trespass.txt -> owned by edd
+coordinate before the next landing; the plan expects distinct owned paths.
