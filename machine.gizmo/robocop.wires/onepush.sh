@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-RUNTIME_EXE='C:\GIZMOS\machine-v1.gizmos\machine.gizmo\gizmos-and-gadgets.wires\bin\gizmo-runtime.exe'
-GADGETS_FILE='C:\GIZMOS\machine-v1.gizmos\machine.gizmo\machine.gadgets'
+RUNTIME_EXE='C:\GIZMOS\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\bin\gizmo-runtime.exe'
+GADGETS_FILE='C:\GIZMOS\llambda.gizmos\machine.gizmo\machine.gadgets'
 GADGET_NAME='robocop'
 INSTALL_ONLY=0
 BUTTONS_EXE=""

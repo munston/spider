@@ -11,6 +11,7 @@ library
     Merlin.Report
     Merlin.Scan
     Merlin.Scan.Gearbox
+    Merlin.Scan.ForeignRoot
     Merlin.Scan.Guards
     Merlin.Scan.Shielding
     Merlin.Types

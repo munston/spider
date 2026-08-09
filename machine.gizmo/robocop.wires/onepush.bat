@@ -1,8 +1,8 @@
 @echo off
 setlocal
 set "ROOT=%~dp0."
-set "RUNTIME_EXE=C:\GIZMOS\machine-v1.gizmos\machine.gizmo\gizmos-and-gadgets.wires\bin\gizmo-runtime.exe"
-set "GADGETS_FILE=C:\GIZMOS\machine-v1.gizmos\machine.gizmo\machine.gadgets"
+set "RUNTIME_EXE=C:\GIZMOS\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\bin\gizmo-runtime.exe"
+set "GADGETS_FILE=C:\GIZMOS\llambda.gizmos\machine.gizmo\machine.gadgets"
 set "GADGET_NAME=robocop"
 
 set "INSTALL_ONLY=0"

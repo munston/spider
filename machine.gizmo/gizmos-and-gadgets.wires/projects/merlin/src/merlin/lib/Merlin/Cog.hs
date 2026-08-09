@@ -6,6 +6,7 @@ import Merlin.Report
 import Merlin.Scan
 import qualified Merlin.Scan.Guards as Guards
 import qualified Merlin.Scan.Gearbox as Gearbox
+import qualified Merlin.Scan.ForeignRoot as ForeignRoot
 import Merlin.Types
 import System.Directory
 import System.Exit
@@ -153,6 +154,64 @@ cogShieldingScanGizmos = do
             "export-shielding-clear: " ++ tagEq ok,
             if ok then "" else "scan-output: " ++ take 240 trimmed
           ]
+
+-- | No tracked lifecycle artefact names a foreign collection or a scratchpad.
+--
+-- Reported as counts plus the offending lines, because the fault is always a
+-- specific file pointing somewhere specific and a bare pass/fail would send
+-- whoever reads it back to the scan to find out where.
+cogForeignRootClean :: IO String
+cogForeignRootClean = do
+  discovered <- discoverGizmosRoot
+  case discovered of
+    Nothing ->
+      pure $
+        unlines
+          [ "cog-foreign-root-clean: fail",
+            "gizmos-root: missing"
+          ]
+    Just root -> do
+      issues <- ForeignRoot.scanForeignRoots root
+      gears <- ForeignRoot.loadForeignRootGears root
+      let links = ForeignRoot.foreignRootGearLinks
+          foreign_ = [i | i@(Issue _ _ _ rule _) <- issues, rule == "foreign-root"]
+          pads = [i | i@(Issue _ _ _ rule _) <- issues, rule == "foreign-root-scratchpad"]
+          coherency = Gearbox.linkSetFailures links gears
+          inert = Gearbox.inertGearsFor links gears
+          gearCount = length gears
+          gearFloor = length (ForeignRoot.foreignRootGearCandidates root)
+          gearCountOk = gearCount == gearFloor
+          coherencyOk = null coherency
+          loadBearing = Gearbox.everyGearLoadBearing links gears
+          ok =
+            null foreign_
+              && null pads
+              && gearCountOk
+              && coherencyOk
+              && loadBearing
+      pure $
+        unlines
+          ( [ "cog-foreign-root-clean: " ++ tagEq ok,
+              "gizmos-root: " ++ normalise root,
+              "foreign-root: " ++ show (length foreign_),
+              "foreign-root-scratchpad: " ++ show (length pads),
+              "foreign-root-clear: " ++ tagEq (null foreign_ && null pads),
+              "foreign-gear-count: " ++ show gearCount,
+              "foreign-gear-floor: " ++ show gearFloor,
+              "foreign-gear-count-ok: " ++ tagEq gearCountOk,
+              "foreign-gear-coherency: " ++ show (length coherency),
+              "foreign-gear-coherency-ok: " ++ tagEq coherencyOk,
+              "foreign-gears-inert: " ++ show (length inert),
+              "foreign-every-gear-load-bearing: " ++ tagEq loadBearing
+            ]
+              ++ ["inert-gear: " ++ g | g <- inert]
+              ++ ["coherency-failure: " ++ f | f <- coherency]
+              ++ [renderForeignIssue i | i <- take 40 (foreign_ ++ pads)]
+          )
+
+renderForeignIssue :: Issue -> String
+renderForeignIssue (Issue file n _ rule text) =
+  rule ++ ": " ++ file ++ ":" ++ show n ++ ": " ++ text
 
 cogShieldingGuardsLive :: IO String
 cogShieldingGuardsLive = do
