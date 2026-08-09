@@ -613,7 +613,13 @@ gadgetLand active gizmo gadget agent patch profile = do
   putStrLn ("landing " ++ gizmo ++ "/" ++ gadget ++ " agent " ++ agent ++ " profile " ++ profile)
 
   putStrLn "[0/12] guard unlanded work"
-  withCurrentDirectory active (worktreeGuardCli ["--patch", patch])
+  withCurrentDirectory active $
+    worktreeGuardCli
+      [ "--patch", patch,
+        "--gizmo", gizmo,
+        "--gadget", gadget,
+        "--agent", agent
+      ]
 
   putStrLn "[1/12] prepare dedicated governed worktree"
   prepareGovernedClone origin work
@@ -715,7 +721,13 @@ gadgetCrash active gizmo gadget agent patch profile = do
   putStrLn "this does not amalgamate or promote"
 
   putStrLn "[0/5] guard unlanded work"
-  withCurrentDirectory active (worktreeGuardCli ["--patch", patch])
+  withCurrentDirectory active $
+    worktreeGuardCli
+      [ "--patch", patch,
+        "--gizmo", gizmo,
+        "--gadget", gadget,
+        "--agent", agent
+      ]
 
   putStrLn "[1/5] prepare local repository"
   prepareGovernedClone origin work
@@ -1086,11 +1098,19 @@ reportScratchpad root path = do
 -- Paths carried by the incoming patch are excluded: those are precisely what is
 -- meant to be replaced. What is refused is collateral -- edits to files the
 -- patch says nothing about, which would simply vanish.
+--
+-- When --gizmo/--gadget/--agent are supplied (as land and crash always do), the
+-- guard also enforces the productive-end rule: an agent with governed live-tree
+-- edits and no open scratchpad is refused before the destroy check, because the
+-- work should never have been typed into the live tree. That turns "about to be
+-- eaten" into "you were never supposed to be working here". --allow-unlanded
+-- remains the deliberate escape for both refusals.
 worktreeGuardCli :: [String] -> IO ()
 worktreeGuardCli argv = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
   let ref = maybe mainRef id (option "--ref" argv)
+      allowUnlanded = "--allow-unlanded" `elem` argv
   git_ root ["reset", "--mixed", "-q", ref]
   raw <- git root ["status", "--porcelain", "-uall"]
   covered <- case option "--patch" argv of
@@ -1104,6 +1124,35 @@ worktreeGuardCli argv = do
         | Just entry <- map parseDriftRow rows,
           guardCandidate covered entry
         ]
+      governedLoose = [entry | entry <- candidates, governedLivePath (snd entry)]
+  -- Productive-end discipline, only when land/crash names the agent and lane.
+  -- A clean tree with no open scratchpad is still allowed: that is the JSON
+  -- patch route, which never edits the live tree.
+  case (option "--gizmo" argv, option "--gadget" argv, option "--agent" argv) of
+    (Just gizmo, Just gadget, Just agent)
+      | not (null governedLoose) && not allowUnlanded -> do
+          padOpen <- scratchpadIsOpen root gizmo gadget agent
+          unless padOpen $ do
+            putStrLn
+              ( "worktree-guard: "
+                  ++ show (length governedLoose)
+                  ++ " governed path(s) edited in the live tree with no open scratchpad for "
+                  ++ agent
+              )
+            mapM_ (\(status, path) -> putStrLn ("  " ++ status ++ "  " ++ path)) governedLoose
+            putStrLn
+              ( "  you were never supposed to be working here; open a scratchpad first: "
+                  ++ "scratchpad-open "
+                  ++ gizmo
+                  ++ " "
+                  ++ gadget
+                  ++ " "
+                  ++ agent
+              )
+            putStrLn "  to discard the live-tree edits deliberately, pass --allow-unlanded"
+            fail "worktree-guard: refusing live-tree work without an open scratchpad"
+      | otherwise -> pure ()
+    _ -> pure ()
   -- Refuse only where the tree holds the only copy. A path the tree lacks, or
   -- whose bytes match something already committed, survives this operation in
   -- the object database whatever the copy does to the file on disk.
@@ -1120,8 +1169,33 @@ worktreeGuardCli argv = do
       mapM_ (\(status, path) -> putStrLn ("  " ++ status ++ "  " ++ path)) entries
       putStrLn "  land them, or move them into a scratchpad, before proceeding"
       putStrLn "  to discard them deliberately, pass --allow-unlanded"
-      unless ("--allow-unlanded" `elem` argv) $
+      unless allowUnlanded $
         fail "worktree-guard: refusing to destroy unlanded work"
+
+-- | Whether the named agent already has a scratchpad worktree for this gadget.
+--
+-- Presence of the worktree directory is the whole test: scratchpad-open creates
+-- it and never recreates an existing one, so a directory here means the agent
+-- was routed onto a lane rather than into the live tree.
+scratchpadIsOpen :: FilePath -> String -> String -> String -> IO Bool
+scratchpadIsOpen root gizmo gadget agent = do
+  let path = scratchpadPath root gizmo gadget agent
+  isDir <- doesDirectoryExist path
+  if not isDir
+    then pure False
+    else do
+      hasGitDir <- doesDirectoryExist (path </> ".git")
+      hasGitFile <- doesFileExist (path </> ".git")
+      pure (hasGitDir || hasGitFile)
+
+-- | Paths landing actually refreshes, and therefore the only live-tree surfaces
+-- the productive-end discipline must police. Build noise and forks working
+-- state are already excluded by ignoredDrift before this is consulted.
+governedLivePath :: FilePath -> Bool
+governedLivePath path =
+  let key = slashKey path
+   in ".gizmo/" `isInfixOf` key
+        || "callsign-chat/" `isPrefixOf` key
 
 -- | Bring the live working tree up to the promoted state.
 --

@@ -24,6 +24,14 @@ under .forks/scratchpads/<gizmo>/<gadget>/<agent>. Because the work sits on a
 branch, when amalgamation moves the accepted target underneath it the diff is
 captured and replayed rather than lost.
 
+Landing enforces the productive end of that rule, not only the destructive end.
+When land or crash is told which agent is landing, the worktree guard refuses if
+that agent has governed live-tree edits and no open scratchpad for the gadget.
+The refusal is deliberate: it says the agent was never supposed to be working in
+the live tree, rather than only that a landing is about to eat the work. A clean
+live tree with no open scratchpad is still allowed, because the JSON patch route
+never edits the live tree. --allow-unlanded remains the explicit discard escape.
+
 Commands
 --------
 

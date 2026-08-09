@@ -74,15 +74,24 @@ it without knowing.
 Relationship to the rest of the formalism
 -----------------------------------------
 
-The guard is a backstop, not a workflow. The intended path remains the one the
-write-protected note describes and SCRATCHPADS.txt documents: work happens in a
-scratchpad on the agent's own lane, is submitted, amalgamated and promoted, and
-arrives in the live tree through a landing. An agent following that path never
-sees the guard fire, because there is never anything unlanded in the live tree
-to protect. The guard exists for the case where that path was not followed, and
-its job is to make the departure visible at the moment it would become
-irreversible rather than afterwards, when the only remaining evidence is that
-something one remembers writing is no longer there.
+The guard is a backstop with a productive-end half, not only a destroy check.
+The intended path remains the one the write-protected note describes and
+SCRATCHPADS.txt documents: work happens in a scratchpad on the agent's own lane,
+is submitted, amalgamated and promoted, and arrives in the live tree through a
+landing. An agent following that path never sees the guard fire, because there
+is never anything unlanded in the live tree to protect.
+
+Land and crash always pass --gizmo, --gadget and --agent into the guard. When
+those are present, the guard first asks whether the agent has an open scratchpad
+for that gadget. If the live tree holds governed edits (paths under a .gizmo
+directory, or callsign-chat) and no such scratchpad exists, the guard refuses
+with "you were never supposed to be working here" and names scratchpad-open.
+Only after that productive-end check does the ordinary destroy check run: novel
+unlanded bytes still block even when a scratchpad is open, because opening a
+pad does not license leaving loose work in the live tree. A clean live tree
+without a scratchpad remains allowed so the JSON patch route can land without
+pretending the agent edited on disk. --allow-unlanded remains the deliberate
+escape for both refusals.
 
 Advancing the tree: worktree-sync
 ---------------------------------

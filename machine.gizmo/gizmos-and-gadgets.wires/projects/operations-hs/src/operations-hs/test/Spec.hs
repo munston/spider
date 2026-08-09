@@ -36,6 +36,7 @@ main = do
       scenario "scratchpad opened on a stale lane starts from the accepted line" scratchpadStaleLane
       scenario "preserved replay keeps its bytes and stays appliable" scratchpadReplayBytes
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
+      scenario "worktree-guard refuses live-tree governed edits without an open scratchpad" worktreeGuardRequiresScratchpad
       {- scenario "gadget-sync-all refuses dirty uncaptured lane" dirtySyncRefused -}
       putStrLn "operations-hs native contract passed"
 
@@ -378,6 +379,99 @@ worktreeSyncDeletion =
           (out ++ err)
         remains <- doesFileExist (sbClone sb </> "never-committed.txt")
         assertEqual "refused sync preserves novel file" "true" (if remains then "true" else "false")
+
+-- | Landing names the agent, so live-tree governed edits without a scratchpad
+-- must be refused as a workflow violation, not only as destroy risk.
+--
+-- A clean tree without a scratchpad remains allowed: that is the JSON patch
+-- route. Opening a scratchpad clears the productive-end refusal; any remaining
+-- novel live-tree content is still blocked by the ordinary destroy check.
+worktreeGuardRequiresScratchpad :: IO ()
+worktreeGuardRequiresScratchpad =
+  withSandbox "worktree-guard-scratchpad" [] $ \sb -> do
+    -- Integration branch must exist before a scratchpad can open on the lane.
+    ops_ sb ["forks", "gadget-init", "sbx", "core"]
+    writeText (sbClone sb) ("sbx.gizmo" </> "loose.txt") "live tree work that should be in a scratchpad\n"
+    refused <-
+      opsAllowFailure
+        sb
+        [ "forks",
+          "worktree-guard",
+          "--gizmo",
+          "sbx",
+          "--gadget",
+          "core",
+          "--agent",
+          "eddy"
+        ]
+    case refused of
+      Result ExitSuccess out err ->
+        fail ("worktree-guard unexpectedly accepted live-tree work without a scratchpad\n" ++ out ++ err)
+      Result (ExitFailure _) out err -> do
+        assertContains
+          "discipline refusal names the workflow violation"
+          "refusing live-tree work without an open scratchpad"
+          (out ++ err)
+        assertContains
+          "discipline refusal points at scratchpad-open"
+          "scratchpad-open sbx core eddy"
+          (out ++ err)
+
+    discarded <-
+      opsAllowFailure
+        sb
+        [ "forks",
+          "worktree-guard",
+          "--allow-unlanded",
+          "--gizmo",
+          "sbx",
+          "--gadget",
+          "core",
+          "--agent",
+          "eddy"
+        ]
+    case discarded of
+      Result ExitSuccess _ _ -> pure ()
+      Result (ExitFailure _) out err ->
+        fail ("--allow-unlanded should discard live-tree work deliberately\n" ++ out ++ err)
+
+    -- A clean tree with no scratchpad is the JSON patch route and must pass.
+    removeFile (sbClone sb </> "sbx.gizmo" </> "loose.txt")
+    ops_ sb
+      [ "forks",
+        "worktree-guard",
+        "--gizmo",
+        "sbx",
+        "--gadget",
+        "core",
+        "--agent",
+        "eddy"
+      ]
+
+    writeText (sbClone sb) ("sbx.gizmo" </> "loose.txt") "live tree work that should be in a scratchpad\n"
+    ops_ sb ["forks", "scratchpad-open", "sbx", "core", "eddy"]
+    -- Scratchpad open satisfies the productive-end rule; novel live-tree bytes
+    -- are still unlanded, so the destroy check must continue to refuse.
+    stillNovel <-
+      opsAllowFailure
+        sb
+        [ "forks",
+          "worktree-guard",
+          "--gizmo",
+          "sbx",
+          "--gadget",
+          "core",
+          "--agent",
+          "eddy"
+        ]
+    case stillNovel of
+      Result ExitSuccess out err ->
+        fail ("worktree-guard unexpectedly accepted novel live-tree work with a scratchpad open\n" ++ out ++ err)
+      Result (ExitFailure _) out err ->
+        assertContains
+          "destroy check still protects novel bytes after a scratchpad is open"
+          "refusing to destroy unlanded work"
+          (out ++ err)
 
 ops :: Sandbox -> [String] -> IO Result
 ops sb args = do
