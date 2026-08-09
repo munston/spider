@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-09T07:31:52Z",
+  "created_at": "2026-08-09T07:33:27Z",
   "entries": [
     {
       "agent": "edd",
@@ -256,13 +256,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
       "title": "Require gearbox maturity in go-is"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:33:27Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "8a8ee29766dde5801e43f48a53bac0d22cb6d3bd16840b6d6094337c4652c696",
+      "payload_path": "forks/replay-ledger/payloads/8a/8a8ee29766dde5801e43f48a53bac0d22cb6d3bd16840b6d6094337c4652c696.json",
+      "sequence": 18,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Regenerate Merlin gearbox cog"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 18,
+  "next_sequence": 19,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
   },
-  "updated_at": "2026-08-09T07:31:52Z"
+  "updated_at": "2026-08-09T07:33:27Z"
 }

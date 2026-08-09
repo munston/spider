@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-09T07:33:27Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "8a8ee29766dde5801e43f48a53bac0d22cb6d3bd16840b6d6094337c4652c696",
+  "payload": {
+    "agent": "edd",
+    "files": [
+      {
+        "content": "-- generated-by: gofur codegen 0.1\nmodule Main where\n\nimport Data.List\nimport System.Exit\nimport qualified Merlin\n\nmain :: IO ()\nmain = do\n  runCase \"cog-merlin-self-test\" [] (\\s -> \"cog-merlin-self-test: ok\" `isInfixOf` s)\n  runCase \"cog-shallow-dexter-fixture\" [] (\\s -> \"cog-shallow-dexter-fixture: ok\" `isInfixOf` s && \"shallow-dexter-submit-ok: ok\" `isInfixOf` s && \"shallow-dexter-submit: 2\" `isInfixOf` s)\n  runCase \"cog-shallow-dexter-live\" [] (\\s -> \"cog-shallow-dexter-live: ok\" `isInfixOf` s && \"shallow-dexter-submit-ok: ok\" `isInfixOf` s)\n  runCase \"cog-shielding-scan-clean\" [] (\\s -> \"cog-shielding-scan-clean: ok\" `isInfixOf` s && \"import-shielding-clear: ok\" `isInfixOf` s && \"export-shielding-clear: ok\" `isInfixOf` s && \"import-shielding: 0\" `isInfixOf` s && \"export-shielding: 0\" `isInfixOf` s)\n  runCase \"cog-shielding-guards-live\" [] (\\s -> \"cog-shielding-guards-live: ok\" `isInfixOf` s && \"shielding-guards-ok: ok\" `isInfixOf` s && \"shielding-guard-bypass: 0\" `isInfixOf` s && \"shielding-guard-missing: 0\" `isInfixOf` s && \"shielding-gear-floor: 4\" `isInfixOf` s && \"shielding-gear-count-ok: ok\" `isInfixOf` s && \"shielding-gear-coherency: 0\" `isInfixOf` s && \"shielding-gear-coherency-ok: ok\" `isInfixOf` s && \"shielding-mock-detected: ok\" `isInfixOf` s)\n  runCase \"cog-shielding-contract-live\" [] (\\s -> \"cog-shielding-contract-live: ok\" `isInfixOf` s && \"contract-ok: ok\" `isInfixOf` s && \"import-shielding: rejected\" `isInfixOf` s && \"export-shielding: rejected\" `isInfixOf` s)\n  runCase \"cog-shielding-scan-gizmos\" [] (\\s -> \"cog-shielding-scan-gizmos: ok\" `isInfixOf` s && \"import-shielding-clear: ok\" `isInfixOf` s && \"export-shielding-clear: ok\" `isInfixOf` s && \"import-shielding: 0\" `isInfixOf` s && \"export-shielding: 0\" `isInfixOf` s)\n  return ()\n\nrunCase :: String -> [String] -> (String -> Bool) -> IO ()\nrunCase option args predicate = do\n  value <- Merlin.go option args\n  if predicate value\n    then return ()\n    else do\n      putStrLn (\"cog failed for \" ++ option ++ \": \" ++ value)\n      exitFailure\n",
+        "op": "upsert",
+        "path": "machine.gizmo/gizmos-and-gadgets.wires/projects/merlin/src/merlin/cog/CogMain.hs"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "LS_HS_FILE_EDIT_V1",
+    "title": "Regenerate Merlin gearbox cog"
+  }
+}
