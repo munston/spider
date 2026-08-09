@@ -20,6 +20,18 @@ library
       Haskell2010
   ghc-options: -Wall
 
+test-suite llambda-micron-contract
+  type: exitcode-stdio-1.0
+  main-is: Spec.hs
+  hs-source-dirs: test
+  build-depends:
+      base >=4.14 && <5
+    , directory
+    , filepath
+    , llambda-micron
+  default-language: Haskell2010
+  ghc-options: -Wall
+
 executable llambda-micron
   main-is:
       Main.hs

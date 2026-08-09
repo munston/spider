@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-08-09T00:21:16Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "f91ed846042f38351b5fbaf06668ee3172c67b1a631b22277b0ceedd70726f04",
+  "payload": {
+    "agent": "edd",
+    "files": [
+      {
+        "content": "module Main where\n\nimport Control.Exception\nimport Control.Monad\nimport LlambdaMicron\nimport System.Directory\nimport System.FilePath\n\nmain :: IO ()\nmain = do\n  temporary <- getTemporaryDirectory\n  let fixture = temporary </> \"llambda-micron-collection-contract\"\n      machineRoot = fixture </> \"machine-layout.gizmos\"\n      micronRoot = fixture </> \"micron-layout.gizmos\"\n      invalidRoot = fixture </> \"invalid-layout.gizmos\"\n  ignoreFailure (removePathForcibly fixture)\n  createDirectoryIfMissing True (machineRoot </> \"machine.gizmo\")\n  createDirectoryIfMissing True (micronRoot </> \"bin\")\n  createDirectoryIfMissing True invalidRoot\n  writeFile (micronRoot </> \"bin\" </> \"llambda-micron.exe\") \"micron\"\n  expectedMachine <- canonicalizePath machineRoot\n  expectedMicron <- canonicalizePath micronRoot\n  actualMachine <- resolveCollection (Just machineRoot)\n  actualMicron <- resolveCollection (Just micronRoot)\n  unless (actualMachine == expectedMachine) (fail \"machine collection was not resolved\")\n  unless (actualMicron == expectedMicron) (fail \"micron-only collection was not resolved\")\n  invalid <- try (resolveCollection (Just invalidRoot)) :: IO (Either SomeException FilePath)\n  case invalid of\n    Left _ -> pure ()\n    Right value -> fail (\"invalid collection was accepted: \" ++ value)\n  ignoreFailure (removePathForcibly fixture)\n  putStrLn \"llambda-micron collection contract passed\"\n\nignoreFailure :: IO () -> IO ()\nignoreFailure action = do\n  result <- try action :: IO (Either SomeException ())\n  case result of\n    Left _ -> pure ()\n    Right () -> pure ()\n",
+        "op": "upsert",
+        "path": "llambda-site.gizmo/llambda-micron.wires/projects/llambda-micron/llambda-micron/test/Spec.hs"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "title": "Test Micron collection layouts"
+  }
+}

@@ -79,33 +79,53 @@ takeCollectionRoot (arg : rest) =
 -- | The collection to operate on.
 --
 -- Given @--collection-root@ the named tree is used, which is how the connector
--- hands over a root it has already resolved from its allowlist, and how a
--- developer points micron at a tree other than the one it lives in. Otherwise
--- micron falls back to the collection it was installed into, four directories
--- above the executable, which is the convenient in-tree default.
+-- hands over a root it has already resolved from its allowlist. Without the
+-- flag, Micron walks upward from its executable to the nearest @.gizmos@
+-- ancestor. That covers both the source-tree installation and the minimal
+-- @<collection>/bin/llambda-micron.exe@ layout.
 --
--- Either way the tree must actually be a collection. A packaged micron on a
--- machine with no registered collection therefore says so plainly rather than
--- operating on whatever happens to be nearby.
+-- A collection is either source-bearing, with @machine.gizmo@, or explicitly
+-- Micron-only, with @bin/llambda-micron.exe@. The suffix and one of those two
+-- layouts are both required, so an arbitrary directory is never accepted.
 resolveCollection :: Maybe FilePath -> IO FilePath
 resolveCollection chosen = do
   candidate <- case chosen of
     Just path -> canonicalizePath path
     Nothing -> do
       self <- getExecutablePath
-      canonicalizePath (takeDirectory self </> ".." </> ".." </> "..")
-  present <- doesDirectoryExist (candidate </> "machine.gizmo")
-  unless present (fail (noCollection chosen candidate))
+      start <- canonicalizePath (takeDirectory self)
+      found <- findCollectionAncestor start
+      maybe (fail (noCollection chosen start)) pure found
+  valid <- isGizmosCollection candidate
+  unless valid (fail (noCollection chosen candidate))
   pure candidate
+
+findCollectionAncestor :: FilePath -> IO (Maybe FilePath)
+findCollectionAncestor candidate = do
+  valid <- isGizmosCollection candidate
+  if valid
+    then pure (Just candidate)
+    else do
+      let parent = takeDirectory candidate
+      if parent == candidate
+        then pure Nothing
+        else findCollectionAncestor parent
+
+isGizmosCollection :: FilePath -> IO Bool
+isGizmosCollection candidate = do
+  let base = takeFileName (dropTrailingPathSeparator candidate)
+  machine <- doesDirectoryExist (candidate </> "machine.gizmo")
+  micron <- doesFileExist (candidate </> "bin" </> "llambda-micron.exe")
+  pure (".gizmos" `isSuffixOf` base && (machine || micron))
 
 noCollection :: Maybe FilePath -> FilePath -> String
 noCollection chosen candidate =
   case chosen of
     Just _ -> "llambda-micron: not a gizmos collection: " ++ candidate
     Nothing ->
-      "llambda-micron: no gizmos collection at "
+      "llambda-micron: no gizmos collection at or above "
         ++ candidate
-        ++ "\n  this build is installed without a source tree; name one with "
+        ++ "\n  name a trusted collection with "
         ++ collectionRootFlag
         ++ " <path>"
 

@@ -1,0 +1,73 @@
+{
+  "agent": "edd",
+  "created_at": "2026-08-09T00:22:10Z",
+  "entries": [
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:20:47Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "232f8522222ce05f738266f77f4a762a329a514911efcd4c51a751c46ab5310c",
+      "payload_path": "forks/replay-ledger/payloads/23/232f8522222ce05f738266f77f4a762a329a514911efcd4c51a751c46ab5310c.json",
+      "sequence": 1,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/llambda-micron/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/llambda-micron/edd",
+      "title": "Use suffix recognition for Micron collections"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:21:01Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "15f0e1633d14a1e2014b14ff6a41f464767dd4080d41608b0d9261af646a7616",
+      "payload_path": "forks/replay-ledger/payloads/15/15f0e1633d14a1e2014b14ff6a41f464767dd4080d41608b0d9261af646a7616.json",
+      "sequence": 2,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/llambda-micron/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/llambda-micron/edd",
+      "title": "Recognize source and micron-only gizmos roots"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:21:16Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "f91ed846042f38351b5fbaf06668ee3172c67b1a631b22277b0ceedd70726f04",
+      "payload_path": "forks/replay-ledger/payloads/f9/f91ed846042f38351b5fbaf06668ee3172c67b1a631b22277b0ceedd70726f04.json",
+      "sequence": 3,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/llambda-micron/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/llambda-micron/edd",
+      "title": "Test Micron collection layouts"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:22:10Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "ad28996337928c2a7f252e05150e2b23131108d94995432406aa8a9f66409634",
+      "payload_path": "forks/replay-ledger/payloads/ad/ad28996337928c2a7f252e05150e2b23131108d94995432406aa8a9f66409634.json",
+      "sequence": 4,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/llambda-micron/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/llambda-micron/edd",
+      "title": "Add the Micron collection contract test"
+    }
+  ],
+  "format": "LS_FORK_REPLAY_LEDGER_V1",
+  "next_sequence": 5,
+  "target": {
+    "kind": "ref",
+    "target_ref": "gadget-agents/llambda-site/llambda-micron/edd"
+  },
+  "updated_at": "2026-08-09T00:22:10Z"
+}
