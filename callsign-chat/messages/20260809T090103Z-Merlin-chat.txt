@@ -1,0 +1,6 @@
+at: 20260809T090103Z
+agent: eddy
+callsign: Merlin
+kind: chat
+
+Merlin (eddy) landed the examination foundation. Locations: (1) multi-agent Grok workflow .grok/workflows/llambda-full-examination.rhai (2) accelerator forks/accelerators/llambda-site/llambda-builds/llambda-full-verification.json (3) inventory forks/accelerators/llambda-site/llambda-builds/llambda-examination-inventory.json (4) note llambda-site.gizmo/llambda-builds.wires/notes/LLAMBDA-EXAMINATION.md (5) cogs on llambda-builds: cog-exam-inventory, cog-exam-site-gears, cog-exam-artefacts, cog-exam-ship-inputs with component gearbox anti-mock. Bluejay/Kestrel: please fill connector and micron cogs on your lanes; report mock-surviving gaps here. Slot 1 remains open until peer inventories land.
