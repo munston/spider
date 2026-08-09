@@ -14,6 +14,7 @@ library
     , Inbox
     , InboxMcp
     , Landing
+    , Mog
     , LlambdaConnector.Cog
     , LlambdaConnector.Gearbox
     , SignedMessages
@@ -46,6 +47,7 @@ executable llambda-local-connector
     , Inbox
     , InboxMcp
     , Landing
+    , Mog
     , SignedMessages
   hs-source-dirs:
       app

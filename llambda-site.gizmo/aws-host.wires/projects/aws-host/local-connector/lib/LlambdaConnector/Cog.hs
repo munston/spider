@@ -109,7 +109,7 @@ originGate =
       ]
 
 micronTrustedRoot :: Bool
-micronTrustedRoot = Landing.micronArguments "C:/trusted" "site" "host" "ed" "patch.json" == ["--collection-root", "C:/trusted", "land", "site", "host", "ed", "patch.json"]
+micronTrustedRoot = Landing.micronArguments "C:/trusted" "site" "host" "ed" "patch.json" == ["--collection-root", "C:/trusted", "receive", "site", "host", "ed", "patch.json"]
 
 spawnResult :: Bool
 spawnResult = Landing.spawnFailureDetails "missing" == (["missing"], "micron could not start: missing")

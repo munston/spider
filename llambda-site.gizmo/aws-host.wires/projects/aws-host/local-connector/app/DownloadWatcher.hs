@@ -25,6 +25,10 @@ import System.FilePath
 data Target = Target String String String String
 data Envelope = Envelope String String String Target Value
 data Authorization = Authorization String String
+newtype DownloadManager = DownloadManager (MVar ())
+
+newDownloadManager :: IO DownloadManager
+newDownloadManager = DownloadManager <$> newMVar ()
 
 instance FromJSON Authorization where
   parseJSON = withObject "Authorization" $ \o ->
@@ -144,26 +148,61 @@ authorizationMatches :: String -> String -> Authorization -> Bool
 authorizationMatches interaction token (Authorization expected supplied) =
   expected == interaction && BA.constEq (ascii supplied) (ascii token)
 
-watchDownloads :: IO ()
+watchDownloads :: DownloadManager -> IO ()
 -- LLAMBDA-DESIGN:CONN-WATCH-BASELINE
-watchDownloads = do
+watchDownloads manager = do
   downloads <- downloadsDirectory
   createDirectoryIfMissing True downloads
   baseline <- downloadSnapshot downloads
-  watchLoop downloads baseline
+  watchLoop manager downloads baseline
 
 type DownloadStamp = (Integer, UTCTime)
 
-watchLoop :: FilePath -> Map.Map FilePath DownloadStamp -> IO ()
-watchLoop downloads known = do
+watchLoop :: DownloadManager -> FilePath -> Map.Map FilePath DownloadStamp -> IO ()
+watchLoop manager downloads known = do
   threadDelay 2000000
   current <- downloadSnapshot downloads
   let candidates = changedDownloads known current
-  completed <- filterM processSafely candidates
+  completed <- filterM (processSafely manager) candidates
   latest <- downloadSnapshot downloads
   let retained = Map.intersection known latest
       next = foldl' (\seen path -> maybe seen (\stamp -> Map.insert path stamp seen) (Map.lookup path latest)) retained completed
-  watchLoop downloads next
+  watchLoop manager downloads next
+
+-- | Process every JSON patch envelope currently present in Downloads.
+discoverDownloads :: DownloadManager -> IO [FilePath]
+discoverDownloads manager = do
+  downloads <- downloadsDirectory
+  createDirectoryIfMissing True downloads
+  candidates <- Map.keys <$> downloadSnapshot downloads
+  filterM (processSafely manager) candidates
+
+-- | Wait for the next new or changed JSON patch envelope and process it.
+awaitDownloads :: DownloadManager -> IO [FilePath]
+awaitDownloads manager = do
+  downloads <- downloadsDirectory
+  createDirectoryIfMissing True downloads
+  baseline <- downloadSnapshot downloads
+  awaitLoop manager downloads baseline
+
+awaitLoop :: DownloadManager -> FilePath -> Map.Map FilePath DownloadStamp -> IO [FilePath]
+awaitLoop manager downloads known = do
+  threadDelay 500000
+  current <- downloadSnapshot downloads
+  completed <- filterM (processSafely manager) (changedDownloads known current)
+  if null completed then awaitLoop manager downloads known else pure completed
+
+-- | Remove only direct .json files from Downloads. Other files and all
+-- subdirectories are deliberately outside this command's scope.
+cleanDownloads :: DownloadManager -> IO [FilePath]
+cleanDownloads (DownloadManager lock) = withMVar lock $ \_ -> do
+  downloads <- downloadsDirectory
+  createDirectoryIfMissing True downloads
+  names <- listDirectory downloads
+  let candidates = [downloads </> name | name <- names, map toLower (takeExtension name) == ".json"]
+  files <- filterM doesFileExist candidates
+  mapM_ removeFile files
+  pure files
 
 changedDownloads :: Map.Map FilePath DownloadStamp -> Map.Map FilePath DownloadStamp -> [FilePath]
 changedDownloads known current =
@@ -186,8 +225,8 @@ downloadsDirectory = do
     Just path | not (null path) -> canonicalizePath path
     _ -> (</> "Downloads") <$> getHomeDirectory
 
-processSafely :: FilePath -> IO Bool
-processSafely path = do
+processSafely :: DownloadManager -> FilePath -> IO Bool
+processSafely (DownloadManager lock) path = withMVar lock $ \_ -> do
   outcome <- try (processFile path) :: IO (Either SomeException ())
   case outcome of
     Left problem

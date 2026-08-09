@@ -59,9 +59,9 @@ main :: IO ()
 main = getArgs >>= dispatch
 
 dispatch :: [String] -> IO ()
-dispatch [] = serveWithConsole
-dispatch ["serve"] = serve
-dispatch ["repl"] = repl
+dispatch [] = DownloadWatcher.newDownloadManager >>= serveWithConsole
+dispatch ["serve"] = DownloadWatcher.newDownloadManager >>= serve
+dispatch ["repl"] = DownloadWatcher.newDownloadManager >>= repl
 dispatch ["health"] = healthValue >>= BL.putStr . encode
 dispatch ["configure", key] = configure key
 dispatch ("configure" : args) =
@@ -185,26 +185,27 @@ printInbox = do
   putStr (InboxMcp.renderMessages messages)
 
 replCommands :: [String]
-replCommands = ["help", "providers", "status", "serve", "collections", "collection", "results", "interaction-key", "message", "inbox", "nemotron", "openai", "anthropic", "gemini", "mistral", "groq", "cohere", "deepseek", "xai", "grok", "cerebras", "github", "openrouter", "cloudflare", "workers-ai", "ollama", "quit", "exit"]
+replCommands = ["help", "providers", "status", "serve", "collections", "collection", "results", "interaction-key", "message", "inbox", "discover", "await", "clean", "nemotron", "openai", "anthropic", "gemini", "mistral", "groq", "cohere", "deepseek", "xai", "grok", "cerebras", "github", "openrouter", "cloudflare", "workers-ai", "ollama", "quit", "exit"]
 
 -- | Installed / double-click launch: start the listener the website probes, and
 -- keep a console for provider keys. Old packages that only opened a REPL were
 -- invisible to chat.html's GET /health check.
-serveWithConsole :: IO ()
-serveWithConsole = do
+serveWithConsole :: DownloadWatcher.DownloadManager -> IO ()
+serveWithConsole manager = do
   putStrLn "llambda local connector"
   putStrLn ("Starting HTTP listener on http://127.0.0.1:" ++ port ++ " ...")
-  listener <- forkIO serveGuarded
+  listener <- forkIO (serveGuarded manager)
   -- Give the bind a moment so a port conflict is printed before the prompt.
   threadDelay 200000
   putStrLn "If the site still cannot connect: keep this window open, then click Check again."
+  putStrLn "Type await to wait for a downloaded patch, discover to process JSON already in Downloads, or message TEXT to talk directly to the GPT inbox."
   putStrLn "Configure keys with a provider name (e.g. nemotron). Type help or quit."
-  repl
+  repl manager
   killThread listener
 
-serveGuarded :: IO ()
-serveGuarded = do
-  outcome <- try serve :: IO (Either SomeException ())
+serveGuarded :: DownloadWatcher.DownloadManager -> IO ()
+serveGuarded manager = do
+  outcome <- try (serve manager) :: IO (Either SomeException ())
   case outcome of
     Left err -> do
       let msg = "LISTENER FAILED: " ++ show err
@@ -213,48 +214,57 @@ serveGuarded = do
       putStrLn "Is another connector already using port 48731? Close it or reboot, then retry."
     Right () -> pure ()
 
-repl :: IO ()
-repl = do
+repl :: DownloadWatcher.DownloadManager -> IO ()
+repl manager = do
   oldInput <- hGetBuffering stdin
   oldOutput <- hGetBuffering stdout
   hSetBuffering stdin NoBuffering
   hSetBuffering stdout NoBuffering
   putStrLn ("Website probes: http://127.0.0.1:" ++ port ++ "/health")
-  putStrLn "Type providers, a provider name, status, help, or quit."
-  replLoop
+  putStrLn "Type await, discover, message TEXT, providers, status, help, or quit."
+  replLoop manager
   hSetBuffering stdin oldInput
   hSetBuffering stdout oldOutput
 
-replLoop :: IO ()
-replLoop = do
+replLoop :: DownloadWatcher.DownloadManager -> IO ()
+replLoop manager = do
   line <- readReplLine "llambda> "
   case words line of
-    [] -> replLoop
-    ["help"] -> replHelp >> replLoop
-    ["providers"] -> listProviders >> replLoop
-    ["status"] -> printStatus >> replLoop
-    ["serve"] -> putStrLn ("already listening on http://127.0.0.1:" ++ port) >> replLoop
-    ["inbox"] -> printInbox >> replLoop
-    ["inbox", "clear"] -> Inbox.clearMessages >> putStrLn "inbox cleared" >> replLoop
-    ["collections"] -> printCollections >> replLoop
-    ["collection", "add", theId, path] -> addCollection theId path >> replLoop
-    ["collection", "remove", theId] -> removeCollection theId >> replLoop
-    ["collection", "resolve", theId] -> resolveCollectionId theId >> replLoop
-    ["results"] -> printResults >> replLoop
-    ["results", "clear"] -> Landing.clearResults >> putStrLn "results cleared" >> replLoop
-    ["interaction-key", "generate", interaction] -> generateInteractionKey interaction >> replLoop
+    [] -> replLoop manager
+    ["help"] -> replHelp >> replLoop manager
+    ["providers"] -> listProviders >> replLoop manager
+    ["status"] -> printStatus >> replLoop manager
+    ["serve"] -> putStrLn ("already listening on http://127.0.0.1:" ++ port) >> replLoop manager
+    ["inbox"] -> printInbox >> replLoop manager
+    ["inbox", "clear"] -> Inbox.clearMessages >> putStrLn "inbox cleared" >> replLoop manager
+    ["collections"] -> printCollections >> replLoop manager
+    ["collection", "add", theId, path] -> addCollection theId path >> replLoop manager
+    ["collection", "remove", theId] -> removeCollection theId >> replLoop manager
+    ["collection", "resolve", theId] -> resolveCollectionId theId >> replLoop manager
+    ["results"] -> printResults >> replLoop manager
+    ["results", "clear"] -> Landing.clearResults >> putStrLn "results cleared" >> replLoop manager
+    ["discover"] -> DownloadWatcher.discoverDownloads manager >>= printDownloadAction "discovered and handled" >> replLoop manager
+    ["await"] -> putStrLn "Waiting for a new or changed .json patch in Downloads..." >> DownloadWatcher.awaitDownloads manager >>= printDownloadAction "received and handled" >> replLoop manager
+    ["clean"] -> DownloadWatcher.cleanDownloads manager >>= printDownloadAction "removed" >> replLoop manager
+    ["interaction-key", "generate", interaction] -> generateInteractionKey interaction >> replLoop manager
     ["interaction-key", "set", interaction] -> do
       seed <- readSecretLine "32-byte base64url connector seed: "
       setInteractionKey interaction seed
-      replLoop
-    ["interaction-key", "show", interaction] -> showInteractionKey interaction >> replLoop
+      replLoop manager
+    ["interaction-key", "show", interaction] -> showInteractionKey interaction >> replLoop manager
     -- Take the message from the raw line, not from `words`, so spacing inside
     -- the text survives the round trip to the agent that reads it.
-    ("message" : _ : _) -> leaveLocalMessage (dropCommandWord line) >> replLoop
+    ("message" : _ : _) -> leaveLocalMessage (dropCommandWord line) >> replLoop manager
     ["quit"] -> putStrLn "bye"
     ["exit"] -> putStrLn "bye"
-    [provider] | isProviderName provider -> configureProviderInteractive provider >> replLoop
-    cmd : _ -> putStrLn ("unknown command: " ++ cmd) >> replLoop
+    [provider] | isProviderName provider -> configureProviderInteractive provider >> replLoop manager
+    cmd : _ -> putStrLn ("unknown command: " ++ cmd) >> replLoop manager
+
+printDownloadAction :: String -> [FilePath] -> IO ()
+printDownloadAction action paths =
+  if null paths
+    then putStrLn "No .json patch files found in Downloads."
+    else putStrLn (action ++ " " ++ show (length paths) ++ " file(s): " ++ intercalate ", " (map takeFileName paths))
 
 -- | Everything after the first word of a REPL line, with its spacing intact.
 dropCommandWord :: String -> String
@@ -268,6 +278,10 @@ replHelp = do
   putStrLn "collections list registered local collections"
   putStrLn "collection add ID PATH / remove ID / resolve ID"
   putStrLn "interaction-key generate ID / set ID / show ID"
+  putStrLn "message TEXT  send a signed message directly to the active GPT interaction inbox"
+  putStrLn "discover   process .json patch envelopes already in Downloads"
+  putStrLn "await      wait for the next new or changed .json patch in Downloads"
+  putStrLn "clean      remove only .json files directly inside Downloads"
   putStrLn "results    show landing and compilation reports"
   putStrLn "quit       close the launcher"
 
@@ -417,9 +431,9 @@ writeProviderSetting rawProvider setting value = do
   createDirectoryIfMissing True providerDir
   writeFile (providerDir </> normaliseProvider rawProvider ++ "." ++ setting) (value ++ "\n")
 
-serve :: IO ()
-serve = withSocketsDo $ do
-  void (forkIO DownloadWatcher.watchDownloads)
+serve :: DownloadWatcher.DownloadManager -> IO ()
+serve manager = withSocketsDo $ do
+  void (forkIO (DownloadWatcher.watchDownloads manager))
   addr <- resolve
   bracketSocket addr $ \sock -> do
     putStrLn "llambda local connector HTTP server"

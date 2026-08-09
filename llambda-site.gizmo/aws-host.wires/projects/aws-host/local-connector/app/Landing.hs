@@ -28,6 +28,7 @@ import System.Environment
 import System.Exit
 import System.FilePath
 import System.Process
+import qualified Mog
 import qualified SignedMessages
 
 -- | What one landing produced.
@@ -119,7 +120,7 @@ landPatchFor interaction patchId collection root gizmo gadget agent patch = do
         Right (code, out, err) -> recordMicronOutcome interaction patchId collection gizmo gadget agent code (out ++ err)
 
 micronArguments :: FilePath -> String -> String -> String -> FilePath -> [String]
-micronArguments root gizmo gadget agent patch = ["--collection-root", root, "land", gizmo, gadget, agent, patch]
+micronArguments root gizmo gadget agent patch = ["--collection-root", root, "receive", gizmo, gadget, agent, patch]
 
 spawnFailureDetails :: String -> ([String], String)
 spawnFailureDetails problem = ([problem], "micron could not start: " ++ problem)
@@ -242,6 +243,7 @@ record interaction patchId collection target agent landOk buildOk diagnostics su
     Nothing -> pure ()
     Just interactionId -> do
       _ <- SignedMessages.leaveMessageFor interactionId "landing-result" (BL.unpack (encode entry))
+      when (buildOk == Just False) (Mog.adviseCompileFailure interactionId issued patchId summary diagnostics)
       pure ()
   pure entry
 
