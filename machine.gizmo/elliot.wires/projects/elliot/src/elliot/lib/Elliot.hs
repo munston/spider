@@ -538,6 +538,8 @@ dispatch config "check-gizmo-isolated" [path] =
   runRuntime config ["check-gizmo-isolated", cfgAuthority config, path]
 dispatch config "create-gizmos-root" [collection] =
   runRuntime config ["create-gizmos-root", cfgAuthority config, collection]
+dispatch config "create-gizmos-root" [collection, mode] =
+  runRuntime config ["create-gizmos-root", cfgAuthority config, collection, mode]
 dispatch config "move-gizmo" [path, collection] =
   moveGizmoToCollection config path collection
 dispatch config "collections" [] =
@@ -1635,6 +1637,8 @@ replCommand _ config ["check-gizmo-isolated", path] =
   putRuntime config ["check-gizmo-isolated", cfgAuthority config, path]
 replCommand _ config ["create-gizmos-root", collection] =
   putRuntime config ["create-gizmos-root", cfgAuthority config, collection]
+replCommand _ config ["create-gizmos-root", collection, mode] =
+  putRuntime config ["create-gizmos-root", cfgAuthority config, collection, mode]
 replCommand _ config ["move-gizmo", path, collection] = do
   out <- moveGizmoToCollection config path collection
   putStr out

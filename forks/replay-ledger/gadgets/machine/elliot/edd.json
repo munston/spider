@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-09T07:41:36Z",
+  "created_at": "2026-08-09T08:14:56Z",
   "entries": [
     {
       "agent": "edd",
@@ -76,13 +76,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/elliot/edd",
       "title": "Keep module shielding samples out of the Haskell source surface"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T08:14:56Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "4a6fb5844936be02775eed193755e63f6be3c4bf3817f7e46ae747a038fb80fb",
+      "payload_path": "forks/replay-ledger/payloads/4a/4a6fb5844936be02775eed193755e63f6be3c4bf3817f7e46ae747a038fb80fb.json",
+      "sequence": 6,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/elliot/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/elliot/edd",
+      "title": "Forward optional gizmos creation mode through CLI and REPL"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 6,
+  "next_sequence": 7,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/elliot/edd"
   },
-  "updated_at": "2026-08-09T07:41:36Z"
+  "updated_at": "2026-08-09T08:14:56Z"
 }
