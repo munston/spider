@@ -38,6 +38,8 @@ main = do
       scenario "github connector: remote-set, push, pull across bare origin" githubConnector
       scenario "scratchpad opened on a stale lane starts from the accepted line" scratchpadStaleLane
       scenario "preserved replay keeps its bytes and stays appliable" scratchpadReplayBytes
+      scenario "scratchpad submit refuses an unpromoted amalgamation" scratchpadSubmitPendingAmalgamation
+      scenario "scratchpad submit renews onto current main without replaying twice" scratchpadSubmitFreshReplay
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
       scenario "worktree-guard refuses live-tree governed edits without an open scratchpad" worktreeGuardRequiresScratchpad
       scenario "worktree-guard refuses unreachable committed content" unreachableCommittedContent
@@ -688,6 +690,34 @@ scratchpadReplayBytes = withSandbox "scratchpad-replay-bytes" [] $ \sb -> do
       length content `seq` pure (map fromEnum content)
   assertEqual "preserved replay carries no carriage returns" "0" (show (length (filter (== 13) bytes)))
   assertEqual "preserved replay is not empty" "True" (show (not (null bytes)))
+
+scratchpadSubmitPendingAmalgamation :: IO ()
+scratchpadSubmitPendingAmalgamation = withSandbox "scratchpad-submit-pending" [] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  writeText (scratchpadIn sb "ed") "scratch/ed.txt" "ed\n"
+  commitLane sb "edd" [("pending amalgamation", [("pending/edd.txt", "edd\n")])]
+  ops_ sb ["forks", "amalgamate-all", "--gadget", "sbx", "core", "--agents", "edd", "--verify-command", "git diff --check", "--apply"]
+  mainBefore <- rev sb "origin/main"
+  refused <- opsAllowFailure sb ["scratchpad-submit", "sbx", "core", "ed", "--message", "must not land"]
+  case refused of
+    Result ExitSuccess _ _ -> fail "expected scratchpad submission rejection"
+    Result _ out err -> assertContains "pending amalgamation guard" "main is not up to date with the most recent amalgamation" (out ++ err)
+  assertEqual "refused submission leaves main unchanged" mainBefore =<< rev sb "origin/main"
+
+scratchpadSubmitFreshReplay :: IO ()
+scratchpadSubmitFreshReplay = withSandbox "scratchpad-submit-fresh" [] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  writeText (scratchpadIn sb "ed") "scratch/ed.txt" "ed\n"
+  commitLane sb "edd" [("advance while scratchpad is open", [("accepted/edd.txt", "edd\n")])]
+  ops_ sb ["forks", "amalgamate-all", "--gadget", "sbx", "core", "--agents", "edd", "--verify-command", "git diff --check", "--apply"]
+  ops_ sb ["forks", "gadget-promote", "sbx", "core"]
+  ops_ sb ["scratchpad-submit", "sbx", "core", "ed", "--message", "fresh replay"]
+  assertEqual "concurrent amalgamation remains on main" "edd\n" =<< showFile sb "origin/main" "accepted/edd.txt"
+  assertEqual "scratchpad replay reaches main" "ed\n" =<< showFile sb "origin/main" "scratch/ed.txt"
+  status <- git (scratchpadIn sb "ed") ["status", "--porcelain"]
+  assertEqual "submitted replay is not staged again" "" status
 
 scratchpadIn :: Sandbox -> String -> FilePath
 scratchpadIn sb agent =

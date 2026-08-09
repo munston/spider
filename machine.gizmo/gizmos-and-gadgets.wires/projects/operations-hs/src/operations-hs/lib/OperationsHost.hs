@@ -1138,6 +1138,11 @@ scratchpadSubmit gizmo gadget agent argv = do
       lane = gadgetAgentBranch gizmo gadget agent
   present <- doesDirectoryExist path
   unless present (fail ("no scratchpad open for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agent ++ ": " ++ path))
+  -- A pending amalgamation must be promoted before another scratchpad can be
+  -- replayed. Rewinding integration to main here would silently discard the
+  -- evidence that main is behind; only a stale integration ref may be moved
+  -- forward to main.
+  expectedMain <- requireMainAtLatestAmalgamation root gizmo gadget
   git_ path ["add", "-A"]
   staged <- git path ["diff", "--cached", "--name-status"]
   let message = maybe ("scratchpad submission from " ++ agent) id (option "--message" argv)
@@ -1160,8 +1165,6 @@ scratchpadSubmit gizmo gadget agent argv = do
   -- that moved integration since this process last fetched makes the lease read
   -- as stale and the align is rejected. Refresh the tracking refs first.
   git_ root ["fetch", "-q", "--prune", "origin"]
-  forceAlign root (integrationBranch gizmo gadget) mainRef
-  git_ root ["fetch", "-q", "--prune", "origin"]
   -- main moves while a scratchpad is open, so the lane may no longer descend
   -- from the commit the open epoch requires, and the submission is refused
   -- before it begins. Replay onto the freshly aligned target first: renewal
@@ -1169,20 +1172,100 @@ scratchpadSubmit gizmo gadget agent argv = do
   -- a long-lived scratchpad workable instead of a race against landings. The
   -- lane was pushed above, so the work is already recorded before this runs.
   renewScratchpadOnto gizmo gadget agent (targetRef gizmo gadget)
+  replayBase <- readScratchpadBase root gizmo gadget agent
+  unless (replayBase == Just expectedMain) $
+    fail
+      ( "scratchpad-submit: replay is not based on current main "
+          ++ expectedMain
+          ++ "; renew the scratchpad before submission"
+      )
   git_ path ["add", "-A"]
   replayed <- git path ["diff", "--cached", "--name-status"]
   unless (null (trimWhitespace replayed)) $ do
     git_ path ["-c", "user.name=Forks", "-c", "user.email=forks@local", "commit", "-q", "-m", message]
     putStrLn ("scratchpad-submit: replayed onto " ++ targetRef gizmo gadget)
+  submittedCommit <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
   git_ path ["push", "-q", "-f", "origin", "HEAD:refs/heads/" ++ lane]
+  -- Everything through this commit is now the submitted replay. Recording it
+  -- prevents the post-promotion renewal from treating the same replay as new
+  -- work and staging it a second time.
+  recordScratchpadBase root gizmo gadget agent submittedCommit
+  requireUnchangedSubmissionBase root gizmo gadget expectedMain
   gadgetAcceptEpoch gizmo gadget agent
+  requireMainCommit root expectedMain
   amalgamateGadget ["--agents", agent, "--apply"] gizmo gadget
+  requireMainCommit root expectedMain
   gadgetPromote gizmo gadget
   putStrLn ("scratchpad-submit: promoted " ++ gizmo ++ "/" ++ gadget)
   -- Renew rather than re-point. Amalgamation has reset the lane, and a blind
   -- checkout here would discard anything the agent had not submitted. Renewal
   -- carries that work over.
   scratchpadRenew gizmo gadget agent
+
+-- | Refuse to start a scratchpad submission while integration contains an
+-- amalgamation that main has not yet received. If integration is merely behind
+-- main (normally by a promotion receipt), moving it forward is safe. Diverged
+-- refs require manual reconciliation.
+requireMainAtLatestAmalgamation :: FilePath -> String -> String -> IO String
+requireMainAtLatestAmalgamation root gizmo gadget = do
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  let integrationRef = targetRef gizmo gadget
+  mainCommit <- commitOf root mainRef
+  integrationCommit <- commitOf root integrationRef
+  if mainCommit == integrationCommit
+    then pure mainCommit
+    else do
+      mainHasIntegration <- refDescendsFrom root integrationCommit mainRef
+      integrationHasMain <- refDescendsFrom root mainCommit integrationRef
+      case (mainHasIntegration, integrationHasMain) of
+        (True, False) -> do
+          forceAlign root (integrationBranch gizmo gadget) mainRef
+          git_ root ["fetch", "-q", "--prune", "origin"]
+          aligned <- commitOf root integrationRef
+          unless (aligned == mainCommit) $
+            fail "scratchpad-submit: integration changed while aligning it to main"
+          pure mainCommit
+        (False, True) ->
+          fail
+            ( "scratchpad-submit: main is not up to date with the most recent amalgamation "
+                ++ integrationCommit
+                ++ "; promote it before submitting a scratchpad"
+            )
+        _ ->
+          fail
+            ( "scratchpad-submit: main and integration have diverged (main "
+                ++ mainCommit
+                ++ ", integration "
+                ++ integrationCommit
+                ++ "); reconcile them before submitting a scratchpad"
+            )
+
+-- | The replay was constructed on this exact main commit. Both refs must still
+-- name it immediately before the acceptance/amalgamation sequence starts.
+requireUnchangedSubmissionBase :: FilePath -> String -> String -> String -> IO ()
+requireUnchangedSubmissionBase root gizmo gadget expected = do
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  requireRefCommit root "main" mainRef expected
+  requireRefCommit root "integration" (targetRef gizmo gadget) expected
+
+requireMainCommit :: FilePath -> String -> IO ()
+requireMainCommit root expected = do
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  requireRefCommit root "main" mainRef expected
+
+requireRefCommit :: FilePath -> String -> String -> String -> IO ()
+requireRefCommit root label ref expected = do
+  actual <- commitOf root ref
+  unless (actual == expected) $
+    fail
+      ( "scratchpad-submit: "
+          ++ label
+          ++ " moved from replay base "
+          ++ expected
+          ++ " to "
+          ++ actual
+          ++ "; renew and resubmit"
+      )
 
 scratchpadPath :: FilePath -> String -> String -> String -> FilePath
 scratchpadPath root gizmo gadget agent =
