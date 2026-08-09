@@ -115,37 +115,30 @@ landPatchFor interaction patchId collection root gizmo gadget agent patch = do
           ""
       let output = out ++ err
           target = gizmo ++ "/" ++ gadget
-      if code /= ExitSuccess
-        then record interaction patchId collection target agent False Nothing (diagnosticsOf output) (landingSummary output)
-        else buildAfterLanding interaction patchId collection root target agent
+          landed = micronLanded output
+          built = micronBuilt output
+      if code == ExitSuccess && built
+        then record interaction patchId collection target agent True (Just True) [] "landed and compiled"
+        else
+          if landed
+            then record interaction patchId collection target agent True (Just False) (diagnosticsOf output) ("landed; compilation failed: " ++ failureSummary output)
+            else record interaction patchId collection target agent False Nothing (diagnosticsOf output) (landingSummary output)
 
 recordDownloadedFailure :: String -> String -> String -> String -> String -> [String] -> String -> IO LandingResult
 recordDownloadedFailure interaction patchId collection target agent diagnostics summary =
   record (Just interaction) (Just patchId) collection target agent False Nothing diagnostics summary
 
-buildAfterLanding :: Maybe String -> Maybe String -> String -> FilePath -> String -> String -> IO LandingResult
-buildAfterLanding interaction patchId collection root target agent = do
-  let installer = root </> "installer.bat"
-  present <- doesFileExist installer
-  if not present
-    then record interaction patchId collection target agent True (Just False) ["installer not found: " ++ installer] "landed; compilation could not start"
-    else do
-      (code, out, err) <-
-        readCreateProcessWithExitCode
-          (proc "cmd.exe" ["/d", "/s", "/c", "installer.bat"]) {cwd = Just root}
-          ""
-      let output = out ++ err
-          built = code == ExitSuccess
-      record
-        interaction
-        patchId
-        collection
-        target
-        agent
-        True
-        (Just built)
-        (if built then [] else diagnosticsOf output)
-        (if built then "landed and compiled" else "landed; compilation failed: " ++ failureSummary output)
+-- Micron owns the post-land build and runs only the gadget named by the patch.
+-- Running the collection installer here repeated that build across the whole
+-- tree, and the Windows cmd /s quoting turned installer.bat into a literal
+-- escaped command name. The connector now classifies Micron's single result.
+micronBuilt :: String -> Bool
+micronBuilt = isInfixOf "landed and built"
+
+micronLanded :: String -> Bool
+micronLanded output =
+  micronBuilt output
+    || "landed, promoted, and synchronized:" `isInfixOf` output
 
 -- | Where micron lives.
 --
