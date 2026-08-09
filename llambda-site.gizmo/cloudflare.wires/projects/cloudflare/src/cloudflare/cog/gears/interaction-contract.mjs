@@ -109,7 +109,8 @@ for (const name of ["llambda-local-connector.exe", "llambda-micron.exe"]) { asse
 for (const name of ["atlas.exe", "nemotron.exe", "elliot.exe", "gizmo-runtime.exe"]) { assert.ok(packageScript.includes("non-broker binary") && packageScript.includes(name)); assert.ok(verifier.includes("$forbiddenBins") && verifier.includes(name)); }
 const deploy = fs.readFileSync(path.join(wireRoot, "scripts", "deploy-site.bat"), "utf8");
 const wrapper = fs.readFileSync(path.join(wireRoot, "scripts", "deploy-llambda-site.bat"), "utf8");
-for (const stage of ["installer.bat", "package-local-connector.bat", "--check-proforma", "--generate-site", "--deploy-site"]) assert.ok(deploy.includes(stage));
+assert.equal(deploy.includes("installer.bat"), false);
+for (const stage of ["package-local-connector.bat", "--check-proforma", "--generate-site", "--deploy-site"]) assert.ok(deploy.includes(stage));
 assert.equal(/C:\\Users\\/i.test(wrapper), false);
 pass("package-and-deployment-seams");
 
