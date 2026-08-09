@@ -490,7 +490,33 @@ route conn "POST" "/interaction-authorizations" headers body =
       outcome <- DownloadWatcher.registerAuthorizationBody body
       case outcome of
         Left problem -> sendJson conn 400 (Just origin) (object ["ok" .= False, "error" .= problem])
-        Right () -> sendJson conn 200 (Just origin) (object ["ok" .= True])
+        Right () -> do
+          -- Adopt the interaction the browser just named. Until this happened
+          -- the connector signed under whatever identity a console command had
+          -- last made active, which need not be the account's interaction at
+          -- all, and the server rejects any message whose interaction_id does
+          -- not match. Adoption is reported rather than assumed: the public key
+          -- comes back so the page can register it without a second round trip.
+          adopted <- DownloadWatcher.authorizedInteractionBody body
+          case adopted of
+            Nothing -> sendJson conn 200 (Just origin) (object ["ok" .= True])
+            Just interaction -> do
+              identity <- ConnectorIdentity.adoptInteraction interaction
+              case identity of
+                Left problem ->
+                  sendJson conn 200 (Just origin) (object ["ok" .= True, "adopted" .= False, "error" .= problem])
+                Right configured ->
+                  sendJson
+                    conn
+                    200
+                    (Just origin)
+                    ( object
+                        [ "ok" .= True,
+                          "adopted" .= True,
+                          "interaction_id" .= interaction,
+                          "public_key" .= ConnectorIdentity.publicKeyText configured
+                        ]
+                    )
 -- What the browser uploads to the user's llambda interaction. This is the only
 -- way a landing result leaves the machine: the page fetches it from here and
 -- posts it to llambda under the user's authenticated session, so the connector

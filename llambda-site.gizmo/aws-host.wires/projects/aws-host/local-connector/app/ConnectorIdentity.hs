@@ -62,6 +62,36 @@ storeIdentity interaction seed =
       writeFile active (interaction ++ "\n")
       pure (Right identity)
 
+-- | Bind the connector to the interaction the browser is authorizing.
+--
+-- The site derives an account's interaction from its Firebase uid, so the
+-- connector cannot know that id by itself. Choosing one locally is how a
+-- connector ends up signing for an interaction that does not exist server-side:
+-- the messages are then rejected as interaction-mismatch, and no share URL can
+-- reach them because there is nothing on the server to share. The browser
+-- already names the interaction when it registers an authorization, so that is
+-- the moment to adopt it and the binding follows the account by itself.
+--
+-- An identity that already exists is kept and merely made active. Its public key
+-- is registered against the interaction and every message signed under it was
+-- verified with that key, so replacing it would invalidate the lot.
+adoptInteraction :: String -> IO (Either String Identity)
+adoptInteraction interaction
+  | not (validInteraction interaction) = pure (Left "invalid interaction id")
+  | otherwise = do
+      path <- identityPath interaction
+      present <- doesFileExist path
+      if not present
+        then generateIdentity interaction
+        else do
+          existing <- identityFor interaction
+          case existing of
+            Left problem -> pure (Left problem)
+            Right identity -> do
+              active <- activePath
+              writeFile active (interaction ++ "\n")
+              pure (Right identity)
+
 identityFor :: String -> IO (Either String Identity)
 identityFor interaction = do
   path <- identityPath interaction

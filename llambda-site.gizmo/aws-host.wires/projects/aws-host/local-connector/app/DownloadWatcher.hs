@@ -130,6 +130,20 @@ registerAuthorizationBody body =
           writeFile path (unlines [showJson entry | entry <- kept ++ [authorization]])
           pure (Right ())
 
+-- | The interaction an authorization body names, if it is a valid one.
+--
+-- Kept separate from registration so the caller can act on the interaction
+-- without this module having to know what adoption means. Returns Nothing on
+-- anything registration would itself have refused, so a caller cannot act on a
+-- body that was rejected.
+authorizedInteractionBody :: BS.ByteString -> IO (Maybe String)
+authorizedInteractionBody body =
+  pure $ case eitherDecodeStrict' body of
+    Left _ -> Nothing
+    Right (Authorization interaction token)
+      | not (validSymbol interaction) || length token < 32 || length token > 256 -> Nothing
+      | otherwise -> Just interaction
+
 readAuthorizations :: IO [Authorization]
 readAuthorizations = do
   path <- authorizationsPath
