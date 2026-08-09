@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-09T17:54:02Z",
+  "agent": "storedfilter",
+  "epoch": 5,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "cloudflare",
+  "gizmo": "llambda-site",
+  "required_commit": "2da5e32cd18ae1cbec33386221c6a8a34fa1e08d",
+  "status": "accepted"
+}
