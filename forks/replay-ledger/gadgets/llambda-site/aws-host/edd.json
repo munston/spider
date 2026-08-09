@@ -1,0 +1,28 @@
+{
+  "agent": "edd",
+  "created_at": "2026-08-09T07:40:21Z",
+  "entries": [
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:40:21Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "ad3d72447998286543b1cf9c516849995eff38f0607556535b0642012652cb9e",
+      "payload_path": "forks/replay-ledger/payloads/ad/ad3d72447998286543b1cf9c516849995eff38f0607556535b0642012652cb9e.json",
+      "sequence": 1,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/aws-host/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/edd",
+      "title": "Remove DownloadWatcher import shielding"
+    }
+  ],
+  "format": "LS_FORK_REPLAY_LEDGER_V1",
+  "next_sequence": 2,
+  "target": {
+    "kind": "ref",
+    "target_ref": "gadget-agents/llambda-site/aws-host/edd"
+  },
+  "updated_at": "2026-08-09T07:40:21Z"
+}

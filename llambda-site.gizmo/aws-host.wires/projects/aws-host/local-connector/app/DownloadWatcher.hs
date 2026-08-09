@@ -6,7 +6,7 @@ import Control.Concurrent
 import Control.Exception
 import Control.Monad
 import Data.Aeson
-import Data.Aeson.Types (Parser)
+import Data.Aeson.Types
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KeyMap
 import qualified Data.ByteString as BS
