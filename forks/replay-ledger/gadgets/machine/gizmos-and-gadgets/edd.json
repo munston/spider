@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-09T00:14:55Z",
+  "created_at": "2026-08-09T00:30:42Z",
   "entries": [
     {
       "agent": "edd",
@@ -151,13 +151,43 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
       "title": "Verify machine and micron creation layouts"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:30:35Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "e5d6931f5c4551e04b2073f0225f8c84034102a523c6a460564bb9c32d01d898",
+      "payload_path": "forks/replay-ledger/payloads/e5/e5d6931f5c4551e04b2073f0225f8c84034102a523c6a460564bb9c32d01d898.json",
+      "sequence": 11,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Complete the gizmos creation mode dispatch"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:30:42Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "46f432fd6ea6eb0e0c60ba8c18aa91c60adb6a84658d00932c1727705b282bc4",
+      "payload_path": "forks/replay-ledger/payloads/46/46f432fd6ea6eb0e0c60ba8c18aa91c60adb6a84658d00932c1727705b282bc4.json",
+      "sequence": 12,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Run the gizmos creation mode contract"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 11,
+  "next_sequence": 13,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
   },
-  "updated_at": "2026-08-09T00:14:55Z"
+  "updated_at": "2026-08-09T00:30:42Z"
 }

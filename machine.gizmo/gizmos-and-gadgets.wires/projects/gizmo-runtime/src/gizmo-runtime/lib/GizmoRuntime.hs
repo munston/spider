@@ -127,7 +127,9 @@ dispatch ["check-gizmo-isolated", file, path] =
 dispatch ["check-collection-integrity", file] =
   checkCollectionIntegrity file
 dispatch ["create-gizmos-root", file, path] =
-  createGizmosRoot file path
+  createGizmosRoot file path "machine"
+dispatch ["create-gizmos-root", file, path, mode] =
+  createGizmosRoot file path mode
 dispatch ["move-gizmo", file, path, targetRoot] =
   moveGizmoToRoot file path targetRoot
 dispatch ["sync-machine", file, targetRoot] =

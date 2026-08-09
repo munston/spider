@@ -41,6 +41,7 @@ main = do
   testEstablishedLibraryGadgetHasNoSyntheticBin
   testMergeGizmoRefusesMultiGadgetSource
   testExternalGizmoSiloization
+  testGizmosCreationModes
   putStrLn "gizmo-runtime contract passed"
 
 testParseAndPlan :: IO ()
