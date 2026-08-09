@@ -126,6 +126,9 @@ dispatch ["check-gizmo-isolated", file, path] =
   checkGizmoIsolated file path
 dispatch ["check-collection-integrity", file] =
   checkCollectionIntegrity file
+-- A collection is provisioned either as a full machine or as a micron, so the
+-- mode is part of the request. It defaults to machine, which is what the route
+-- meant before the modes existed, so an existing caller keeps working.
 dispatch ["create-gizmos-root", file, path] =
   createGizmosRoot file path "machine"
 dispatch ["create-gizmos-root", file, path, mode] =
@@ -181,7 +184,7 @@ usage = unlines
     "  refresh-gadget-lifecycle <file.gadgets> <gadget>   (regenerate buttons and phase sequences)",
     "  check-gizmo-isolated <file.gadgets> <path-to.gizmo>   (only machine imports; no sibling imports it)",
     "  check-collection-integrity <file.gadgets>          (validate every authority and cross-gizmo junction)",
-    "  create-gizmos-root <file.gadgets> <path-to-new.gizmos> (fresh collection: machine gizmo + endpoints)",
+    "  create-gizmos-root <file.gadgets> <path-to-new.gizmos> [machine|micron] (fresh collection; default machine)",
     "  move-gizmo <file.gadgets> <path-to.gizmo> <path-to-target.gizmos> (isolation-checked move + refresh)",
     "  sync-machine <file.gadgets> <path-to-target.gizmos>  (re-copy machine gizmo + endpoints into a drifted collection)",
     "  merge-gizmo <file.gadgets> <path-to-source.gizmo>",

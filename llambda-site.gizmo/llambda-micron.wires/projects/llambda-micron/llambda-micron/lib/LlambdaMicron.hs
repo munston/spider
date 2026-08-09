@@ -20,6 +20,7 @@
 module LlambdaMicron where
 
 import Control.Monad
+import Data.List
 import qualified Elliot.Ship as Ship
 import qualified GizmoRuntime
 import qualified OperationsHost

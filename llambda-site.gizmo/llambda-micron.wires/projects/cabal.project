@@ -15,5 +15,6 @@ packages:
   ..\..\..\machine.gizmo\self.wires\projects\self\gofur\src\gofur
   ..\..\..\machine.gizmo\gizmos-and-gadgets.wires\projects\gizmo-runtime\src\gizmo-runtime
   ..\..\..\machine.gizmo\gizmos-and-gadgets.wires\projects\operations-hs\src\operations-hs
+  ..\..\..\machine.gizmo\gizmos-and-gadgets.wires\projects\accelerator\src\accelerator
 
 -- End generated junction section.

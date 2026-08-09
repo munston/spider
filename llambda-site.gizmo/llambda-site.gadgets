@@ -28,7 +28,11 @@ expose-bin llambda-micron llambda-micron path=llambda-micron.wires/bin
 junction llambda-micron machine:elliot libs=elliot,elliot-repl
 junction llambda-micron machine:robocop libs=robocop
 junction llambda-micron machine:self libs=folders,wires,garrage,gofur bins=buttons,wires,garrage,gofur,codfish
-junction llambda-micron machine:gizmos-and-gadgets libs=gizmo-runtime,operations-hs bins=operations-hs,gizmo-runtime,merlin
+# accelerator comes with operations-hs: landing consults the parallel plan to
+# report when a patch crosses another agent's owned paths, so any junction
+# taking libs=operations-hs must grant accelerator too or the solver reports it
+# as an unknown package.
+junction llambda-micron machine:gizmos-and-gadgets libs=gizmo-runtime,operations-hs,accelerator bins=operations-hs,gizmo-runtime,merlin
 
 # llambda-builds owns site deployment and management. Site shipping cannot be an
 # Elliot operation, because Elliot is the machine layer and must not know a
