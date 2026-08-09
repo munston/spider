@@ -29,9 +29,6 @@ library
     , cryptonite
     , directory
     , filepath
-    , http-client
-    , http-client-tls
-    , http-types
     , memory
     , network
     , process
@@ -61,9 +58,6 @@ executable llambda-local-connector
     , cryptonite
     , directory
     , filepath
-    , http-client
-    , http-client-tls
-    , http-types
     , network
     , memory
     , containers

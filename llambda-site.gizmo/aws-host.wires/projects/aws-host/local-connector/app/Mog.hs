@@ -5,18 +5,16 @@
 module Mog where
 
 import Control.Exception
+import Control.Monad
 import Data.Aeson
 import Data.Aeson.Types
-import qualified Data.ByteString.Char8 as BS
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.List
 import qualified Data.Text as T
-import Network.HTTP.Client
-import Network.HTTP.Client.TLS
-import Network.HTTP.Types.Header
-import Network.HTTP.Types.Status
 import System.Directory
+import System.Exit
 import System.FilePath
+import System.Process
 import qualified SignedMessages
 
 newtype NvidiaResponse = NvidiaResponse T.Text
@@ -60,8 +58,12 @@ oneShotCompileAdvice summary diagnostics = do
 callNemotron :: String -> IO (Either String String)
 callNemotron prompt = do
   key <- readNemotronKey
-  manager <- newManager tlsManagerSettings
-  initial <- parseRequest "https://integrate.api.nvidia.com/v1/chat/completions"
+  when (any (`elem` ['\r', '\n', '"']) key) (fail "Nemotron BYOK key contains unsupported characters")
+  config <- getXdgDirectory XdgConfig "llambda"
+  let work = config </> "mog"
+      requestPath = work </> "request.json"
+      responsePath = work </> "response.json"
+      curlConfigPath = work </> "curl.config"
   let body =
         encode
           ( object
@@ -74,21 +76,43 @@ callNemotron prompt = do
                 "chat_template_kwargs" .= object ["enable_thinking" .= False]
               ]
           )
-      request =
-        initial
-          { method = "POST",
-            requestHeaders = [(hAuthorization, BS.pack ("Bearer " ++ key)), (hContentType, "application/json")],
-            responseTimeout = responseTimeoutMicro (5 * 60 * 1000000),
-            requestBody = RequestBodyLBS body
-          }
-  response <- httpLbs request manager
-  let code = statusCode (responseStatus response)
-      responseBytes = responseBody response
-  if code >= 300
-    then pure (Left ("HTTP " ++ show code ++ ": " ++ take 4000 (BL.unpack responseBytes)))
-    else pure $ case eitherDecode responseBytes of
-      Left problem -> Left ("JSON decode failed: " ++ problem)
-      Right (NvidiaResponse content) -> Right (trim (T.unpack content))
+      curlConfig =
+        unlines
+          [ "silent",
+            "show-error",
+            "max-time = 300",
+            "request = POST",
+            "header = \"Authorization: Bearer " ++ key ++ "\"",
+            "header = \"Content-Type: application/json\"",
+            "data-binary = \"@" ++ curlPath requestPath ++ "\"",
+            "output = \"" ++ curlPath responsePath ++ "\""
+          ]
+      cleanup = mapM_ removeIfPresent [requestPath, responsePath, curlConfigPath]
+  createDirectoryIfMissing True work
+  BL.writeFile requestPath body
+  writeFile curlConfigPath curlConfig
+  flip finally cleanup $ do
+    outcome <- readCreateProcessWithExitCode (proc "curl.exe" ["--config", curlConfigPath, "--write-out", "%{http_code}", "https://integrate.api.nvidia.com/v1/chat/completions"]) ""
+    responsePresent <- doesFileExist responsePath
+    responseBytes <- if responsePresent then BL.readFile responsePath else pure BL.empty
+    let (exitCode, statusText, errorText) = outcome
+        httpCode = take 3 (trim statusText)
+    if exitCode /= ExitSuccess
+      then pure (Left (trim (if null errorText then statusText else errorText)))
+      else
+        if null httpCode || head httpCode /= '2'
+          then pure (Left ("HTTP " ++ httpCode ++ ": " ++ take 4000 (BL.unpack responseBytes)))
+          else pure $ case eitherDecode responseBytes of
+            Left problem -> Left ("JSON decode failed: " ++ problem)
+            Right (NvidiaResponse content) -> Right (trim (T.unpack content))
+
+curlPath :: FilePath -> FilePath
+curlPath = map (\character -> if character == '\\' then '/' else character)
+
+removeIfPresent :: FilePath -> IO ()
+removeIfPresent path = do
+  present <- doesFileExist path
+  when present (removeFile path)
 
 readNemotronKey :: IO String
 readNemotronKey = do
