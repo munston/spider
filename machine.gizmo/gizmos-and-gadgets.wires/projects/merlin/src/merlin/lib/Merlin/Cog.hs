@@ -5,6 +5,7 @@ import Data.List
 import Merlin.Report
 import Merlin.Scan
 import qualified Merlin.Scan.Guards as Guards
+import qualified Merlin.Scan.Gearbox as Gearbox
 import Merlin.Types
 import System.Directory
 import System.Exit
@@ -158,15 +159,28 @@ cogShieldingGuardsLive = do
   paths <- Guards.guardCanonicalPaths
   presence <- Guards.guardPresenceIssues
   bypassIssues <- fmap concat (mapM scanCanonicalBypass (filter (not . null . snd) paths))
+  maturity <- Gearbox.inspectShieldingGearbox paths
   let bypassCount = length bypassIssues
       missingCount = length presence
-      ok = bypassCount == 0 && missingCount == 0
+      gearCount = Gearbox.maturityGearCount maturity
+      gearFloor = Gearbox.maturityGearFloor maturity
+      gearCountOk = gearCount >= gearFloor
+      coherencyCount = length (Gearbox.maturityCoherenceFailures maturity)
+      coherencyOk = coherencyCount == 0
+      mockDetected = Gearbox.gearboxMutationDetected maturity
+      ok = bypassCount == 0 && missingCount == 0 && gearCountOk && coherencyOk && mockDetected
   pure $
     unlines
       ( [ "cog-shielding-guards-live: ok",
           "shielding-guards-ok: " ++ tagEq ok,
           "shielding-guard-bypass: " ++ show bypassCount,
-          "shielding-guard-missing: " ++ show missingCount
+          "shielding-guard-missing: " ++ show missingCount,
+          "shielding-gear-count: " ++ show gearCount,
+          "shielding-gear-floor: " ++ show gearFloor,
+          "shielding-gear-count-ok: " ++ tagEq gearCountOk,
+          "shielding-gear-coherency: " ++ show coherencyCount,
+          "shielding-gear-coherency-ok: " ++ tagEq coherencyOk,
+          "shielding-mock-detected: " ++ tagEq mockDetected
         ]
           ++ [label ++ "-path: " ++ path | (label, path) <- paths, not (null path)]
       )

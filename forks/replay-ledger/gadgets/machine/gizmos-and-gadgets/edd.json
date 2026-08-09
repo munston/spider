@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-09T00:30:42Z",
+  "created_at": "2026-08-09T07:33:27Z",
   "entries": [
     {
       "agent": "edd",
@@ -181,13 +181,103 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
       "title": "Run the gizmos creation mode contract"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:29:39Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "2af713404ca4eac460ba5af537420e434eafd4070050cb12625ba72d3a4f0151",
+      "payload_path": "forks/replay-ledger/payloads/2a/2af713404ca4eac460ba5af537420e434eafd4070050cb12625ba72d3a4f0151.json",
+      "sequence": 13,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Align Merlin shielding gears with current Wires"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:29:44Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "6409282e571ff1ab5643638c79a2187a545689dd301ed4de7c6aac0448db9284",
+      "payload_path": "forks/replay-ledger/payloads/64/6409282e571ff1ab5643638c79a2187a545689dd301ed4de7c6aac0448db9284.json",
+      "sequence": 14,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Connect the Merlin cog to gearbox maturity"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:29:49Z",
+      "file_count": 2,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "741f6c0714612dd154754c49680c533c607b5dda4d4fb1a6672da6c248505557",
+      "payload_path": "forks/replay-ledger/payloads/74/741f6c0714612dd154754c49680c533c607b5dda4d4fb1a6672da6c248505557.json",
+      "sequence": 15,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Add Merlin shielding gearbox maturity"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:31:40Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "67c9bbd273e061a9618cbadc7e23603e6b28718072de119337a130a1668efce4",
+      "payload_path": "forks/replay-ledger/payloads/67/67c9bbd273e061a9618cbadc7e23603e6b28718072de119337a130a1668efce4.json",
+      "sequence": 16,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Report Merlin gearbox maturity in the cog"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:31:52Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "e8ac454b29087f634e167a597acfcadc1b8c61961ead68ad584c0e1327bd6335",
+      "payload_path": "forks/replay-ledger/payloads/e8/e8ac454b29087f634e167a597acfcadc1b8c61961ead68ad584c0e1327bd6335.json",
+      "sequence": 17,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Require gearbox maturity in go-is"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:33:27Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "8a8ee29766dde5801e43f48a53bac0d22cb6d3bd16840b6d6094337c4652c696",
+      "payload_path": "forks/replay-ledger/payloads/8a/8a8ee29766dde5801e43f48a53bac0d22cb6d3bd16840b6d6094337c4652c696.json",
+      "sequence": 18,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Regenerate Merlin gearbox cog"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 13,
+  "next_sequence": 19,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
   },
-  "updated_at": "2026-08-09T00:30:42Z"
+  "updated_at": "2026-08-09T07:33:27Z"
 }

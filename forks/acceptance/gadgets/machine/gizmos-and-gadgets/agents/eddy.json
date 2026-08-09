@@ -1,10 +1,10 @@
 {
-  "accepted_at": "2026-08-09T00:31:36Z",
+  "accepted_at": "2026-08-09T07:33:57Z",
   "agent": "eddy",
-  "epoch": 6,
+  "epoch": 9,
   "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
   "gadget": "gizmos-and-gadgets",
   "gizmo": "machine",
-  "required_commit": "8ac32bbca8ef3f503101681ad750d86de0878210",
+  "required_commit": "24a95466d680c3455adf247c6e96cb8343c19264",
   "status": "accepted"
 }

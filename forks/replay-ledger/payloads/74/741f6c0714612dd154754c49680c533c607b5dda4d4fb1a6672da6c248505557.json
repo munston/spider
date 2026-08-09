@@ -1,0 +1,22 @@
+{
+  "created_at": "2026-08-09T07:29:49Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "741f6c0714612dd154754c49680c533c607b5dda4d4fb1a6672da6c248505557",
+  "payload": {
+    "agent": "edd",
+    "files": [
+      {
+        "content": "module Merlin.Scan.Gearbox where\n\nimport Data.List\n\ndata GearLink = GearLink\n  { linkName :: String,\n    linkLeft :: String,\n    linkRight :: String,\n    linkTokens :: [String]\n  }\n\ndata GearboxMaturity = GearboxMaturity\n  { maturityGearCount :: Int,\n    maturityGearFloor :: Int,\n    maturityCoherenceFailures :: [String],\n    maturityGearTexts :: [(String, String)]\n  }\n\nshieldingGearFloor :: Int\nshieldingGearFloor = 4\n\nshieldingGearLinks :: [GearLink]\nshieldingGearLinks =\n  [ GearLink \"parser-scan\" \"hsparse\" \"shielding-scan\" [\"parseHsHeader\", \"headerShieldingErrors\"],\n    GearLink \"parser-contract\" \"hsparse\" \"wires-contract\" [\"parseHsHeader\", \"headerShieldingErrors\"],\n    GearLink \"scan-contract\" \"shielding-scan\" \"wires-contract\" [\"checkShieldingScan\", \"--shielding-scan\"],\n    GearLink \"contract-installer\" \"wires-contract\" \"installer\" [\"--shielding-contract\"]\n  ]\n\ninspectShieldingGearbox :: [(String, FilePath)] -> IO GearboxMaturity\ninspectShieldingGearbox paths = do\n  texts <- mapM loadGear [(label, path) | (label, path) <- paths, not (null path)]\n  pure\n    GearboxMaturity\n      { maturityGearCount = length texts,\n        maturityGearFloor = shieldingGearFloor,\n        maturityCoherenceFailures = gearboxCoherenceFailures texts,\n        maturityGearTexts = texts\n      }\n\nloadGear :: (String, FilePath) -> IO (String, String)\nloadGear (label, path) = do\n  text <- readFile path\n  pure (label, text)\n\ngearboxCoherenceFailures :: [(String, String)] -> [String]\ngearboxCoherenceFailures texts = concatMap (linkFailures texts) shieldingGearLinks\n\nlinkFailures :: [(String, String)] -> GearLink -> [String]\nlinkFailures texts link =\n  case (lookup (linkLeft link) texts, lookup (linkRight link) texts) of\n    (Nothing, _) -> [linkName link ++ \": missing gear \" ++ linkLeft link]\n    (_, Nothing) -> [linkName link ++ \": missing gear \" ++ linkRight link]\n    (Just leftText, Just rightText) ->\n      [ linkName link ++ \": incoherent mutual token \" ++ token\n        | token <- linkTokens link,\n          not (token `isInfixOf` leftText && token `isInfixOf` rightText)\n      ]\n\ngearboxMutationDetected :: GearboxMaturity -> Bool\ngearboxMutationDetected maturity =\n  let damaged =\n        [ if label == \"shielding-scan\" then (label, \"\") else (label, text)\n          | (label, text) <- maturityGearTexts maturity\n        ]\n   in not (null (gearboxCoherenceFailures damaged))\n",
+        "op": "upsert",
+        "path": "machine.gizmo/gizmos-and-gadgets.wires/projects/merlin/src/merlin/lib/Merlin/Scan/Gearbox.hs"
+      },
+      {
+        "content": "cabal-version: 3.0\nname: merlin\nversion: 0.1.0.0\nbuild-type: Simple\n\nlibrary\n  exposed-modules:\n    Merlin\n  other-modules:\n    Merlin.Cog\n    Merlin.Report\n    Merlin.Scan\n    Merlin.Scan.Gearbox\n    Merlin.Scan.Guards\n    Merlin.Scan.Shielding\n    Merlin.Types\n  hs-source-dirs: lib\n  build-depends: base >=4.14 && <5, directory, filepath, process\n  default-language: Haskell2010\n\nexecutable merlin\n  main-is: Main.hs\n  hs-source-dirs: exe\n  build-depends: base >=4.14 && <5, merlin\n  default-language: Haskell2010\n\ntest-suite merlin-cog\n  type: exitcode-stdio-1.0\n  main-is: CogMain.hs\n  hs-source-dirs: cog\n  build-depends: base >=4.14 && <5, merlin\n  default-language: Haskell2010\n",
+        "op": "upsert",
+        "path": "machine.gizmo/gizmos-and-gadgets.wires/projects/merlin/src/merlin/merlin.cabal"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "title": "Add Merlin shielding gearbox maturity"
+  }
+}
