@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-08T23:56:44Z",
+  "created_at": "2026-08-09T08:41:46Z",
   "entries": [
     {
       "agent": "edd",
@@ -76,13 +76,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/llambda-builds/edd",
       "title": "tighten the transport-tcp retry window"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T08:41:46Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "dc0768ee7845071e1a90be140ea9df7048916e21694a699f46f2842d65cb3f1d",
+      "payload_path": "forks/replay-ledger/payloads/dc/dc0768ee7845071e1a90be140ea9df7048916e21694a699f46f2842d65cb3f1d.json",
+      "sequence": 6,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/llambda-builds/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/llambda-builds/edd",
+      "title": "verify micron targeted build result"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 6,
+  "next_sequence": 7,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/llambda-builds/edd"
   },
-  "updated_at": "2026-08-08T23:56:44Z"
+  "updated_at": "2026-08-09T08:41:46Z"
 }
