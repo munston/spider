@@ -40,6 +40,7 @@ main = do
       scenario "preserved replay keeps its bytes and stays appliable" scratchpadReplayBytes
       scenario "scratchpad submit refuses an unpromoted amalgamation" scratchpadSubmitPendingAmalgamation
       scenario "scratchpad submit renews onto current main without replaying twice" scratchpadSubmitFreshReplay
+      scenario "first scratchpad submit opens the initial acceptance epoch" scratchpadSubmitInitialEpoch
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
       scenario "worktree-guard refuses live-tree governed edits without an open scratchpad" worktreeGuardRequiresScratchpad
       scenario "worktree-guard refuses unreachable committed content" unreachableCommittedContent
@@ -718,6 +719,16 @@ scratchpadSubmitFreshReplay = withSandbox "scratchpad-submit-fresh" [] $ \sb -> 
   assertEqual "scratchpad replay reaches main" "ed\n" =<< showFile sb "origin/main" "scratch/ed.txt"
   status <- git (scratchpadIn sb "ed") ["status", "--porcelain"]
   assertEqual "submitted replay is not staged again" "" status
+
+scratchpadSubmitInitialEpoch :: IO ()
+scratchpadSubmitInitialEpoch = withSandbox "scratchpad-submit-initial" [] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  writeText (scratchpadIn sb "ed") "scratch/initial.txt" "initial\n"
+  ops_ sb ["scratchpad-submit", "sbx", "core", "ed", "--message", "initial scratchpad"]
+  assertEqual "initial scratchpad reaches main" "initial\n" =<< showFile sb "origin/main" "scratch/initial.txt"
+  index <- showFile sb "origin/main" "forks/acceptance/gadgets/sbx/core/index.json"
+  assertContains "first amalgamation opens acceptance epoch" "LS_FORK_ACCEPTANCE_INDEX_V1" index
 
 scratchpadIn :: Sandbox -> String -> FilePath
 scratchpadIn sb agent =

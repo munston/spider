@@ -1191,7 +1191,10 @@ scratchpadSubmit gizmo gadget agent argv = do
   -- work and staging it a second time.
   recordScratchpadBase root gizmo gadget agent submittedCommit
   requireUnchangedSubmissionBase root gizmo gadget expectedMain
-  gadgetAcceptEpoch gizmo gadget agent
+  epochOpen <- gadgetAcceptanceEpochOpen root gizmo gadget
+  if epochOpen
+    then gadgetAcceptEpoch gizmo gadget agent
+    else putStrLn "scratchpad-submit: no acceptance epoch yet; first amalgamation will open it"
   requireMainCommit root expectedMain
   amalgamateGadget ["--agents", agent, "--apply"] gizmo gadget
   requireMainCommit root expectedMain
@@ -1266,6 +1269,13 @@ requireRefCommit root label ref expected = do
           ++ actual
           ++ "; renew and resubmit"
       )
+
+gadgetAcceptanceEpochOpen :: FilePath -> String -> String -> IO Bool
+gadgetAcceptanceEpochOpen root gizmo gadget = do
+  indexText <- gitRawMaybe root ["show", targetRef gizmo gadget ++ ":" ++ gadgetAcceptanceIndexPath gizmo gadget]
+  pure $ case indexText >>= firstStringField "required_commit" of
+    Just _ -> True
+    Nothing -> False
 
 scratchpadPath :: FilePath -> String -> String -> String -> FilePath
 scratchpadPath root gizmo gadget agent =
