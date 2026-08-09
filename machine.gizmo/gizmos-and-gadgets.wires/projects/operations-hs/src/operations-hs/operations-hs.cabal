@@ -7,6 +7,8 @@ library
   exposed-modules:    OperationsHost
                       OperationsHost.Base
                       OperationsHost.Callsign
+                      OperationsHost.DecisionLedger
+                      OperationsHost.Gearbox
                       OperationsHost.Parallel
   hs-source-dirs:     lib
   default-language:   Haskell2010
@@ -38,6 +40,16 @@ test-suite operations-hs-contract
       base >=4.14 && <5
     , directory
     , filepath
+    , operations-hs
     , process
     , time
     , accelerator
+
+test-suite operations-hs-cog
+  type:             exitcode-stdio-1.0
+  main-is:          CogMain.hs
+  hs-source-dirs:   cog
+  default-language: Haskell2010
+  build-depends:
+      base >=4.14 && <5
+    , operations-hs

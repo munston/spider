@@ -1,0 +1,22 @@
+module OperationsHost.DecisionLedger where
+
+data Decision = Decision
+  { decisionId :: String,
+    decisionArtefact :: String,
+    decisionCog :: String,
+    decisionGears :: [String]
+  }
+  deriving (Eq, Show)
+
+decisions :: [Decision]
+decisions =
+  [ Decision "GOV-REACHABLE-REFS" "OperationsHost.recoverableContent" "cog-governance-reachability" ["lifecycle", "refs", "contract"],
+    Decision "GOV-PATCH-DELETION" "OperationsHost.refreshPatchDeletions" "cog-governance-deletion" ["lifecycle", "contract"],
+    Decision "GOV-ACTIVE-WORKFLOWS" "OperationsHost.Parallel.landingViews" "cog-governance-workflows" ["lifecycle", "parallel", "contract"],
+    Decision "GOV-STRICT-OPTIONS" "Accelerator.requireOptions" "cog-option-refusal" ["accelerator-options", "contract"],
+    Decision "GOV-SCRATCHPAD-EXCLUSIVE" "OperationsHost.refuseExistingScratchpad" "cog-scratchpad-exclusive" ["lifecycle", "contract"],
+    Decision "GOV-GEARBOX-MATURITY" "OperationsHost.Gearbox" "cog-governance-gearbox" ["lifecycle", "parallel", "refs", "contract", "accelerator-options", "gearbox"]
+  ]
+
+decisionMarker :: Decision -> String
+decisionMarker decision = "LLAMBDA-DESIGN:" ++ decisionId decision

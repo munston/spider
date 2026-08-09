@@ -12,6 +12,9 @@ import System.Exit
 import System.FilePath
 import System.IO
 import System.Process
+import qualified OperationsHost
+import qualified OperationsHost.Parallel as Parallel
+import qualified Accelerator
 
 data Sandbox = Sandbox
   { sbBase :: FilePath,
@@ -37,6 +40,11 @@ main = do
       scenario "preserved replay keeps its bytes and stays appliable" scratchpadReplayBytes
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
       scenario "worktree-guard refuses live-tree governed edits without an open scratchpad" worktreeGuardRequiresScratchpad
+      scenario "worktree-guard refuses unreachable committed content" unreachableCommittedContent
+      scenario "refresh propagates an explicit patch deletion" explicitPatchDeletion
+      scenario "workflow discovery keeps all active workflow names" workflowDiscoveryNames
+      scenario "misspelled ownership option is refused" misspelledOwnershipOption
+      scenario "second scratchpad open is rejected without changing first content" scratchpadExclusiveOpen
       {- scenario "gadget-sync-all refuses dirty uncaptured lane" dirtySyncRefused -}
       putStrLn "operations-hs native contract passed"
 
@@ -472,6 +480,72 @@ worktreeGuardRequiresScratchpad =
           "destroy check still protects novel bytes after a scratchpad is open"
           "refusing to destroy unlanded work"
           (out ++ err)
+
+unreachableCommittedContent :: IO ()
+unreachableCommittedContent = withSandbox "unreachable-commit" [] $ \sb -> do
+  let path = "sbx.gizmo" </> "local-only.hs"
+  writeText (sbClone sb) path "locally committed but not durable\n"
+  git_ (sbClone sb) ["add", path]
+  git_ (sbClone sb) ["commit", "-q", "-m", "local-only governed work"]
+  refused <- opsAllowFailure sb ["forks", "worktree-guard"]
+  case refused of
+    Result ExitSuccess out err ->
+      fail ("unreachable committed content was treated as recoverable\n" ++ out ++ err)
+    Result (ExitFailure _) out err ->
+      assertContains
+        "an object is not safe merely because it exists locally"
+        "refusing to destroy unlanded work"
+        (out ++ err)
+  git_ (sbClone sb) ["push", "-q", "origin", "HEAD:refs/heads/main"]
+  ops_ sb ["forks", "worktree-guard"]
+
+explicitPatchDeletion :: IO ()
+explicitPatchDeletion = do
+  tmp <- getTemporaryDirectory
+  stamp <- show . round . (* 1000000) <$> getPOSIXTime
+  let root = tmp </> ("operations-delete-" ++ stamp)
+      governed = root </> "sbx.gizmo" </> "obsolete.hs"
+      patch = root </> "delete.json"
+  bracket
+    (do
+      createDirectoryIfMissing True (takeDirectory governed)
+      writeText root ("sbx.gizmo" </> "obsolete.hs") "obsolete\n"
+      writeText root "delete.json" "{\"files\":[{\"op\":\"delete\",\"path\":\"sbx.gizmo/obsolete.hs\"}]}\n"
+      pure ())
+    (\() -> removePathForcibly root `catch` \(_ :: SomeException) -> pure ())
+    (\() -> do
+      OperationsHost.refreshPatchDeletions root "sbx.gizmo" patch
+      remains <- doesFileExist governed
+      when remains (fail "explicit patch deletion remained in the live gizmo"))
+
+workflowDiscoveryNames :: IO ()
+workflowDiscoveryNames =
+  assertEqual
+    "all active workflow names remain discoverable"
+    (show ["llambda-builds", "llambda-full-verification"])
+    (show (Parallel.workflowCandidates ["llambda-full-verification.json", "notes.txt", "llambda-builds.json"]))
+
+misspelledOwnershipOption :: IO ()
+misspelledOwnershipOption = do
+  rejected <-
+    try
+      (evaluate (Accelerator.optionFlag "--paths" (Accelerator.requireOptions ["--paths"] ["--owned-paths", "owned/"]))) :: IO (Either SomeException Bool)
+  case rejected of
+    Left _ -> pure ()
+    Right _ -> fail "misspelled ownership option silently produced an empty plan"
+
+scratchpadExclusiveOpen :: IO ()
+scratchpadExclusiveOpen = withSandbox "scratchpad-exclusive" [] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  let marker = scratchpadIn sb "ed" </> "exclusive.txt"
+  writeText (scratchpadIn sb "ed") "exclusive.txt" "first process bytes\n"
+  second <- opsAllowFailure sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  case second of
+    Result ExitSuccess out err -> fail ("second scratchpad open was accepted\n" ++ out ++ err)
+    Result (ExitFailure _) out err -> assertContains "second open names existing scratchpad" "scratchpad already open" (out ++ err)
+  after <- readFile marker
+  assertEqual "second scratchpad open leaves first content unchanged" "first process bytes\n" after
 
 ops :: Sandbox -> [String] -> IO Result
 ops sb args = do

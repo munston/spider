@@ -21,6 +21,8 @@ import System.IO.Error
 import System.Process
 import OperationsHost.Base
 import qualified OperationsHost.Callsign as Callsign
+import qualified OperationsHost.DecisionLedger as DecisionLedger
+import qualified OperationsHost.Gearbox as Gearbox
 import qualified OperationsHost.Parallel as Parallel
 
 data J
@@ -68,11 +70,40 @@ verifiedRoutes =
       { routeOption = "cog-guard-patch-coverage",
         routeArgs = [],
         routePrecog = "\\s -> s == \"cog-guard-patch-coverage: ok\""
+      },
+    VerifiedRoute
+      { routeOption = "cog-governance-reachability",
+        routeArgs = [],
+        routePrecog = "\\s -> s == \"cog-governance-reachability: ok\""
+      },
+    VerifiedRoute
+      { routeOption = "cog-governance-deletion",
+        routeArgs = [],
+        routePrecog = "\\s -> s == \"cog-governance-deletion: ok\""
+      },
+    VerifiedRoute
+      { routeOption = "cog-governance-workflows",
+        routeArgs = [],
+        routePrecog = "\\s -> s == \"cog-governance-workflows: ok\""
+      },
+    VerifiedRoute
+      { routeOption = "cog-scratchpad-exclusive",
+        routeArgs = [],
+        routePrecog = "\\s -> s == \"cog-scratchpad-exclusive: ok\""
+      },
+    VerifiedRoute
+      { routeOption = "cog-governance-gearbox",
+        routeArgs = [],
+        routePrecog = "\\s -> \"cog-governance-gearbox: ok\" `isInfixOf` s && \"gear-count: 6\" `isInfixOf` s && \"coherence: 0\" `isInfixOf` s && \"mock-detected: ok\" `isInfixOf` s && \"GOV-REACHABLE-REFS\" `isInfixOf` s"
       }
   ]
 
 routeOptouts :: [RouteOptout]
 routeOptouts = []
+
+okTag :: Bool -> String
+okTag True = "ok"
+okTag False = "failed"
 
 go :: String -> [String] -> IO String
 go option args =
@@ -105,6 +136,44 @@ go option args =
             then "cog-guard-patch-coverage: ok"
             else "cog-guard-patch-coverage: failed"
         )
+    "cog-governance-reachability" ->
+      pure
+        ( if blobListedInObjects "abc" "abc path/file.hs\ndef other\n"
+              && not (blobListedInObjects "abc" "def path/file.hs\n")
+            then "cog-governance-reachability: ok"
+            else "cog-governance-reachability: failed"
+        )
+    "cog-governance-deletion" ->
+      pure
+        ( if governedDeletionTarget "machine.gizmo" "machine.gizmo/x.hs" == Just "machine.gizmo/x.hs"
+              && governedDeletionTarget "machine.gizmo" "other.gizmo/x.hs" == Nothing
+              && governedDeletionTarget "machine.gizmo" "machine.gizmo" == Nothing
+            then "cog-governance-deletion: ok"
+            else "cog-governance-deletion: failed"
+        )
+    "cog-governance-workflows" ->
+      pure
+        ( if Parallel.workflowCandidates ["llambda-builds.json", "llambda-full-verification.json", "notes.txt"]
+              == ["llambda-builds", "llambda-full-verification"]
+            then "cog-governance-workflows: ok"
+            else "cog-governance-workflows: failed"
+        )
+    "cog-scratchpad-exclusive" -> cogScratchpadExclusive
+    "cog-governance-gearbox" -> do
+      maturity <- Gearbox.inspectGovernanceGearbox
+      let failures = Gearbox.maturityFailures maturity
+          countOk = Gearbox.maturityGearCount maturity >= Gearbox.maturityGearFloor maturity
+          mutationOk = Gearbox.mutationDetected maturity
+          ok = countOk && null failures && mutationOk
+      pure $
+        unlines
+          [ "cog-governance-gearbox: " ++ okTag ok,
+            "gear-count: " ++ show (Gearbox.maturityGearCount maturity),
+            "gear-floor: " ++ show (Gearbox.maturityGearFloor maturity),
+            "coherence: " ++ show (length failures),
+            "mock-detected: " ++ okTag mutationOk,
+            "decision-ids: " ++ unwords (map DecisionLedger.decisionId DecisionLedger.decisions)
+          ]
     _ -> do
       dispatch (stripForks (option : args))
         `catch` \(e :: SomeException) -> do
@@ -241,16 +310,17 @@ announceLanding :: FilePath -> String -> String -> String -> FilePath -> IO ()
 announceLanding active agent gizmo gadget patch = do
   descriptor <- patchDescriptor patch
   touched <- patchPaths patch
-  view <- Parallel.landingView gizmo gadget gadget agent touched
-  let body = case view of
-        Nothing -> Callsign.landingAnnouncement agent gizmo gadget descriptor
-        Just plan ->
-          Callsign.landingAnnouncement agent gizmo gadget descriptor
-            ++ "\n\n"
-            ++ Parallel.announcement agent gizmo gadget plan
-      kind = case view of
-        Just plan | not (null (Parallel.planTrespasses plan)) -> "collision"
-        _ -> "landing"
+  views <- Parallel.landingViews gizmo gadget agent touched
+  let body =
+        intercalate
+          "\n\n"
+          ( Callsign.landingAnnouncement agent gizmo gadget descriptor
+              : map (Parallel.announcement agent gizmo gadget) views
+          )
+      kind =
+        if any (not . null . Parallel.planTrespasses) views
+          then "collision"
+          else "landing"
   -- Written, not published.
   --
   -- Publishing here commits to main after the promote, leaving main ahead of the
@@ -591,6 +661,42 @@ mergeDirectory source destination = do
 refreshExcludedDirs :: [String]
 refreshExcludedDirs = ["bin", "dist-newstyle"]
 
+-- | Materialise deletions named by the landed patch in the live gizmo.
+--
+-- The ordinary refresh is a merge-copy because the live gizmo also carries
+-- generated junctions and build products which are not present in Git. Mirroring
+-- the directory would delete those. A patch deletion is different: it is an
+-- explicit governed decision, already covered by the worktree guard, so it can
+-- be removed precisely without guessing which absent paths are generated.
+-- LLAMBDA-DESIGN:GOV-PATCH-DELETION
+refreshPatchDeletions :: FilePath -> FilePath -> FilePath -> IO ()
+refreshPatchDeletions active gizmoDir patch = do
+  payload <- parseJsonFile patch
+  forM_ (arrayAt "files" payload) $ \item ->
+    when (stringAt "op" item == "delete") $ do
+      let governed = cleanRelPath (stringAt "path" item)
+      case governedDeletionTarget gizmoDir governed of
+        Just relative -> do
+              let target = active </> pathFromGit relative
+              directory <- doesDirectoryExist target
+              file <- doesFileExist target
+              when directory (removeDirectoryRecursive target)
+              when file (removeFile target)
+        _ ->
+          fail
+            ( "patch deletion is outside the target gizmo "
+                ++ gizmoDir
+                ++ ": "
+                ++ governed
+            )
+
+governedDeletionTarget :: FilePath -> FilePath -> Maybe FilePath
+governedDeletionTarget gizmoDir governed =
+  case splitSlash governed of
+    (owner : rest)
+      | owner == gizmoDir && not (null rest) -> Just governed
+    _ -> Nothing
+
 -- | Land a JSON patch through the full governed sequence.
 --
 -- This is the whole of land.bat. Each stage is announced as it starts so a
@@ -690,6 +796,7 @@ gadgetLand active gizmo gadget agent patch profile = do
   putStrLn "[12/12] refresh and synchronize promoted gizmo"
   resetToMain work
   refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
+  refreshPatchDeletions active gizmoDir patch
 
   -- Announce from the clone, not from the working tree.
   --
@@ -821,8 +928,8 @@ stampPromotion w gizmo gadget = do
 -- scratchpad is on a branch, so when amalgamation moves the accepted target
 -- underneath it the diff is captured and replayed rather than lost.
 --
--- An existing scratchpad is reused, never recreated. Destroying one would throw
--- away exactly the in-progress work it exists to protect.
+-- An existing scratchpad is refused, never reused or recreated. Recreating
+-- would destroy work; reuse would let two processes edit and submit one lane.
 scratchpadOpen :: String -> String -> String -> IO ()
 scratchpadOpen gizmo gadget agent = do
   root <- getCurrentDirectory
@@ -834,7 +941,7 @@ scratchpadOpen gizmo gadget agent = do
   unless laneExists $ forceAlign root lane (targetRef gizmo gadget)
   exists <- doesDirectoryExist path
   if exists
-    then putStrLn ("scratchpad: reusing " ++ path)
+    then refuseExistingScratchpad gizmo gadget agent path
     else do
       createDirectoryIfMissing True (takeDirectory path)
       -- Detached, deliberately. Amalgamation resets the lane after extracting
@@ -869,6 +976,37 @@ scratchpadOpen gizmo gadget agent = do
       putStrLn ("scratchpad: created " ++ path)
   putStrLn ("  lane:  " ++ lane)
   putStrLn ("  edit here, commit, then amalgamate; do not edit the live tree")
+
+-- LLAMBDA-DESIGN:GOV-SCRATCHPAD-EXCLUSIVE
+refuseExistingScratchpad :: String -> String -> String -> FilePath -> IO ()
+refuseExistingScratchpad gizmo gadget agent path =
+  fail
+    ( "scratchpad already open for "
+        ++ gizmo
+        ++ "/"
+        ++ gadget
+        ++ "/"
+        ++ agent
+        ++ ": "
+        ++ path
+        ++ "\n  inspect it with scratchpad-list, renew it with scratchpad-renew, or use a distinct agent"
+    )
+
+cogScratchpadExclusive :: IO String
+cogScratchpadExclusive = do
+  temp <- getTemporaryDirectory
+  let path = temp </> "operations-hs-exclusive-scratchpad-cog"
+      marker = path </> "agent-work.txt"
+  safeRemoveDir path
+  createDirectoryIfMissing True path
+  writeUtf8Binary marker "first process bytes\n"
+  second <- try (refuseExistingScratchpad "sbx" "core" "ed" path) :: IO (Either SomeException ())
+  after <- readFileStrict marker
+  safeRemoveDir path
+  pure $
+    if either (const True) (const False) second && after == "first process bytes\n"
+      then "cog-scratchpad-exclusive: ok"
+      else "cog-scratchpad-exclusive: failed"
 
 -- | Place an agent's replay on top of the newly amalgamated lane.
 --
@@ -1111,8 +1249,7 @@ worktreeGuardCli argv = do
   git_ root ["fetch", "-q", "--prune", "origin"]
   let ref = maybe mainRef id (option "--ref" argv)
       allowUnlanded = "--allow-unlanded" `elem` argv
-  git_ root ["reset", "--mixed", "-q", ref]
-  raw <- git root ["status", "--porcelain", "-uall"]
+  raw <- statusAgainstRef root ref
   covered <- case option "--patch" argv of
     Nothing -> pure []
     Just patchFile -> do
@@ -1153,10 +1290,11 @@ worktreeGuardCli argv = do
             fail "worktree-guard: refusing live-tree work without an open scratchpad"
       | otherwise -> pure ()
     _ -> pure ()
-  -- Refuse only where the tree holds the only copy. A path the tree lacks, or
-  -- whose bytes match something already committed, survives this operation in
-  -- the object database whatever the copy does to the file on disk.
-  recoverable <- mapM (recoverableContent root . snd) candidates
+  -- Refuse only where the tree holds the only durable copy. A local object is
+  -- not enough: the exact bytes must be reachable from a ref the refresh leaves
+  -- behind.
+  refs <- survivingGuardRefs root argv
+  recoverable <- mapM (recoverableContent root refs . snd) candidates
   let entries = [entry | (entry, ok) <- zip candidates recoverable, not ok]
   if null entries
     then putStrLn "worktree-guard: clear"
@@ -1171,6 +1309,20 @@ worktreeGuardCli argv = do
       putStrLn "  to discard them deliberately, pass --allow-unlanded"
       unless allowUnlanded $
         fail "worktree-guard: refusing to destroy unlanded work"
+
+-- | Read status against a target ref without consuming the caller's HEAD.
+--
+-- A mixed reset is used here because the established drift parser compares the
+-- worktree with the target in the index. Reset also moves HEAD, however, so a
+-- refused guard used to make a local-only commit unreachable before its owner
+-- could push it. Restoring HEAD in a finalizer preserves that recovery route
+-- even when status collection itself fails.
+statusAgainstRef :: FilePath -> String -> IO String
+statusAgainstRef root ref = do
+  originalHead <- trimWhitespace <$> git root ["rev-parse", "HEAD"]
+  let restoreHead = git_ root ["update-ref", "HEAD", originalHead]
+  git_ root ["reset", "--mixed", "-q", ref]
+  git root ["status", "--porcelain", "-uall"] `finally` restoreHead
 
 -- | Whether the named agent already has a scratchpad worktree for this gadget.
 --
@@ -1213,8 +1365,7 @@ worktreeSyncCli argv = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
   let ref = maybe mainRef id (option "--ref" argv)
-  git_ root ["reset", "--mixed", "-q", ref]
-  raw <- git root ["status", "--porcelain", "-uall"]
+  raw <- statusAgainstRef root ref
   let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
       entries =
         [ entry
@@ -1225,7 +1376,7 @@ worktreeSyncCli argv = do
   -- been reset to the promoted ref, a file the tree has simply not caught up
   -- with and a file an agent has edited both report as "modified", so refusing
   -- on status would refuse precisely the staleness this command exists to fix.
-  known <- mapM (recoverableContent root . snd) entries
+  known <- mapM (recoverableContent root [ref] . snd) entries
   let novel = [entry | (entry, ok) <- zip entries known, not ok]
   unless (null novel || "--allow-unlanded" `elem` argv) $ do
     putStrLn
@@ -1264,14 +1415,13 @@ targetRefCarriesPath root ref path =
 
 -- | Whether the tree's copy of a path could still be recovered if overwritten.
 --
--- A path the tree no longer holds is trivially recoverable, since the promoted
--- ref still carries it. Otherwise the test is whether the exact bytes on disk
--- already exist as an object, which they do for anything ever committed on any
--- branch or lane, and do not for content that has only ever been typed. That
--- is the real distinction between stale content and work at risk, and it is
--- not visible in status output.
-recoverableContent :: FilePath -> FilePath -> IO Bool
-recoverableContent root path = do
+-- A path the tree no longer holds is trivially recoverable. Otherwise the exact
+-- blob must be reachable from a ref the operation preserves. Object existence
+-- alone is unsafe: committing creates the blob even when no durable ref will
+-- retain it after refresh.
+-- LLAMBDA-DESIGN:GOV-REACHABLE-REFS
+recoverableContent :: FilePath -> [String] -> FilePath -> IO Bool
+recoverableContent root refs path = do
   present <- doesFileExist (root </> path)
   if not present
     then pure True
@@ -1281,7 +1431,35 @@ recoverableContent root path = do
         Nothing -> pure False
         Just sha
           | null sha -> pure False
-          | otherwise -> maybe False (const True) <$> gitRawMaybe root ["cat-file", "-e", sha]
+          | otherwise -> blobReachableFrom root refs sha
+
+-- | Refs which survive the live-tree refresh performed by land/crash.
+--
+-- Merely having a blob in the object database is not recoverability: a local
+-- commit can become unreachable as soon as refresh replaces the tree. Main,
+-- the gadget integration ref and the named agent lane are the durable lines the
+-- operation leaves behind, so at least one of them must reach the exact blob.
+survivingGuardRefs :: FilePath -> [String] -> IO [String]
+survivingGuardRefs root argv = do
+  let requested = maybe mainRef id (option "--ref" argv)
+      scoped = case (option "--gizmo" argv, option "--gadget" argv, option "--agent" argv) of
+        (Just gizmo, Just gadget, Just agent) ->
+          [ targetRef gizmo gadget,
+            "origin/" ++ gadgetAgentBranch gizmo gadget agent
+          ]
+        _ -> []
+  filterM (refExists root) (nub (requested : scoped))
+
+blobReachableFrom :: FilePath -> [String] -> String -> IO Bool
+blobReachableFrom _ [] _ = pure False
+blobReachableFrom root refs sha = do
+  objects <- gitRawMaybe root ("rev-list" : "--objects" : refs)
+  pure $ case objects of
+    Nothing -> False
+    Just text -> blobListedInObjects sha text
+
+blobListedInObjects :: String -> String -> Bool
+blobListedInObjects sha = any ((== sha) . takeWhile (not . isSpace)) . lines
 
 slashKey :: FilePath -> FilePath
 slashKey = map (\c -> if c == '\\' then '/' else c)
@@ -1295,8 +1473,7 @@ worktreeDriftCli argv = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
   let ref = maybe mainRef id (option "--ref" argv)
-  git_ root ["reset", "--mixed", "-q", ref]
-  raw <- git root ["status", "--porcelain", "-uall"]
+  raw <- statusAgainstRef root ref
   let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
       entries = [entry | Just entry <- map parseDriftRow rows, not (ignoredDrift (snd entry))]
   if null entries

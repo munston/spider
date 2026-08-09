@@ -26,6 +26,8 @@ import qualified Accelerator
 import Control.Exception
 import Data.List
 import OperationsHost.Base
+import System.Directory
+import System.FilePath
 
 -- | A path this landing touches that the plan assigns to someone else.
 data Trespass = Trespass
@@ -35,7 +37,8 @@ data Trespass = Trespass
 
 -- | What the plan says about a landing, if there is a plan at all.
 data PlanView = PlanView
-  { planSlot :: Int,
+  { planName :: String,
+    planSlot :: Int,
     planObjective :: String,
     planOwnPaths :: [String],
     planTrespasses :: [Trespass],
@@ -75,27 +78,63 @@ owns owned path =
 normalisePath :: String -> String
 normalisePath = dropWhile (== '/') . map (\c -> if c == '\\' then '/' else c) . trim
 
--- | The full plan view for one landing agent.
-landingView :: String -> String -> String -> String -> [String] -> IO (Maybe PlanView)
-landingView gizmo gadget name agent touched = do
-  loaded <- try (Accelerator.loadNamed gizmo gadget name)
-  case loaded :: Either SomeException (Either String Accelerator.State) of
-    Left _ -> pure Nothing
-    Right (Left _) -> pure Nothing
-    Right (Right st) ->
-      case Accelerator.findSlot (Accelerator.stateCursorSlot st) st of
-        Nothing -> pure Nothing
-        Just slot ->
-          pure
-            ( Just
-                PlanView
-                  { planSlot = Accelerator.slotIndex slot,
-                    planObjective = Accelerator.slotObjective slot,
-                    planOwnPaths = ownedBy slot agent,
-                    planTrespasses = trespassesFor slot agent touched,
-                    planCollisions = Accelerator.detectPathCollisions slot
-                  }
-            )
+-- | Every active workflow for this gadget, not a workflow guessed from the
+-- gadget name.
+--
+-- Accelerator names are deliberately independent of gadget names. Assuming
+-- they match made a newly opened workflow invisible to landing, so ownership
+-- collisions passed silently even though the plan existed. Discovery reads the
+-- gadget's accelerator directory and keeps each workflow whose cursor names a
+-- non-complete slot.
+-- LLAMBDA-DESIGN:GOV-ACTIVE-WORKFLOWS
+landingViews :: String -> String -> String -> [String] -> IO [PlanView]
+landingViews gizmo gadget agent touched = do
+  root <- repositoryRoot
+  let directory = root </> "forks" </> "accelerators" </> gizmo </> gadget
+  present <- doesDirectoryExist directory
+  if not present
+    then pure []
+    else do
+      entries <- workflowCandidates <$> listDirectory directory
+      fmap concat $ mapM (\name -> do
+        loaded <- try (Accelerator.loadNamed gizmo gadget name)
+        pure $ case loaded :: Either SomeException (Either String Accelerator.State) of
+          Left _ -> []
+          Right (Left _) -> []
+          Right (Right st) ->
+            case Accelerator.findSlot (Accelerator.stateCursorSlot st) st of
+              Nothing -> []
+              Just slot
+                | Accelerator.slotStatus slot `elem` ["complete", "completed", "skipped"] -> []
+                | otherwise ->
+                    [ PlanView
+                        { planName = Accelerator.stateName st,
+                          planSlot = Accelerator.slotIndex slot,
+                          planObjective = Accelerator.slotObjective slot,
+                          planOwnPaths = ownedBy slot agent,
+                          planTrespasses = trespassesFor slot agent touched,
+                          planCollisions = Accelerator.detectPathCollisions slot
+                        }
+                    ]) entries
+
+-- | Names represented by state files in an accelerator directory.
+--
+-- Keeping all JSON names is the contract. The historical mock selected only
+-- @<gadget>.json@, which made any independently named workflow disappear.
+workflowCandidates :: [FilePath] -> [String]
+workflowCandidates entries =
+  sort [dropExtension entry | entry <- entries, takeExtension entry == ".json"]
+
+repositoryRoot :: IO FilePath
+repositoryRoot = getCurrentDirectory >>= ascend
+  where
+    ascend path = do
+      git <- doesDirectoryExist (path </> ".git")
+      if git
+        then pure path
+        else do
+          let parent = takeDirectory path
+          if parent == path then pure path else ascend parent
 
 -- | What the channel is told about a landing that has a plan behind it.
 --
@@ -113,6 +152,8 @@ announcement agent gizmo gadget view =
         ++ gadget
         ++ " in slot "
         ++ show (planSlot view)
+        ++ " of "
+        ++ planName view
         ++ ": "
         ++ planObjective view
     ]
@@ -139,7 +180,7 @@ announcement agent gizmo gadget view =
 -- | Lines for the landing result, so the same warning reaches llambda.
 diagnostics :: PlanView -> [String]
 diagnostics view =
-  [ "plan: slot " ++ show (planSlot view) ++ " " ++ planObjective view
+  [ "plan: " ++ planName view ++ " slot " ++ show (planSlot view) ++ " " ++ planObjective view
   ]
     ++ [ "trespass: " ++ trespassPath t ++ " owned by " ++ intercalate ", " (trespassOwners t)
          | t <- planTrespasses view

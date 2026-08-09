@@ -11,6 +11,7 @@ main = do
   runCase "source-check" [] (\s -> "source-check: ok" `isInfixOf` s && "haskell-accelerator: present" `isInfixOf` s && "runtime: haskell" `isInfixOf` s && "lsc1.json: present" `isInfixOf` s)
   runCase "sample" [] (\s -> "LS_FORK_ACCELERATOR_V1" `isInfixOf` s && "lsc1" `isInfixOf` s && "agents" `isInfixOf` s)
   runCase "sample-status" [] (\s -> "lambdascript/core accelerator lsc1" `isInfixOf` s && "current=1" `isInfixOf` s && "ed:" `isInfixOf` s && "edd:" `isInfixOf` s && "eddy:" `isInfixOf` s)
+  runCase "cog-option-refusal" [] (\s -> s == "cog-option-refusal: ok")
   return ()
 
 runCase :: String -> [String] -> (String -> Bool) -> IO ()

@@ -817,6 +817,7 @@ checkCollectionAuthority authority = do
 -- The machine form preserves the original source-bearing collection. The
 -- micron form is deliberately source-free: its only provisioned payload is
 -- the self-contained Micron executable at @bin/llambda-micron.exe@.
+-- LLAMBDA-DESIGN:COLLECTION-TWO-MODES
 createGizmosRoot :: FilePath -> FilePath -> String -> IO String
 createGizmosRoot file requested mode = do
   source <- load file
