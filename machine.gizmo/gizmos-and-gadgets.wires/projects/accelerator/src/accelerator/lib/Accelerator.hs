@@ -92,7 +92,7 @@ verifiedRoutes =
     VerifiedRoute
       { routeOption = "sample-status",
         routeArgs = [],
-        routePrecog = "\\s -> \"lambdascript/core accelerator lsc1\" `isInfixOf` s && \"cursor=1\" `isInfixOf` s && \"ed:\" `isInfixOf` s && \"edd:\" `isInfixOf` s && \"eddy:\" `isInfixOf` s"
+        routePrecog = "\\s -> \"lambdascript/core accelerator lsc1\" `isInfixOf` s && \"current=1\" `isInfixOf` s && \"ed:\" `isInfixOf` s && \"edd:\" `isInfixOf` s && \"eddy:\" `isInfixOf` s"
       }
   ]
 

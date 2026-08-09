@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-08T23:36:17Z",
+  "created_at": "2026-08-09T00:02:26Z",
   "entries": [
     {
       "agent": "edd",
@@ -46,13 +46,43 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
       "title": "Regenerate Accelerator cog and restore gadget wire metadata"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:02:20Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "f2bb111d6f065c5a36822b4e46f4f12d720ae7396ac839a66c146c53506f6a62",
+      "payload_path": "forks/replay-ledger/payloads/f2/f2bb111d6f065c5a36822b4e46f4f12d720ae7396ac839a66c146c53506f6a62.json",
+      "sequence": 4,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Fix Accelerator sample status cog predicate"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:02:26Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "d1e519d262b1b0be4d2d78354ca32d741c6d7b1104de67ba4ca9821b6d17a8f7",
+      "payload_path": "forks/replay-ledger/payloads/d1/d1e519d262b1b0be4d2d78354ca32d741c6d7b1104de67ba4ca9821b6d17a8f7.json",
+      "sequence": 5,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Regenerate Accelerator sample status cog"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 4,
+  "next_sequence": 6,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
   },
-  "updated_at": "2026-08-08T23:36:17Z"
+  "updated_at": "2026-08-09T00:02:26Z"
 }
