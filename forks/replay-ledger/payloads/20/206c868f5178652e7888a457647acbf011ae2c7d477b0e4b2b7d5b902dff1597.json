@@ -1,0 +1,48 @@
+{
+  "created_at": "2026-08-09T07:41:36Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "206c868f5178652e7888a457647acbf011ae2c7d477b0e4b2b7d5b902dff1597",
+  "payload": {
+    "agent": "edd",
+    "files": [
+      {
+        "op": "delete",
+        "path": "machine.gizmo/elliot.wires/projects/elliot/src/elliot/cog/fixtures/module-transfer/target-one-line-lf.hs"
+      },
+      {
+        "op": "delete",
+        "path": "machine.gizmo/elliot.wires/projects/elliot/src/elliot/cog/fixtures/module-transfer/target-one-line-crlf.hs"
+      },
+      {
+        "op": "delete",
+        "path": "machine.gizmo/elliot.wires/projects/elliot/src/elliot/cog/fixtures/module-transfer/target-bare-where-lf.hs"
+      },
+      {
+        "op": "delete",
+        "path": "machine.gizmo/elliot.wires/projects/elliot/src/elliot/cog/fixtures/module-transfer/target-bare-where-crlf.hs"
+      },
+      {
+        "content": "module Demo.Target (gamma) where\n\nimport Data.Map\n\ngamma = 7\n",
+        "op": "upsert",
+        "path": "machine.gizmo/elliot.wires/projects/elliot/src/elliot/cog/fixtures/module-transfer/target-one-line-lf.fixture"
+      },
+      {
+        "content": "module Demo.Target (gamma) where\r\n\r\nimport Data.Map\r\n\r\ngamma = 7\r\n",
+        "op": "upsert",
+        "path": "machine.gizmo/elliot.wires/projects/elliot/src/elliot/cog/fixtures/module-transfer/target-one-line-crlf.fixture"
+      },
+      {
+        "content": "module Demo.Target\n  (gamma)\nwhere\n\nimport Data.Map\n\ngamma = 7\n",
+        "op": "upsert",
+        "path": "machine.gizmo/elliot.wires/projects/elliot/src/elliot/cog/fixtures/module-transfer/target-bare-where-lf.fixture"
+      },
+      {
+        "content": "module Demo.Target\r\n  (gamma)\r\nwhere\r\n\r\nimport Data.Map\r\n\r\ngamma = 7\r\n",
+        "op": "upsert",
+        "path": "machine.gizmo/elliot.wires/projects/elliot/src/elliot/cog/fixtures/module-transfer/target-bare-where-crlf.fixture"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "title": "Keep module shielding samples out of the Haskell source surface"
+  }
+}

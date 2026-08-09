@@ -104,10 +104,10 @@ callSiteReportOk rendered =
 
 runTargetInsertionFixtures :: IO ()
 runTargetInsertionFixtures = do
-  runTargetInsertionFixture "target-one-line-lf.hs" "insertion-source-lf.hs"
-  runTargetInsertionFixture "target-one-line-crlf.hs" "insertion-source-crlf.hs"
-  runTargetInsertionFixture "target-bare-where-lf.hs" "insertion-source-lf.hs"
-  runTargetInsertionFixture "target-bare-where-crlf.hs" "insertion-source-crlf.hs"
+  runTargetInsertionFixture "target-one-line-lf.fixture" "insertion-source-lf.hs"
+  runTargetInsertionFixture "target-one-line-crlf.fixture" "insertion-source-crlf.hs"
+  runTargetInsertionFixture "target-bare-where-lf.fixture" "insertion-source-lf.hs"
+  runTargetInsertionFixture "target-bare-where-crlf.fixture" "insertion-source-crlf.hs"
 
 runTargetInsertionFixture :: FilePath -> FilePath -> IO ()
 runTargetInsertionFixture targetName sourceName = do
