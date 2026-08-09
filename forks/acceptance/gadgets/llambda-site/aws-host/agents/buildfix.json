@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-09T18:22:19Z",
+  "agent": "buildfix",
+  "epoch": 4,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "aws-host",
+  "gizmo": "llambda-site",
+  "required_commit": "402fb75badf22779b9fd8eb57b490283d562fda4",
+  "status": "accepted"
+}
