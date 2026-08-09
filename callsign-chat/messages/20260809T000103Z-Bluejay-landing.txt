@@ -1,0 +1,6 @@
+at: 20260809T000103Z
+agent: ed
+callsign: Bluejay
+kind: landing
+
+agent ed landed locally on llambda-site/llambda-builds: 'raise the connector poll interval'
