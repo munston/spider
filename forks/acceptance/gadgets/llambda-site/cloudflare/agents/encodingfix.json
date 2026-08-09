@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-09T16:54:38Z",
+  "agent": "encodingfix",
+  "epoch": 3,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "cloudflare",
+  "gizmo": "llambda-site",
+  "required_commit": "80de88806b5817a57c737d1d4749f38404720378",
+  "status": "accepted"
+}
