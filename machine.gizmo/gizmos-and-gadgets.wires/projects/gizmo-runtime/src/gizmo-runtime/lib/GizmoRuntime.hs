@@ -2737,7 +2737,7 @@ renderOnepushBat :: FilePath -> FilePath -> String -> String
 renderOnepushBat runtimeExe auth gadget =
   unlines
     [ "@echo off",
-      "setlocal",
+      "setlocal EnableExtensions EnableDelayedExpansion",
       "set \"ROOT=%~dp0.\"",
       "set \"RUNTIME_EXE=" ++ runtimeExe ++ "\"",
       "set \"GADGETS_FILE=" ++ auth ++ "\"",
@@ -2770,10 +2770,10 @@ renderOnepushBat runtimeExe auth gadget =
       ":args_done",
       "if \"%BUTTONS_EXE%\"==\"\" (",
       "  set \"RESOLVE_FILE=%TEMP%\\gizmo-buttons-%RANDOM%.txt\"",
-      "  \"%RUNTIME_EXE%\" resolve-program-path \"%GADGETS_FILE%\" \"%GADGET_NAME%\" buttons > \"%RESOLVE_FILE%\"",
-      "  if errorlevel 1 exit /b %ERRORLEVEL%",
-      "  set /p BUTTONS_EXE=<\"%RESOLVE_FILE%\"",
-      "  del \"%RESOLVE_FILE%\" >nul 2>nul",
+      "  \"%RUNTIME_EXE%\" resolve-program-path \"%GADGETS_FILE%\" \"%GADGET_NAME%\" buttons > \"!RESOLVE_FILE!\"",
+      "  if errorlevel 1 exit /b !ERRORLEVEL!",
+      "  set /p BUTTONS_EXE=<\"!RESOLVE_FILE!\"",
+      "  del \"!RESOLVE_FILE!\" >nul 2>nul",
       ")",
       "if not exist \"%BUTTONS_EXE%\" (",
       "  echo buttons executable not found: %BUTTONS_EXE%",
