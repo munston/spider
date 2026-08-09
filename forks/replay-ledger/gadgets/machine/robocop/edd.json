@@ -1,0 +1,88 @@
+{
+  "agent": "edd",
+  "created_at": "2026-08-09T07:43:11Z",
+  "entries": [
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:42:51Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "2b38ef963a77c74f37df872d7be087071dcfbffd47f3b4111ec043f70469a928",
+      "payload_path": "forks/replay-ledger/payloads/2b/2b38ef963a77c74f37df872d7be087071dcfbffd47f3b4111ec043f70469a928.json",
+      "sequence": 1,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/robocop/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/robocop/edd",
+      "title": "Remove Robocop import shielding"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:42:56Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "9763e01f6895527c045bf1f87eed38966d7c178b25c7336601c7d60a3bf39b62",
+      "payload_path": "forks/replay-ledger/payloads/97/9763e01f6895527c045bf1f87eed38966d7c178b25c7336601c7d60a3bf39b62.json",
+      "sequence": 2,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/robocop/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/robocop/edd",
+      "title": "Remove RobocopCompat import shielding"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:43:01Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "b81a310429c8cd2258c4981554e6b2e31aee3499209fe30d15138f5f7c51c3a5",
+      "payload_path": "forks/replay-ledger/payloads/b8/b81a310429c8cd2258c4981554e6b2e31aee3499209fe30d15138f5f7c51c3a5.json",
+      "sequence": 3,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/robocop/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/robocop/edd",
+      "title": "Remove Grep import shielding"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:43:06Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "06cc049f03bebc062a10bb9847760adc4b727fca49b12d776332f2333be86884",
+      "payload_path": "forks/replay-ledger/payloads/06/06cc049f03bebc062a10bb9847760adc4b727fca49b12d776332f2333be86884.json",
+      "sequence": 4,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/robocop/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/robocop/edd",
+      "title": "Remove Audit import shielding"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:43:11Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "0a3c87eb1d344235146c4f2416917ecb182fdfef50e5239342aacfe43eac32f1",
+      "payload_path": "forks/replay-ledger/payloads/0a/0a3c87eb1d344235146c4f2416917ecb182fdfef50e5239342aacfe43eac32f1.json",
+      "sequence": 5,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/robocop/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/robocop/edd",
+      "title": "Remove Build import shielding"
+    }
+  ],
+  "format": "LS_FORK_REPLAY_LEDGER_V1",
+  "next_sequence": 6,
+  "target": {
+    "kind": "ref",
+    "target_ref": "gadget-agents/machine/robocop/edd"
+  },
+  "updated_at": "2026-08-09T07:43:11Z"
+}

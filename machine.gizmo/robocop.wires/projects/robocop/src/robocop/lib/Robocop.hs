@@ -12,7 +12,7 @@ module Robocop where
 import Folders.Routes
 import qualified RobocopySnapshot as RS
 import qualified RobocopCompat as RC
-import Robocop.ReadWriteAndType (fileTextBody, readFileText)
+import Robocop.ReadWriteAndType
 import System.Directory
 import System.FilePath
 import Data.List

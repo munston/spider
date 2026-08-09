@@ -12,7 +12,7 @@ and earlier robocop versions under `1/robocop/` in the workspace.
 module RobocopCompat where
 
 import qualified RobocopySnapshot as RS
-import Robocop.ReadWriteAndType (FileText (..), readFileText, writeFileText)
+import Robocop.ReadWriteAndType
 import Data.List
 import Control.Monad
 import Data.Ord
