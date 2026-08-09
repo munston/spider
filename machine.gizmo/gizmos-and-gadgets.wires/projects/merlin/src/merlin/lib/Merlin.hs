@@ -35,7 +35,7 @@ verifiedRoutes =
       { routeOption = "cog-shielding-guards-live",
         routeArgs = [],
         routePrecog =
-          "\\s -> \"cog-shielding-guards-live: ok\" `isInfixOf` s && \"shielding-guards-ok: ok\" `isInfixOf` s && \"shielding-guard-bypass: 0\" `isInfixOf` s && \"shielding-guard-missing: 0\" `isInfixOf` s"
+          "\\s -> \"cog-shielding-guards-live: ok\" `isInfixOf` s && \"shielding-guards-ok: ok\" `isInfixOf` s && \"shielding-guard-bypass: 0\" `isInfixOf` s && \"shielding-guard-missing: 0\" `isInfixOf` s && \"shielding-gear-floor: 4\" `isInfixOf` s && \"shielding-gear-count-ok: ok\" `isInfixOf` s && \"shielding-gear-coherency: 0\" `isInfixOf` s && \"shielding-gear-coherency-ok: ok\" `isInfixOf` s && \"shielding-mock-detected: ok\" `isInfixOf` s"
       },
     VerifiedRoute
       { routeOption = "cog-shielding-contract-live",
