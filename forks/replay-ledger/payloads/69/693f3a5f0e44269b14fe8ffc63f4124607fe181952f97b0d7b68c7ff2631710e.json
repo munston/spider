@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-09T07:27:44Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "693f3a5f0e44269b14fe8ffc63f4124607fe181952f97b0d7b68c7ff2631710e",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "ed wrote here\n",
+        "op": "upsert",
+        "path": "llambda-site.gizmo/notes/trespass.txt"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "trespass test",
+    "title": "touch the notes track"
+  }
+}

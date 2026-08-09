@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-09T00:00:19Z",
+  "created_at": "2026-08-09T07:27:44Z",
   "entries": [
     {
       "agent": "ed",
@@ -46,13 +46,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/llambda-builds/ed",
       "title": "raise the connector poll interval"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-09T07:27:44Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "693f3a5f0e44269b14fe8ffc63f4124607fe181952f97b0d7b68c7ff2631710e",
+      "payload_path": "forks/replay-ledger/payloads/69/693f3a5f0e44269b14fe8ffc63f4124607fe181952f97b0d7b68c7ff2631710e.json",
+      "sequence": 4,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/llambda-builds/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/llambda-builds/ed",
+      "title": "touch the notes track"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 4,
+  "next_sequence": 5,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/llambda-builds/ed"
   },
-  "updated_at": "2026-08-09T00:00:19Z"
+  "updated_at": "2026-08-09T07:27:44Z"
 }
