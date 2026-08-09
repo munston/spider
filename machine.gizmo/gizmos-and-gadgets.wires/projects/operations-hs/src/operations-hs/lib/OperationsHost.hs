@@ -1078,9 +1078,23 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
           recordScratchpadBase root gizmo gadget agent rebased
           putStrLn ("scratchpad-renew: replay applied on top of " ++ lane)
         else do
+          -- Record the base even though the replay failed. The checkout, reset
+          -- and clean above have already moved the scratchpad onto the lane, so
+          -- leaving the old base recorded would make HEAD and the base disagree
+          -- permanently. The next replay would then be measured from a commit
+          -- the scratchpad left long ago and would carry every change landed in
+          -- between -- other agents' work included -- back onto a target that
+          -- already has it, which cannot apply. One failure would guarantee the
+          -- next, with a wider patch each time. Recording here keeps the failure
+          -- to the single replay that actually failed.
+          rebased <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
+          recordScratchpadBase root gizmo gadget agent rebased
           putStrLn ("scratchpad-renew: replay did NOT apply on top of " ++ lane)
           putStrLn ("  preserved: " ++ scratchpadReplayPath root gizmo gadget agent)
-          putStrLn "  reconcile it in the scratchpad, then submit"
+          -- The clean above emptied the scratchpad, so there is nothing in it to
+          -- reconcile against. Say where the work actually is.
+          putStrLn "  the scratchpad now holds the lane, not your work"
+          putStrLn "  apply the preserved patch here, or recover it from the lane, then submit"
           fail "scratchpad-renew: manual reconciliation required"
 
 -- | Where a scratchpad's base commit is remembered.
