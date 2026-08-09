@@ -6,6 +6,9 @@ build-type: Simple
 library
   exposed-modules:
       LlambdaMicron
+      LlambdaMicron.Cog
+      LlambdaMicron.DecisionLedger
+      LlambdaMicron.Gearbox
   hs-source-dirs:
       lib
   build-depends:
@@ -42,4 +45,14 @@ executable llambda-micron
     , llambda-micron
   default-language:
       Haskell2010
+  ghc-options: -Wall
+
+test-suite llambda-micron-cog
+  type: exitcode-stdio-1.0
+  main-is: CogMain.hs
+  hs-source-dirs: cog
+  build-depends:
+      base >=4.14 && <5
+    , llambda-micron
+  default-language: Haskell2010
   ghc-options: -Wall

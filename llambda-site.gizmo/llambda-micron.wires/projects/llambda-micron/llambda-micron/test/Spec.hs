@@ -2,6 +2,7 @@ module Main where
 
 import Control.Exception
 import Control.Monad
+import Data.List
 import LlambdaMicron
 import System.Directory
 import System.FilePath
@@ -28,6 +29,15 @@ main = do
   case invalid of
     Left _ -> pure ()
     Right value -> fail ("invalid collection was accepted: " ++ value)
+  unless (micronCommands == ["ship", "land", "crash", "safety-advance"]) (fail "micron command surface widened")
+  let (selected, retained) = takeCollectionRoot ["land", "--collection-root", machineRoot, "gizmo", "gadget", "agent", "patch.json"]
+  unless (selected == Just machineRoot && "patch.json" `elem` retained) (fail "trusted collection root parsing changed")
+  success <- runTargetedBuild (pure "compiler report")
+  unless ("landed and built" `isInfixOf` success) (fail "successful targeted build lacked its marker")
+  failed <- try (runTargetedBuild (fail "predictable compiler failure")) :: IO (Either SomeException String)
+  case failed of
+    Left _ -> pure ()
+    Right output -> fail ("failed targeted build returned a success marker: " ++ output)
   ignoreFailure (removePathForcibly fixture)
   putStrLn "llambda-micron collection contract passed"
 

@@ -23,13 +23,45 @@ import Control.Monad
 import Data.List
 import qualified Elliot.Ship as Ship
 import qualified GizmoRuntime
+import qualified LlambdaMicron.Cog as Cog
 import qualified OperationsHost
 import System.Directory
 import System.Environment
 import System.FilePath
 import qualified Wires
 
+data VerifiedRoute = VerifiedRoute
+  { routeOption :: String,
+    routeArgs :: [String],
+    routePrecog :: String
+  }
+  deriving (Eq, Show)
+
+data RouteOptout = RouteOptout
+  { routeOptoutOption :: String,
+    routeOptoutReason :: String
+  }
+  deriving (Eq, Show)
+
+verifiedRoutes :: [VerifiedRoute]
+verifiedRoutes =
+  [ VerifiedRoute {routeOption = "cog-micron-command-surface", routeArgs = [], routePrecog = "\\s -> s == \"cog-micron-command-surface: ok\""},
+    VerifiedRoute {routeOption = "cog-micron-collection-layouts", routeArgs = [], routePrecog = "\\s -> s == \"cog-micron-collection-layouts: ok\""},
+    VerifiedRoute {routeOption = "cog-micron-build-classification", routeArgs = [], routePrecog = "\\s -> s == \"cog-micron-build-classification: ok\""},
+    VerifiedRoute {routeOption = "cog-micron-build-dispatch", routeArgs = [], routePrecog = "\\s -> s == \"cog-micron-build-dispatch: ok\""},
+    VerifiedRoute {routeOption = "cog-micron-gearbox", routeArgs = [], routePrecog = "\\s -> \"cog-micron-gearbox: ok\" `isInfixOf` s && \"gear-count: 7\" `isInfixOf` s && \"coherence: 0\" `isInfixOf` s && \"mock-detected: ok\" `isInfixOf` s && \"MICRON-TARGETED-BUILD\" `isInfixOf` s"}
+  ]
+
+routeOptouts :: [RouteOptout]
+routeOptouts =
+  [ RouteOptout {routeOptoutOption = "ship", routeOptoutReason = "stages and archives a real collection"},
+    RouteOptout {routeOptoutOption = "land", routeOptoutReason = "mutates the governed origin and live tree"},
+    RouteOptout {routeOptoutOption = "crash", routeOptoutReason = "mutates a governed lane and live tree"},
+    RouteOptout {routeOptoutOption = "safety-advance", routeOptoutReason = "records the live collection safety stamp"}
+  ]
+
 -- | The whole of micron's surface.
+-- LLAMBDA-DESIGN:MICRON-COMMAND-SURFACE
 micronCommands :: [String]
 micronCommands = ["ship", "land", "crash", "safety-advance"]
 
@@ -38,7 +70,14 @@ collectionRootFlag = "--collection-root"
 
 -- | Entry point named by go-is.
 go :: String -> [String] -> IO String
-go option args = run (option : args)
+go option args =
+  case option of
+    "cog-micron-command-surface" -> pure (Cog.cogCommandSurface micronCommands)
+    "cog-micron-collection-layouts" -> Cog.cogCollectionLayouts resolveCollection
+    "cog-micron-build-classification" -> pure (Cog.cogBuildClassification targetedBuildSuccess buildUnavailable)
+    "cog-micron-build-dispatch" -> Cog.cogBuildDispatch runTargetedBuild
+    "cog-micron-gearbox" -> Cog.cogGearbox
+    _ -> run (option : args)
 
 run :: [String] -> IO String
 run argv =
@@ -50,6 +89,7 @@ dispatch _ [] = pure usage
 dispatch _ ("--list" : _) = pure (show micronCommands)
 dispatch _ ("--help" : _) = pure usage
 dispatch chosen ("ship" : args) = do
+  -- LLAMBDA-DESIGN:MICRON-INPROCESS-LIFECYCLE
   root <- resolveCollection chosen
   Ship.ship [] root (listToMaybe args)
 dispatch chosen ("land" : gizmo : gadget : agent : patch : rest) =
@@ -88,6 +128,7 @@ takeCollectionRoot (arg : rest) =
 -- A collection is either source-bearing, with @machine.gizmo@, or explicitly
 -- Micron-only, with @bin/llambda-micron.exe@. The suffix and one of those two
 -- layouts are both required, so an arbitrary directory is never accepted.
+-- LLAMBDA-DESIGN:MICRON-TRUSTED-COLLECTION
 resolveCollection :: Maybe FilePath -> IO FilePath
 resolveCollection chosen = do
   candidate <- case chosen of
@@ -161,10 +202,22 @@ buildLanded root gizmo gadget = do
   let authority = root </> (gizmo ++ ".gizmo") </> (gizmo ++ ".gadgets")
   present <- doesFileExist authority
   if not present
-    then pure ("landed; no authority to build at " ++ authority ++ "\n")
-    else do
-      report <- GizmoRuntime.dispatch ["gadget-onepush", authority, gadget, "--install-only"]
-      pure (report ++ "\nlanded and built\n")
+    then pure (buildUnavailable authority)
+    else runTargetedBuild (GizmoRuntime.dispatch ["gadget-onepush", authority, gadget, "--install-only"])
+
+-- | Attach the success marker only after the build action has returned.
+--
+-- A thrown compiler failure bypasses this function's formatter, so failure text
+-- can never be decorated with the marker the connector treats as build_ok.
+-- LLAMBDA-DESIGN:MICRON-TARGETED-BUILD
+runTargetedBuild :: IO String -> IO String
+runTargetedBuild action = targetedBuildSuccess <$> action
+
+targetedBuildSuccess :: String -> String
+targetedBuildSuccess report = report ++ "\nlanded and built\n"
+
+buildUnavailable :: FilePath -> String
+buildUnavailable authority = "landed; no authority to build at " ++ authority ++ "\n"
 
 profileOf :: [String] -> String
 profileOf ("--profile" : value : _) = value
