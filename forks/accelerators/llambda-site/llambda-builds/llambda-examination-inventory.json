@@ -1,0 +1,45 @@
+{
+  "format": "LS_LLAMBDA_EXAMINATION_INVENTORY_V1",
+  "name": "llambda-examination-inventory",
+  "workflow": ".grok/workflows/llambda-full-examination.rhai",
+  "accelerator": "forks/accelerators/llambda-site/llambda-builds/llambda-full-verification.json",
+  "note": "llambda-site.gizmo/llambda-builds.wires/notes/LLAMBDA-EXAMINATION.md",
+  "cogs": {
+    "eddy": [
+      "cog-exam-inventory",
+      "cog-exam-site-gears",
+      "cog-exam-artefacts",
+      "cog-exam-ship-inputs"
+    ],
+    "ed": [
+      "cog-exam-connector (pending)",
+      "cog-exam-envelope (pending)"
+    ],
+    "edd": [
+      "cog-exam-micron (pending)",
+      "cog-exam-scratchpad (pending)"
+    ]
+  },
+  "gears": {
+    "site": [
+      "site-proforma",
+      "site-generate",
+      "site-auth-js",
+      "interaction-crypto",
+      "interactions-api",
+      "site-chat",
+      "interaction-bridge",
+      "builds-ship",
+      "site-verify"
+    ]
+  },
+  "decisions_owner_eddy": [
+    "D-SITE-PROFORMA",
+    "D-AUTH-FIREBASE",
+    "D-RESULT-ENCRYPTION",
+    "D-CONNECTOR-LOOPBACK",
+    "D-SHIP-STRIP",
+    "D-LOCAL-VERIFY",
+    "D-INSTALL-PACKAGES"
+  ]
+}

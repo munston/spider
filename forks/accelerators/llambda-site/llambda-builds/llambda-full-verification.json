@@ -1,0 +1,295 @@
+{
+  "format": "LS_FORK_ACCELERATOR_V1",
+  "name": "llambda-full-verification",
+  "gizmo": "llambda-site",
+  "gadget": "llambda-builds",
+  "created_at": "2026-08-09 08:47:09.0704932 UTC",
+  "updated_at": "2026-08-09 08:47:24.742796 UTC",
+  "cursor": {
+    "slot": 1
+  },
+  "agents": [
+    "ed",
+    "edd",
+    "eddy"
+  ],
+  "global_objective": "Prove every llambda design decision through artefacts, cogs, component gears, adversarial mock detection, and end-to-end acceptance",
+  "rules": [
+    "Each agent keeps a distinct responsibility track.",
+    "For every turn, each agent maintains current implementation, next-slot complete plan, and plus-two lookahead.",
+    "Compile or verification failures enter an attempt loop for the same slot.",
+    "A slot advances only after every active agent has an accepted patch or is explicitly marked skipped.",
+    "JSON landing records replay history; lane propagation belongs to audited amalgamation."
+  ],
+  "slots": [
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [
+            "llambda-site.gizmo/aws-host.wires/projects/aws-host/local-connector/"
+          ],
+          "patch_goal": "Connector verification gears and cogs",
+          "plan": "Map every decision to artefact, cog, and per-component gear; identify mock-surviving gaps",
+          "responsibility": "Audit local connector, Downloads watcher, results, acknowledgements, and cryptographic origin proof"
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [
+            "llambda-site.gizmo/llambda-micron.wires/",
+            "machine.gizmo/gizmos-and-gadgets.wires/projects/operations-hs/"
+          ],
+          "patch_goal": "Governance lifecycle verification gears and cogs",
+          "plan": "Map lifecycle decisions to artefacts, cogs, and gears; identify reachability-only and mock gaps",
+          "responsibility": "Audit Micron, Elliot, OperationsHost governance, lane, build, promotion, collision, and scratchpad semantics"
+        },
+        "eddy": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "Slot 2-3: peer ed envelope/connector proofs; slot 5: browser inbox agent-readable cogs; slot 6: packaging security negatives",
+          "notes": "Implemented examination harness: LlambdaBuilds.Examination + Gearbox, cogs cog-exam-inventory/site-gears/artefacts/ship-inputs, note LLAMBDA-EXAMINATION.md, workflow .grok/workflows/llambda-full-examination.rhai. Peer ed/edd decisions remain placeholders until their lanes land cogs.",
+          "owned_paths": [
+            "llambda-site.gizmo/cloudflare.wires/",
+            "llambda-site.gizmo/llambda-builds.wires/",
+            "forks/accelerators/llambda-site/llambda-builds/",
+            ".grok/workflows/llambda-full-examination.rhai"
+          ],
+          "patch_goal": "Site examination cogs, gears, workflow, and shared accelerator locations",
+          "plan": "Land examination inventory and site gearbox; coordinate peers via callsign; advance slot only after ed/edd fill their inventories",
+          "responsibility": "Audit site interaction, browser relay, authentication, inbox, agent readability, packaging, and deployment"
+        }
+      },
+      "index": 1,
+      "objective": "Inventory decisions, artefacts, cogs, gears, and uncovered seams",
+      "status": "active"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "eddy": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 2,
+      "objective": "Prove envelope, authorization, signature, and schema contracts",
+      "status": "planned"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "eddy": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 3,
+      "objective": "Prove connector watcher, landing, build, result, and acknowledgement state machines",
+      "status": "planned"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "eddy": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 4,
+      "objective": "Prove Micron governance, lane, collision, scratchpad, promotion, and build semantics",
+      "status": "planned"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "eddy": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 5,
+      "objective": "Prove browser relay, interaction authentication, inbox, and agent-readable diagnostics",
+      "status": "planned"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "eddy": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 6,
+      "objective": "Prove packaging, deployment, clean-machine lifecycle, and security negatives",
+      "status": "planned"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "eddy": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 7,
+      "objective": "Run mutation-resistant go-is and complete end-to-end acceptance",
+      "status": "planned"
+    }
+  ]
+}

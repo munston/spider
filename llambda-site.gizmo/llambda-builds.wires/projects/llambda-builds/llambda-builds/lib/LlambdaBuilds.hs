@@ -9,18 +9,74 @@
 --
 -- Deploying and stopping the connector are not Elliot operations at all and
 -- never were; they lived in loose .bat files at the collection root.
+--
+-- Examination cogs live here too: every public-boundary design decision that
+-- eddy owns is inventory-linked to artefacts and component gears so mocks
+-- cannot pass as implementations.
 module LlambdaBuilds where
 
 import Control.Monad
 import qualified Elliot.Ship as Ship
+import qualified LlambdaBuilds.Examination as Exam
 import System.Directory
 import System.Environment
 import System.Exit
 import System.FilePath
 import System.Process
 
+data VerifiedRoute = VerifiedRoute
+  { routeOption :: String,
+    routeArgs :: [String],
+    routePrecog :: String
+  }
+  deriving (Eq, Show)
+
+data RouteOptout = RouteOptout
+  { routeOptoutOption :: String,
+    routeOptoutReason :: String
+  }
+  deriving (Eq, Show)
+
 buildsCommands :: [String]
-buildsCommands = ["ship-site", "deploy-site", "kill-connector"]
+buildsCommands =
+  [ "ship-site",
+    "deploy-site",
+    "kill-connector",
+    "cog-exam-inventory",
+    "cog-exam-site-gears",
+    "cog-exam-artefacts",
+    "cog-exam-ship-inputs"
+  ]
+
+verifiedRoutes :: [VerifiedRoute]
+verifiedRoutes =
+  [ VerifiedRoute
+      { routeOption = "--list",
+        routeArgs = [],
+        routePrecog = "\\s -> \"ship-site\" `isInfixOf` s && \"cog-exam-inventory\" `isInfixOf` s"
+      }
+  ]
+    ++ map liftRoute Exam.examinationRoutes
+
+routeOptouts :: [RouteOptout]
+routeOptouts =
+  [ RouteOptout
+      { routeOptoutOption = "deploy-site",
+        routeOptoutReason = "requires GCLOUD_BUCKET and live generator; not a placeholder cog"
+      },
+    RouteOptout
+      { routeOptoutOption = "ship-site",
+        routeOptoutReason = "archives the collection; not exercised with placeholder args"
+      }
+  ]
+
+liftRoute :: Exam.VerifiedRoute -> VerifiedRoute
+liftRoute r =
+  VerifiedRoute
+    { routeOption = Exam.routeOption r,
+      routeArgs = Exam.routeArgs r,
+      routePrecog = Exam.routePrecog r
+    }
 
 -- | Generated site output and package staging, relative to the collection.
 --
@@ -50,11 +106,14 @@ go option args = run (option : args)
 
 run :: [String] -> IO String
 run [] = pure usage
-run ("--list" : _) = pure (show buildsCommands)
+run ("--list" : _) = pure (unlines buildsCommands)
 run ("--help" : _) = pure usage
 run ("ship-site" : args) = shipSite args
 run ("kill-connector" : _) = killConnector
 run ("deploy-site" : args) = deploySite args
+run (option : args)
+  | option `elem` map Exam.routeOption Exam.examinationRoutes =
+      Exam.runExamination option args
 run (command : _) =
   pure ("llambda-builds: not a builds command: " ++ command ++ "\n\n" ++ usage)
 
@@ -117,7 +176,7 @@ stopCommand = "Stop-Process -Name llambda-local-connector -Force -ErrorAction Si
 -- | The collection this binary was installed into.
 --
 -- The executable sits in <collection>/llambda-site.gizmo/llambda-builds.wires/bin,
--- so the collection is four directories above it.
+-- so the collection is four levels above it.
 collectionRoot :: IO FilePath
 collectionRoot = do
   self <- getExecutablePath
@@ -147,6 +206,11 @@ usage =
       "  ship-site [outdir]     ship the collection, stripping generated site trees",
       "  deploy-site            generate the site and rsync it to GCLOUD_BUCKET",
       "  kill-connector         stop the local connector process if it is running",
+      "  cog-exam-inventory     decision-to-artefact-to-cog-to-gear inventory",
+      "  cog-exam-site-gears    component gearbox and mock-resistance for site boundary",
+      "  cog-exam-artefacts     presence of inventory artefacts under eddy ownership",
+      "  cog-exam-ship-inputs   required ship inputs are real paths, not mocks",
       "",
-      "  --list                 the commands this package exposes"
+      "Examination workflow: .grok/workflows/llambda-full-examination.rhai",
+      "Accelerator: forks/accelerators/llambda-site/llambda-builds/llambda-full-verification.json"
     ]
