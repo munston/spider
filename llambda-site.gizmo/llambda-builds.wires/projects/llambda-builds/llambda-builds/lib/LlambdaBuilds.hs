@@ -17,6 +17,7 @@ module LlambdaBuilds where
 
 import Control.Monad
 import qualified Elliot.Ship as Ship
+import qualified LlambdaBuilds.Assurance as Assurance
 import qualified LlambdaBuilds.Examination as Exam
 import System.Directory
 import System.Environment
@@ -45,7 +46,9 @@ buildsCommands =
     "cog-exam-inventory",
     "cog-exam-site-gears",
     "cog-exam-artefacts",
-    "cog-exam-ship-inputs"
+    "cog-exam-ship-inputs",
+    "cog-assurance-site",
+    "cog-assurance-global"
   ]
 
 verifiedRoutes :: [VerifiedRoute]
@@ -54,6 +57,16 @@ verifiedRoutes =
       { routeOption = "--list",
         routeArgs = [],
         routePrecog = "\\s -> \"ship-site\" `isInfixOf` s && \"cog-exam-inventory\" `isInfixOf` s"
+      }
+  , VerifiedRoute
+      { routeOption = "cog-assurance-site",
+        routeArgs = [],
+        routePrecog = "\\s -> \"assurance-ledger:ok\" `isInfixOf` s && \"assurance-scope:site\" `isInfixOf` s && \"decision-count:10\" `isInfixOf` s"
+      }
+  , VerifiedRoute
+      { routeOption = "cog-assurance-global",
+        routeArgs = [],
+        routePrecog = "\\s -> \"assurance-ledger:ok\" `isInfixOf` s && \"assurance-scope:global\" `isInfixOf` s"
       }
   ]
     ++ map liftRoute Exam.examinationRoutes
@@ -67,6 +80,10 @@ routeOptouts =
     RouteOptout
       { routeOptoutOption = "ship-site",
         routeOptoutReason = "archives the collection; not exercised with placeholder args"
+      },
+    RouteOptout
+      { routeOptoutOption = "kill-connector",
+        routeOptoutReason = "destructively stops a user's running connector; connector process behavior belongs to its own cog"
       }
   ]
 
@@ -111,6 +128,8 @@ run ("--help" : _) = pure usage
 run ("ship-site" : args) = shipSite args
 run ("kill-connector" : _) = killConnector
 run ("deploy-site" : args) = deploySite args
+run ("cog-assurance-site" : _) = Assurance.runAssurance "site"
+run ("cog-assurance-global" : _) = Assurance.runAssurance "global"
 run (option : args)
   | option `elem` map Exam.routeOption Exam.examinationRoutes =
       Exam.runExamination option args
@@ -210,7 +229,8 @@ usage =
       "  cog-exam-site-gears    component gearbox and mock-resistance for site boundary",
       "  cog-exam-artefacts     presence of inventory artefacts under eddy ownership",
       "  cog-exam-ship-inputs   required ship inputs are real paths, not mocks",
+      "  cog-assurance-site     close site design markers against the assurance ledger",
+      "  cog-assurance-global   require site, connector, and governance ledgers together",
       "",
-      "Examination workflow: .grok/workflows/llambda-full-examination.rhai",
       "Accelerator: forks/accelerators/llambda-site/llambda-builds/llambda-full-verification.json"
     ]

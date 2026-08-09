@@ -1,0 +1,5 @@
+{
+  "format": "LLAMBDA_ASSURANCE_REQUIREMENTS_V1",
+  "required_scopes": ["site", "connector", "governance"],
+  "minimum_total_gears": 24
+}

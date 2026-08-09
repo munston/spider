@@ -216,7 +216,6 @@ cogExamInventory = do
         "eddy-with-cog: " ++ show withCog,
         "eddy-with-gears: " ++ show withGears,
         "inventory-ok: " ++ tagEq ok,
-        "workflow: .grok/workflows/llambda-full-examination.rhai",
         "accelerator: forks/accelerators/llambda-site/llambda-builds/llambda-full-verification.json",
         unlines ["decision: " ++ decisionId d ++ " owner=" ++ decisionOwner d ++ " cog=" ++ decisionCog d | d <- allDecisions]
       ]

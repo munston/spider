@@ -53,12 +53,11 @@
           "accepted": null,
           "attempts": [],
           "lookahead": "Slot 2-3: peer ed envelope/connector proofs; slot 5: browser inbox agent-readable cogs; slot 6: packaging security negatives",
-          "notes": "Implemented examination harness: LlambdaBuilds.Examination + Gearbox, cogs cog-exam-inventory/site-gears/artefacts/ship-inputs, note LLAMBDA-EXAMINATION.md, workflow .grok/workflows/llambda-full-examination.rhai. Peer ed/edd decisions remain placeholders until their lanes land cogs.",
+          "notes": "The Accelerator workflow is authoritative. Verifier is replacing placeholder inventories with marker-closed behavioral assurance ledgers. Peer ed/edd decisions remain required until their lanes publish IDs and executable cogs.",
           "owned_paths": [
             "llambda-site.gizmo/cloudflare.wires/",
             "llambda-site.gizmo/llambda-builds.wires/",
-            "forks/accelerators/llambda-site/llambda-builds/",
-            ".grok/workflows/llambda-full-examination.rhai"
+            "forks/accelerators/llambda-site/llambda-builds/"
           ],
           "patch_goal": "Site examination cogs, gears, workflow, and shared accelerator locations",
           "plan": "Land examination inventory and site gearbox; coordinate peers via callsign; advance slot only after ed/edd fill their inventories",

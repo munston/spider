@@ -6,6 +6,7 @@ build-type: Simple
 library
   exposed-modules:
       LlambdaBuilds
+      LlambdaBuilds.Assurance
       LlambdaBuilds.Examination
       LlambdaBuilds.Gearbox
       LlambdaBuilds.Gearbox.Mutation

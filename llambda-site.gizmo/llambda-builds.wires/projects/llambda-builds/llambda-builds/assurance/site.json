@@ -1,0 +1,87 @@
+{
+  "format": "LLAMBDA_ASSURANCE_LEDGER_V1",
+  "scope": "site",
+  "minimum_gears": 10,
+  "decisions": [
+    {
+      "id": "SITE-OWNER-IDENTITY",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js", "llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/AuthJs.hs"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"owner-api","artefact":"llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js"},{"name":"owner-browser","artefact":"llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/AuthJs.hs"}],
+      "links": [{"left":"owner-api","right":"owner-browser","tokens":["ensureInteraction"]}],
+      "mutation": {"gear":"owner-api","remove_token":"ensureInteraction","expected":"owner link breaks"}
+    },
+    {
+      "id": "SITE-AUTH-ORIGIN",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js", "llambda-site.gizmo/cloudflare.wires/functions/api/save-token.js"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"interaction-auth","artefact":"llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js"},{"name":"firebase-verify","artefact":"llambda-site.gizmo/cloudflare.wires/functions/api/save-token.js"}],
+      "links": [{"left":"interaction-auth","right":"firebase-verify","tokens":["verifyFirebaseToken"]}],
+      "mutation": {"gear":"interaction-auth","remove_token":"verifyFirebaseToken","expected":"authentication link breaks"}
+    },
+    {
+      "id": "SITE-STORAGE",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js", "llambda-site.gizmo/cloudflare.wires/wrangler.toml.example"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"storage-code","artefact":"llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js"},{"name":"storage-binding","artefact":"llambda-site.gizmo/cloudflare.wires/wrangler.toml.example"}],
+      "links": [{"left":"storage-code","right":"storage-binding","tokens":["INTERACTION_KV"]}],
+      "mutation": {"gear":"storage-binding","remove_token":"INTERACTION_KV","expected":"storage binding link breaks"}
+    },
+    {
+      "id": "SITE-CONNECTOR-KEY",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js", "llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"key-api","artefact":"llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js"},{"name":"key-browser","artefact":"llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs"}],
+      "links": [{"left":"key-api","right":"key-browser","tokens":["register-connector-key"]}],
+      "mutation": {"gear":"key-browser","remove_token":"register-connector-key","expected":"connector identity link breaks"}
+    },
+    {
+      "id": "SITE-SIGNED-MESSAGE",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js", "llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"message-api","artefact":"llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js"},{"name":"message-relay","artefact":"llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs"}],
+      "links": [{"left":"message-api","right":"message-relay","tokens":["upload-message"]}],
+      "mutation": {"gear":"message-api","remove_token":"upload-message","expected":"signed message relay link breaks"}
+    },
+    {
+      "id": "SITE-ENCRYPTED-RESULT",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js", "llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/InteractionCrypto.hs"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"encrypted-api","artefact":"llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js"},{"name":"encrypted-browser","artefact":"llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/InteractionCrypto.hs"}],
+      "links": [{"left":"encrypted-api","right":"encrypted-browser","tokens":["LLAMBDA_ENCRYPTED_RESULT_V1","A256GCM"]}],
+      "mutation": {"gear":"encrypted-api","remove_token":"A256GCM","expected":"encryption schema link breaks"}
+    },
+    {
+      "id": "SITE-SHARE-CAPABILITY",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js", "llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"share-api","artefact":"llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js"},{"name":"share-browser","artefact":"llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs"}],
+      "links": [{"left":"share-api","right":"share-browser","tokens":["enable-share"]}],
+      "mutation": {"gear":"share-api","remove_token":"enable-share","expected":"share rotation link breaks"}
+    },
+    {
+      "id": "SITE-AGENT-DIAGNOSTICS",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js", "llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"diagnostic-api","artefact":"llambda-site.gizmo/cloudflare.wires/functions/api/interactions.js"},{"name":"diagnostic-view","artefact":"llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs"}],
+      "links": [{"left":"diagnostic-api","right":"diagnostic-view","tokens":["messages"]}],
+      "mutation": {"gear":"diagnostic-view","remove_token":"messages","expected":"agent diagnostics link breaks"}
+    },
+    {
+      "id": "SITE-BROWSER-RELAY",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs", "llambda-site.gizmo/cloudflare.wires/public/static/chat.js"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"relay-source","artefact":"llambda-site.gizmo/cloudflare.wires/projects/cloudflare/src/cloudflare/lib/Cloudflare/Site/Generate.hs"},{"name":"relay-generated","artefact":"llambda-site.gizmo/cloudflare.wires/public/static/chat.js"}],
+      "links": [{"left":"relay-source","right":"relay-generated","tokens":["upload-result","/results/"]}],
+      "mutation": {"gear":"relay-generated","remove_token":"upload-result","expected":"source/generated relay link breaks"}
+    },
+    {
+      "id": "SITE-PACKAGE-DEPLOY",
+      "artefacts": ["llambda-site.gizmo/cloudflare.wires/scripts/package-local-connector.bat", "llambda-site.gizmo/cloudflare.wires/scripts/verify-user-package.ps1", "llambda-site.gizmo/cloudflare.wires/scripts/deploy-site.bat"],
+      "cog_route": "cog-site-behavior",
+      "gears": [{"name":"package-build","artefact":"llambda-site.gizmo/cloudflare.wires/scripts/package-local-connector.bat"},{"name":"package-verify","artefact":"llambda-site.gizmo/cloudflare.wires/scripts/verify-user-package.ps1"},{"name":"site-deploy","artefact":"llambda-site.gizmo/cloudflare.wires/scripts/deploy-site.bat"}],
+      "links": [{"left":"package-build","right":"package-verify","tokens":["llambda-local-connector.exe","llambda-micron.exe"]},{"left":"package-verify","right":"site-deploy","tokens":["connector"]}],
+      "mutation": {"gear":"package-verify","remove_token":"llambda-micron.exe","expected":"package closure link breaks"}
+    }
+  ]
+}
