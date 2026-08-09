@@ -65,7 +65,14 @@ validatePatch (Target _ _ _ agent) = withObject "patch" $ \o -> do
   schema <- o .: "format"
   patchAgent <- o .: "agent"
   _ <- o .: "title" :: Parser String
-  _ <- o .: "semantic" :: Parser String
+  -- Optional, because the lander this delegates to never reads it.
+  -- gadget-land-json-file applies a payload from "files" and checks "agent";
+  -- semantic names the kind of edit for a human and for Elliot's own templates.
+  -- Requiring it here made the connector stricter than the thing it hands the
+  -- patch to, so a patch Elliot would land was refused at the door -- and the
+  -- refusal named every field as unknown, which points the author at the patch
+  -- format rather than at the missing envelope around it.
+  _ <- o .:? "semantic" :: Parser (Maybe String)
   unless (schema == ("LS_FORK_JSON_PATCH_V1" :: String) && patchAgent == agent) (fail "patch schema or agent does not match envelope")
   files <- o .: "files" :: Parser [Value]
   when (length files > 200) (fail "too many patch files")
