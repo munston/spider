@@ -469,33 +469,6 @@ accountHtml _cfg =
 -- connector on 127.0.0.1 and uploads them to the signed-in user's interaction,
 -- which is the only path by which anything leaves the machine. ChatGPT then
 -- reads the interaction over MCP and never touches the machine at all.
-interactionHtml :: SiteConfig -> String
-interactionHtml _cfg =
-  page "Interaction"
-    [ "<main>"
-    , "  <h1>Your llambda interaction</h1>"
-    , "  <p id=\"interaction-state\">Checking sign-in...</p>"
-    , "  <section id=\"interaction-detail\" hidden>"
-    , "    <p>Your board URL, for an agent to read: <code id=\"board-url\"></code></p>"
-    , "    <p id=\"board-access\">Agent access: checking...</p>"
-    , "    <p id=\"connector-state\">Local connector: checking...</p>"
-    , "    <p>"
-    , "      <button id=\"sync-button\">Upload local results</button>"
-    , "      <button id=\"chatgpt-button\">Enable agent access</button>"
-    , "    </p>"
-    , "    <div id=\"board-detail\" hidden>"
-    , "      <p>Give this URL to the agent. It returns your recent messages;"
-    , "         add <code>?format=json</code> for a machine-readable version.</p>"
-    , "      <p><a id=\"board-link\" href=\"#\"></a></p>"
-    , "    </div>"
-    , "    <h2>Inbox</h2>"
-    , "    <ul id=\"interaction-events\"></ul>"
-    , "  </section>"
-    , "</main>"
-    , firebaseCoreScripts
-    , "  <script type=\"module\" src=\"/static/interaction.js?v=20260808-interaction\"></script>"
-    ]
-
 firebaseCoreScripts :: String
 firebaseCoreScripts =
   unlines
