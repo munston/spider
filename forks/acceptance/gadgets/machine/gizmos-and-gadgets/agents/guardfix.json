@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-09T14:33:37Z",
+  "agent": "guardfix",
+  "epoch": 13,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "gizmos-and-gadgets",
+  "gizmo": "machine",
+  "required_commit": "8141558cee47b518fcf36042b5fb7b69939d13de",
+  "status": "accepted"
+}
