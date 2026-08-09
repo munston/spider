@@ -5,6 +5,7 @@ module Mog where
 import Control.Exception
 import Data.List
 import System.Directory
+import System.Environment
 import System.Exit
 import System.FilePath
 import System.Process
