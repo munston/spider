@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-09T16:47:37Z",
+  "agent": "deployflow",
+  "epoch": 1,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "cloudflare",
+  "gizmo": "llambda-site",
+  "required_commit": "d67e23661a541ec25fd4f81df37d838b008663a6",
+  "status": "accepted"
+}
