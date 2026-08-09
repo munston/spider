@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-09T00:00:19Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "a565d8ca3fa50134228bf0366a4a80d4239024487963de0f6a29163b1b73f73c",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "x\n",
+        "op": "upsert",
+        "path": "llambda-site.gizmo/notes/announce2.txt"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "announce from clone",
+    "title": "raise the connector poll interval"
+  }
+}
