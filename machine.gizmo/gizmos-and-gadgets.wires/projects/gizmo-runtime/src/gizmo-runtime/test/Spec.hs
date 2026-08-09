@@ -494,6 +494,33 @@ noDirsCabalSample = unlines
     "  main-is: Main.hs"
   ]
 
+testGizmosCreationModes :: IO ()
+testGizmosCreationModes = do
+  fixture <- freshFixtureRoot "gizmo-runtime-creation-modes"
+  let sourceRoot = fixture </> "source.gizmos"
+      authority = sourceRoot </> "machine.gizmo" </> "machine.gadgets"
+      micronSource = sourceRoot </> "llambda-site.gizmo" </> "llambda-micron.wires" </> "bin" </> "llambda-micron.exe"
+      machineTarget = fixture </> "machine-target.gizmos"
+      micronTarget = fixture </> "micron-target.gizmos"
+  createDirectoryIfMissing True (takeDirectory authority)
+  createDirectoryIfMissing True (takeDirectory micronSource)
+  writeFile authority sample
+  writeFile (sourceRoot </> "machine.gizmo" </> "machine-only.txt") "machine source"
+  writeFile (sourceRoot </> "installer.bat") "machine installer"
+  writeFile micronSource "micron binary"
+  _ <- createGizmosRoot authority machineTarget "machine"
+  _ <- createGizmosRoot authority micronTarget "micron"
+  machineCopied <- doesFileExist (machineTarget </> "machine.gizmo" </> "machine-only.txt")
+  installerCopied <- doesFileExist (machineTarget </> "installer.bat")
+  micronCopied <- doesFileExist (micronTarget </> "bin" </> "llambda-micron.exe")
+  micronHasMachine <- doesDirectoryExist (micronTarget </> "machine.gizmo")
+  micronHasInstaller <- doesFileExist (micronTarget </> "installer.bat")
+  assert "machine mode copies machine source" machineCopied
+  assert "machine mode copies lifecycle endpoints" installerCopied
+  assert "micron mode copies micron into root bin" micronCopied
+  assert "micron mode omits machine source" (not micronHasMachine)
+  assert "micron mode omits machine installer" (not micronHasInstaller)
+
 testGadgetEndpoints :: IO ()
 testGadgetEndpoints = do
   assert "onepush is an endpoint" ("onepush" `elem` gadgetEndpoints)

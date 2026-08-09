@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-09T00:02:26Z",
+  "created_at": "2026-08-09T00:14:55Z",
   "entries": [
     {
       "agent": "edd",
@@ -76,13 +76,88 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
       "title": "Regenerate Accelerator sample status cog"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:14:32Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "3c7e5eb2516aa2a440a3b17a4559321c3589ca0e379266bc1299a6f45a9175f8",
+      "payload_path": "forks/replay-ledger/payloads/3c/3c7e5eb2516aa2a440a3b17a4559321c3589ca0e379266bc1299a6f45a9175f8.json",
+      "sequence": 6,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Add explicit gizmos creation modes"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:14:37Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "8292db1826f1a7df3f87a91721b781a845e7011d030c1a4d6249b6f33494d4d7",
+      "payload_path": "forks/replay-ledger/payloads/82/8292db1826f1a7df3f87a91721b781a845e7011d030c1a4d6249b6f33494d4d7.json",
+      "sequence": 7,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Document machine and micron collection creation"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:14:44Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "cfad50b03e38ed7a1cedc7f26a339f563b9dfbad3863a598276bf8b91b195c78",
+      "payload_path": "forks/replay-ledger/payloads/cf/cfad50b03e38ed7a1cedc7f26a339f563b9dfbad3863a598276bf8b91b195c78.json",
+      "sequence": 8,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Provision machine or micron-only gizmos collections"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:14:49Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "a09110842d66dd977d6f1efa73914f241036b0530c8971a242e226317f31d748",
+      "payload_path": "forks/replay-ledger/payloads/a0/a09110842d66dd977d6f1efa73914f241036b0530c8971a242e226317f31d748.json",
+      "sequence": 9,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Exercise both gizmos creation modes"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:14:55Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "958cc62a4ca68a207d221291169d70c4209be8567c7201f876e7486b0366492d",
+      "payload_path": "forks/replay-ledger/payloads/95/958cc62a4ca68a207d221291169d70c4209be8567c7201f876e7486b0366492d.json",
+      "sequence": 10,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
+      "title": "Verify machine and micron creation layouts"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 6,
+  "next_sequence": 11,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
   },
-  "updated_at": "2026-08-09T00:02:26Z"
+  "updated_at": "2026-08-09T00:14:55Z"
 }

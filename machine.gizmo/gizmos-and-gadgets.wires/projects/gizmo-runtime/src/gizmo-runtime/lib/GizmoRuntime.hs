@@ -807,34 +807,72 @@ checkCollectionAuthority authority = do
           Left err -> [authority ++ ": " ++ displayException err]
           Right _ -> []
 
--- | Provision a fresh .gizmos collection beside the operating one: copy the
--- machine gizmo (sources and installed bins, without dist-newstyle build
--- state) plus the collection installer/uninstaller endpoints.
-createGizmosRoot :: FilePath -> FilePath -> IO String
-createGizmosRoot file requested = do
+-- | Provision a fresh .gizmos collection in one of two explicit forms.
+--
+-- The machine form preserves the original source-bearing collection. The
+-- micron form is deliberately source-free: its only provisioned payload is
+-- the self-contained Micron executable at @bin/llambda-micron.exe@.
+createGizmosRoot :: FilePath -> FilePath -> String -> IO String
+createGizmosRoot file requested mode = do
   source <- load file
   let sourceRoot = takeDirectory (gizmoRoot source)
       target = normalise (if isRelative requested then takeDirectory sourceRoot </> requested else requested)
       base = takeFileName (dropTrailingPathSeparator target)
   unless (".gizmos" `isSuffixOf` base) $
     fail ("gizmos collection root must end in .gizmos: " ++ requested)
+  unless (mode `elem` ["machine", "micron"]) $
+    fail ("unknown gizmos creation mode: " ++ mode ++ " (expected machine or micron)")
   existing <- doesDirectoryExist target
   when existing $ do
     entries <- listDirectory target
     unless (null entries) (fail ("target gizmos root already exists and is not empty: " ++ target))
-  machineExists <- doesDirectoryExist (sourceRoot </> "machine.gizmo")
-  unless machineExists (fail ("source collection has no machine.gizmo: " ++ sourceRoot))
   createDirectoryIfMissing True target
-  copyDirectoryExcluding ["dist-newstyle"] (sourceRoot </> "machine.gizmo") (target </> "machine.gizmo")
+  case mode of
+    "machine" -> provisionMachineCollection sourceRoot target
+    "micron" -> provisionMicronCollection sourceRoot target
+    _ -> fail "unreachable gizmos creation mode"
+
+provisionMachineCollection :: FilePath -> FilePath -> IO String
+provisionMachineCollection sourceRoot target = do
+  let sourceMachine = sourceRoot </> "machine.gizmo"
+  machineExists <- doesDirectoryExist sourceMachine
+  unless machineExists (fail ("source collection has no machine.gizmo: " ++ sourceRoot))
+  copyDirectoryExcluding ["dist-newstyle"] sourceMachine (target </> "machine.gizmo")
   forM_ ["installer.bat", "installer.sh", "uninstaller.bat", "uninstaller.sh"] $ \endpoint -> do
     has <- doesFileExist (sourceRoot </> endpoint)
     when has (copyFile (sourceRoot </> endpoint) (target </> endpoint))
   pure $
     unlines
       [ "created gizmos collection: " ++ target,
+        "mode: machine",
         "machine gizmo copied (dist-newstyle excluded; installed bins included)",
         "next: run " ++ (target </> "installer.bat") ++ " to verify the collection"
       ]
+
+provisionMicronCollection :: FilePath -> FilePath -> IO String
+provisionMicronCollection sourceRoot target = do
+  micron <- locateMicronBinary sourceRoot
+  let targetBin = target </> "bin"
+      targetMicron = targetBin </> "llambda-micron.exe"
+  createDirectoryIfMissing True targetBin
+  copyFile micron targetMicron
+  pure $
+    unlines
+      [ "created gizmos collection: " ++ target,
+        "mode: micron",
+        "micron copied: " ++ targetMicron
+      ]
+
+locateMicronBinary :: FilePath -> IO FilePath
+locateMicronBinary sourceRoot = do
+  let candidates =
+        [ sourceRoot </> "bin" </> "llambda-micron.exe",
+          sourceRoot </> "llambda-site.gizmo" </> "llambda-micron.wires" </> "bin" </> "llambda-micron.exe"
+        ]
+  present <- filterM doesFileExist candidates
+  case present of
+    micron : _ -> pure micron
+    [] -> fail ("llambda-micron.exe is not installed in the source collection: " ++ sourceRoot)
 
 -- | Move an isolated gizmo to another collection that already carries a
 -- machine gizmo, then regenerate its lifecycle against the destination gate.
