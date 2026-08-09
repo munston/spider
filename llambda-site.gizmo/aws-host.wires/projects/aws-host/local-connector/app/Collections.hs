@@ -43,6 +43,7 @@ collectionsPath = do
 -- Rejecting separators and dots here is what stops an id from being smuggled
 -- through as a relative path once it reaches the filesystem.
 validId :: String -> Bool
+-- LLAMBDA-DESIGN:CONN-COLLECTION-SYMBOL
 validId value =
   not (null value)
     && length value <= 64

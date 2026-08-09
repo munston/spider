@@ -4,6 +4,7 @@ module SignedMessages where
 
 import qualified ConnectorIdentity as Identity
 import Data.Aeson
+import qualified Data.Aeson.KeyMap as KeyMap
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as BL
 import qualified Data.Text as T
@@ -76,6 +77,7 @@ leaveWith identity kind text
       pure (Right signed)
 
 canonicalMessage :: SignedMessage -> BS.ByteString
+-- LLAMBDA-DESIGN:CONN-MESSAGE-CANONICAL
 canonicalMessage message =
   TE.encodeUtf8 . T.pack . unlines $
     [ "LLAMBDA_CONNECTOR_MESSAGE_V1",
@@ -104,6 +106,33 @@ readPendingMessagesFor :: String -> IO [SignedMessage]
 readPendingMessagesFor interaction =
   filter ((== interaction) . signedMessageInteraction) <$> readPendingMessages
 
+ensureLandingResult :: String -> Int -> String -> IO Bool
+ensureLandingResult interaction resultId resultText = do
+  messages <- readMessages
+  if any (isLandingResult interaction resultId) messages
+    then pure True
+    else do
+      outcome <- leaveMessageFor interaction "landing-result" resultText
+      pure (either (const False) (const True) outcome)
+
+landingResultAcknowledged :: String -> Int -> IO Bool
+landingResultAcknowledged interaction resultId = do
+  messages <- readMessages
+  acknowledged <- readAcknowledged
+  pure (any (\message -> isLandingResult interaction resultId message && signedMessageId message `elem` acknowledged) messages)
+
+isLandingResult :: String -> Int -> SignedMessage -> Bool
+isLandingResult interaction resultId message =
+  signedMessageInteraction message == interaction
+    && signedMessageKind message == "landing-result"
+    && landingResultId (signedMessageText message) == Just resultId
+
+landingResultId :: String -> Maybe Int
+landingResultId text = do
+  Object fields <- decode (BL.pack text)
+  Number value <- KeyMap.lookup "id" fields
+  pure (round value)
+
 acknowledgeMessage :: Int -> IO Bool
 acknowledgeMessage messageId = do
   messages <- readMessages
@@ -128,13 +157,17 @@ readAcknowledged = do
 -- cleared, which lets a new message inherit an old acknowledgement and never be
 -- published. The high-water mark lives in its own file and survives clearing.
 issueMessageId :: [SignedMessage] -> IO Int
+-- LLAMBDA-DESIGN:CONN-MESSAGE-SEQUENCE
 issueMessageId existing = do
   path <- sequencePath
   createDirectoryIfMissing True (takeDirectory path)
   recorded <- readSequence path
-  let issued = maximum (0 : recorded : map signedMessageId existing) + 1
+  let issued = nextMessageId recorded existing
   writeFile path (show issued ++ "\n")
   pure issued
+
+nextMessageId :: Int -> [SignedMessage] -> Int
+nextMessageId recorded existing = maximum (0 : recorded : map signedMessageId existing) + 1
 
 readSequence :: FilePath -> IO Int
 readSequence path = do

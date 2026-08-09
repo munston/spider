@@ -1,0 +1,20 @@
+LLAMBDA_CONNECTOR_DESIGN_LEDGER_V1
+
+CONN-COLLECTION-SYMBOL | Collections.validId | collection.symbol gear | rejects path-like collection identities
+CONN-IDENTITY-ED25519 | ConnectorIdentity.makeIdentity | identity.ed25519 gear | rejects wrong seed and forged signature
+CONN-ORIGIN-GATE | ConnectorOrigin.originAuthorized and LocalConnectorMain.route | origin.gate gear | refused Origin cannot execute a sensitive route
+CONN-ENVELOPE-SCHEMA | DownloadWatcher Envelope parser | envelope.schema gear | missing and unknown fields are rejected
+CONN-PATCH-PATH | DownloadWatcher.validPatchPath | patch.path gear | traversal, root, drive and backslash mutations are rejected
+CONN-TOKEN-AUTH | DownloadWatcher.authorizationMatches | token.auth gear | interaction and token mutations fail constant-time matching
+CONN-WATCH-BASELINE | DownloadWatcher.watchDownloads and changedDownloads | watcher.baseline gear | pre-existing downloads are not replayed
+CONN-WATCH-STABLE | DownloadWatcher.processFile | watcher.stable gear | changing downloads remain pending until stable
+CONN-PATCH-IDEMPOTENT | DownloadWatcher.processFile and Landing.downloadedResultPresent | patch.idempotent gear | repeated interaction/patch identity cannot land twice
+CONN-MICRON-TRUSTED-ROOT | Landing.landPatchFor | micron.root gear | only the locally resolved collection root reaches Micron
+CONN-SPAWN-RESULT | Landing.landPatchFor | spawn.result gear | process-start exceptions become structured results
+CONN-MICRON-CLASSIFY | Landing.micronBuilt and micronLanded | micron.classify gear | success requires Micron's build marker
+CONN-DIAGNOSTICS-LIMIT | Landing.diagnosticsOf | diagnostics.limit gear | compiler output is capped at ten useful lines
+CONN-SIGNED-PUBLISH | Landing.readPendingResults and SignedMessages.ensureLandingResult | result.publish gear | downloaded results remain local until signed
+CONN-SIGNED-ACK | Landing.acknowledgeResult and SignedMessages.landingResultAcknowledged | result.ack gear | a result cannot be acknowledged before its signed message
+CONN-RESULT-SEQUENCE | Landing.issueResultId | result.sequence gear | clearing logs never reuses result identities
+CONN-MESSAGE-CANONICAL | SignedMessages.canonicalMessage | message.canonical gear | every signed field has one canonical byte representation
+CONN-MESSAGE-SEQUENCE | SignedMessages.issueMessageId | message.sequence gear | clearing logs never reuses signed-message identities

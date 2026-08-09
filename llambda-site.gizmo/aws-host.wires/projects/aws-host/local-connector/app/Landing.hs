@@ -15,6 +15,8 @@
 -- rather than left for a web page to guess at.
 module Landing where
 
+import Control.Exception
+import Control.Monad
 import Data.Aeson
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.Char
@@ -103,26 +105,36 @@ landDownloadedPatch interaction patchId collection root gizmo gadget agent patch
   landPatchFor (Just interaction) (Just patchId) collection root gizmo gadget agent patch
 
 landPatchFor :: Maybe String -> Maybe String -> String -> FilePath -> String -> String -> String -> FilePath -> IO LandingResult
+-- LLAMBDA-DESIGN:CONN-MICRON-TRUSTED-ROOT
 landPatchFor interaction patchId collection root gizmo gadget agent patch = do
   micron <- micronPath
   present <- doesFileExist micron
   if not present
     then record interaction patchId collection (gizmo ++ "/" ++ gadget) agent False Nothing [] ("micron not found: " ++ micron)
     else do
-      (code, out, err) <-
-        readCreateProcessWithExitCode
-          (proc micron ["--collection-root", root, "land", gizmo, gadget, agent, patch])
-          ""
-      let output = out ++ err
-          target = gizmo ++ "/" ++ gadget
-          landed = micronLanded output
-          built = micronBuilt output
-      if code == ExitSuccess && built
-        then record interaction patchId collection target agent True (Just True) [] "landed and compiled"
-        else
-          if landed
-            then record interaction patchId collection target agent True (Just False) (diagnosticsOf output) ("landed; compilation failed: " ++ failureSummary output)
-            else record interaction patchId collection target agent False Nothing (diagnosticsOf output) (landingSummary output)
+      -- LLAMBDA-DESIGN:CONN-SPAWN-RESULT
+      outcome <- try (readCreateProcessWithExitCode (proc micron (micronArguments root gizmo gadget agent patch)) "") :: IO (Either SomeException (ExitCode, String, String))
+      case outcome of
+        Left problem -> let (details, summary) = spawnFailureDetails (show problem) in record interaction patchId collection (gizmo ++ "/" ++ gadget) agent False Nothing details summary
+        Right (code, out, err) -> recordMicronOutcome interaction patchId collection gizmo gadget agent code (out ++ err)
+
+micronArguments :: FilePath -> String -> String -> String -> FilePath -> [String]
+micronArguments root gizmo gadget agent patch = ["--collection-root", root, "land", gizmo, gadget, agent, patch]
+
+spawnFailureDetails :: String -> ([String], String)
+spawnFailureDetails problem = ([problem], "micron could not start: " ++ problem)
+
+recordMicronOutcome :: Maybe String -> Maybe String -> String -> String -> String -> String -> ExitCode -> String -> IO LandingResult
+recordMicronOutcome interaction patchId collection gizmo gadget agent code output = do
+  let target = gizmo ++ "/" ++ gadget
+      landed = micronLanded output
+      built = micronBuilt output
+  if code == ExitSuccess && built
+    then record interaction patchId collection target agent True (Just True) [] "landed and compiled"
+    else
+      if landed
+        then record interaction patchId collection target agent True (Just False) (diagnosticsOf output) ("landed; compilation failed: " ++ failureSummary output)
+        else record interaction patchId collection target agent False Nothing (diagnosticsOf output) (landingSummary output)
 
 recordDownloadedFailure :: String -> String -> String -> String -> String -> [String] -> String -> IO LandingResult
 recordDownloadedFailure interaction patchId collection target agent diagnostics summary =
@@ -133,6 +145,7 @@ recordDownloadedFailure interaction patchId collection target agent diagnostics 
 -- tree, and the Windows cmd /s quoting turned installer.bat into a literal
 -- escaped command name. The connector now classifies Micron's single result.
 micronBuilt :: String -> Bool
+-- LLAMBDA-DESIGN:CONN-MICRON-CLASSIFY
 micronBuilt = isInfixOf "landed and built"
 
 micronLanded :: String -> Bool
@@ -167,6 +180,7 @@ micronPath = do
 -- pretifier tag at all. Falling back to the plain output keeps the reason
 -- legible on the far side instead of handing back an empty diagnostics list.
 diagnosticsOf :: String -> [String]
+-- LLAMBDA-DESIGN:CONN-DIAGNOSTICS-LIMIT
 diagnosticsOf output =
   case take maxDiagnostics [strip line | line <- lines output, isDiagnostic line] of
     [] -> take maxDiagnostics (reverse (take maxDiagnostics (reverse (plainLines output))))
@@ -243,10 +257,31 @@ readResults = do
       pure [r | line <- lines text, Just r <- [decodeLine line]]
 
 readPendingResults :: IO [LandingResult]
+-- LLAMBDA-DESIGN:CONN-SIGNED-PUBLISH
 readPendingResults = do
   entries <- readResults
   acknowledged <- readAcknowledged
-  pure [entry | entry <- entries, resultId entry `notElem` acknowledged]
+  filterM publishable [entry | entry <- entries, resultId entry `notElem` acknowledged]
+  where
+    publishable entry =
+      case resultInteraction entry of
+        Nothing -> pure True
+        Just interaction -> do
+          signed <- SignedMessages.ensureLandingResult interaction (resultId entry) (BL.unpack (encode entry))
+          pure (publicationAllowed (resultInteraction entry) signed)
+
+publicationAllowed :: Maybe String -> Bool -> Bool
+publicationAllowed Nothing _ = True
+publicationAllowed (Just _) signed = signed
+
+downloadedResultExists :: String -> String -> IO Bool
+downloadedResultExists interaction patchId = do
+  entries <- readResults
+  pure (downloadedResultPresent interaction patchId entries)
+
+downloadedResultPresent :: String -> String -> [LandingResult] -> Bool
+downloadedResultPresent interaction patchId =
+  any (\entry -> resultInteraction entry == Just interaction && resultPatch entry == Just patchId)
 
 readAcknowledged :: IO [Int]
 readAcknowledged = do
@@ -260,19 +295,32 @@ readAcknowledged = do
       pure [value | line <- lines text, [(value, "")] <- [reads line]]
 
 acknowledgeResult :: Int -> IO Bool
+-- LLAMBDA-DESIGN:CONN-SIGNED-ACK
 acknowledgeResult theId = do
   entries <- readResults
   acknowledged <- readAcknowledged
-  if theId `notElem` map resultId entries
-    then pure False
-    else do
-      if theId `elem` acknowledged
-        then pure ()
+  case find ((== theId) . resultId) entries of
+    Nothing -> pure False
+    Just entry -> do
+      signed <- case resultInteraction entry of
+        Nothing -> pure True
+        Just interaction -> SignedMessages.landingResultAcknowledged interaction theId
+      if not (ackAllowed entry signed)
+        then pure False
         else do
-          path <- acknowledgedPath
-          createDirectoryIfMissing True (takeDirectory path)
-          appendFile path (show theId ++ "\n")
-      pure True
+          if theId `elem` acknowledged
+            then pure ()
+            else do
+              path <- acknowledgedPath
+              createDirectoryIfMissing True (takeDirectory path)
+              appendFile path (show theId ++ "\n")
+          pure True
+
+ackAllowed :: LandingResult -> Bool -> Bool
+ackAllowed entry signed =
+  case resultInteraction entry of
+    Nothing -> True
+    Just _ -> signed
 
 decodeLine :: String -> Maybe LandingResult
 decodeLine line
@@ -290,14 +338,17 @@ decodeLine line
 -- removed by 'clearResults': forgetting which results existed is fine, reusing
 -- their identities is not.
 issueResultId :: [LandingResult] -> IO Int
+-- LLAMBDA-DESIGN:CONN-RESULT-SEQUENCE
 issueResultId existing = do
   path <- sequencePath
   createDirectoryIfMissing True (takeDirectory path)
   recorded <- readSequence path
-  let highest = maximum (0 : recorded : map resultId existing)
-      issued = highest + 1
+  let issued = nextResultId recorded existing
   writeFile path (show issued ++ "\n")
   pure issued
+
+nextResultId :: Int -> [LandingResult] -> Int
+nextResultId recorded existing = maximum (0 : recorded : map resultId existing) + 1
 
 readSequence :: FilePath -> IO Int
 readSequence path = do

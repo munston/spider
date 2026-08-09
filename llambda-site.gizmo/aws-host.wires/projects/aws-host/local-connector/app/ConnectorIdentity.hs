@@ -92,6 +92,7 @@ signIdentity identity payload =
   base64Url (BA.convert (Ed25519.sign (identitySecret identity) (identityPublic identity) payload) :: BS.ByteString)
 
 makeIdentity :: String -> BS.ByteString -> Either String Identity
+-- LLAMBDA-DESIGN:CONN-IDENTITY-ED25519
 makeIdentity interaction seed =
   case Ed25519.secretKey seed of
     CryptoFailed problem -> Left (show problem)

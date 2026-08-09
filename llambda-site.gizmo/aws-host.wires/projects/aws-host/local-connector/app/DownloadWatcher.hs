@@ -10,6 +10,7 @@ import Data.Aeson.Types
 import qualified Data.Aeson.Key as Key
 import qualified Data.Aeson.KeyMap as KeyMap
 import qualified Data.ByteString as BS
+import qualified Data.ByteArray as BA
 import qualified Data.ByteString.Lazy as BL
 import Data.Char
 import Data.List
@@ -33,6 +34,7 @@ instance ToJSON Authorization where
   toJSON (Authorization interaction token) = object ["interaction_id" .= interaction, "authorization" .= token]
 
 instance FromJSON Envelope where
+  -- LLAMBDA-DESIGN:CONN-ENVELOPE-SCHEMA
   parseJSON = withObject "LLAMBDA_DOWNLOAD_PATCH_V1" $ \o -> do
     rejectUnknown ["schema", "interaction_id", "patch_id", "authorization", "target", "patch"] o
     schema <- o .: "schema"
@@ -58,6 +60,8 @@ validatePatch (Target _ _ _ agent) = withObject "patch" $ \o -> do
   rejectUnknown ["format", "agent", "title", "semantic", "files"] o
   schema <- o .: "format"
   patchAgent <- o .: "agent"
+  _ <- o .: "title" :: Parser String
+  _ <- o .: "semantic" :: Parser String
   unless (schema == ("LS_FORK_JSON_PATCH_V1" :: String) && patchAgent == agent) (fail "patch schema or agent does not match envelope")
   files <- o .: "files" :: Parser [Value]
   when (length files > 200) (fail "too many patch files")
@@ -68,13 +72,35 @@ validateFile = withObject "patch file" $ \o -> do
   rejectUnknown ["op", "path", "content"] o
   operation <- o .: "op" :: Parser String
   path <- o .: "path" :: Parser String
-  unless (operation `elem` ["upsert", "delete"] && not (null path) && length path <= 512) (fail "invalid patch file operation or path")
-  content <- o .:? "content" .!= ("" :: String)
-  when (length content > 512 * 1024) (fail "patch file content exceeds 512 KiB")
+  unless (operation `elem` ["upsert", "delete"] && validPatchPath path) (fail "invalid patch file operation or path")
+  content <- o .:? "content" :: Parser (Maybe String)
+  case (operation, content) of
+    ("upsert", Nothing) -> fail "upsert patch file requires content"
+    ("delete", Just value) | not (null value) -> fail "delete patch file content must be absent or empty"
+    _ -> pure ()
+  when (maybe False ((> 512 * 1024) . length) content) (fail "patch file content exceeds 512 KiB")
+
+validPatchPath :: String -> Bool
+-- LLAMBDA-DESIGN:CONN-PATCH-PATH
+validPatchPath path =
+  not (null path)
+    && length path <= 512
+    && head path /= '/'
+    && ':' `notElem` path
+    && '\\' `notElem` path
+    && all validSegment (splitOnSlash path)
+  where
+    validSegment segment = not (null segment) && segment /= "." && segment /= ".."
+
+splitOnSlash :: String -> [String]
+splitOnSlash value =
+  case break (== '/') value of
+    (segment, []) -> [segment]
+    (segment, _ : rest) -> segment : splitOnSlash rest
 
 rejectUnknown :: [String] -> Object -> Parser ()
-rejectUnknown allowedFields object =
-  case [Key.toString key | key <- KeyMap.keys object, Key.toString key `notElem` allowedFields] of
+rejectUnknown allowedFields fields =
+  case [Key.toString key | key <- KeyMap.keys fields, Key.toString key `notElem` allowedFields] of
     [] -> pure ()
     unknown -> fail ("unknown fields: " ++ intercalate ", " unknown)
 
@@ -111,9 +137,15 @@ readAuthorizations = do
 authorized :: String -> String -> IO Bool
 authorized interaction token = do
   entries <- readAuthorizations
-  pure (any (\(Authorization expected supplied) -> expected == interaction && supplied == token) entries)
+  pure (any (authorizationMatches interaction token) entries)
+
+authorizationMatches :: String -> String -> Authorization -> Bool
+-- LLAMBDA-DESIGN:CONN-TOKEN-AUTH
+authorizationMatches interaction token (Authorization expected supplied) =
+  expected == interaction && BA.constEq (ascii supplied) (ascii token)
 
 watchDownloads :: IO ()
+-- LLAMBDA-DESIGN:CONN-WATCH-BASELINE
 watchDownloads = do
   downloads <- downloadsDirectory
   createDirectoryIfMissing True downloads
@@ -126,18 +158,22 @@ watchLoop :: FilePath -> Map.Map FilePath DownloadStamp -> IO ()
 watchLoop downloads known = do
   threadDelay 2000000
   current <- downloadSnapshot downloads
-  let candidates = [path | (path, stamp) <- Map.toList current, Map.lookup path known /= Just stamp]
+  let candidates = changedDownloads known current
   completed <- filterM processSafely candidates
   latest <- downloadSnapshot downloads
   let retained = Map.intersection known latest
       next = foldl' (\seen path -> maybe seen (\stamp -> Map.insert path stamp seen) (Map.lookup path latest)) retained completed
   watchLoop downloads next
 
+changedDownloads :: Map.Map FilePath DownloadStamp -> Map.Map FilePath DownloadStamp -> [FilePath]
+changedDownloads known current =
+  [path | (path, stamp) <- Map.toList current, Map.lookup path known /= Just stamp]
+
 downloadSnapshot :: FilePath -> IO (Map.Map FilePath DownloadStamp)
 downloadSnapshot downloads = do
   names <- listDirectory downloads
-  pairs <- mapM stamp [downloads </> name | name <- names, map toLower (takeExtension name) == ".json"]
-  pure (Map.fromList [entry | Just entry <- pairs])
+  stamped <- mapM stamp [downloads </> name | name <- names, map toLower (takeExtension name) == ".json"]
+  pure (Map.fromList [entry | Just entry <- stamped])
   where
     stamp path = do
       outcome <- try ((,) path <$> ((,) <$> getFileSize path <*> getModificationTime path)) :: IO (Either SomeException (FilePath, DownloadStamp))
@@ -160,23 +196,30 @@ processSafely path = do
     Right () -> pure True
 
 processFile :: FilePath -> IO ()
+-- LLAMBDA-DESIGN:CONN-WATCH-STABLE
 processFile path = do
   size <- getFileSize path
   when (size > 1024 * 1024) (fail "patch envelope exceeds 1 MiB")
   threadDelay 500000
   stableSize <- getFileSize path
-  when (stableSize /= size) (fail "patch download is not stable yet")
+  when (not (downloadStable size stableSize)) (fail "patch download is not stable yet")
   decoded <- eitherDecodeFileStrict' path
   Envelope interaction patchId token (Target collection gizmo gadget agent) patch <- either fail pure decoded
   allowed <- authorized interaction token
   unless allowed (void (Landing.recordDownloadedFailure interaction patchId collection (gizmo ++ "/" ++ gadget) agent [] "interaction authorization refused") >> fail "interaction authorization refused")
-  resolved <- Collections.resolveCollection collection
-  case resolved of
-    Left problem -> void (Landing.recordDownloadedFailure interaction patchId collection (gizmo ++ "/" ++ gadget) agent [] problem)
-    Right root -> do
-      localPatch <- extractedPatchPath patchId
-      BL.writeFile localPatch (encode patch)
-      void (Landing.landDownloadedPatch interaction patchId collection root gizmo gadget agent localPatch)
+  -- LLAMBDA-DESIGN:CONN-PATCH-IDEMPOTENT
+  duplicate <- Landing.downloadedResultExists interaction patchId
+  unless duplicate $ do
+    resolved <- Collections.resolveCollection collection
+    case resolved of
+      Left problem -> void (Landing.recordDownloadedFailure interaction patchId collection (gizmo ++ "/" ++ gadget) agent [] problem)
+      Right root -> do
+        localPatch <- extractedPatchPath patchId
+        BL.writeFile localPatch (encode patch)
+        void (Landing.landDownloadedPatch interaction patchId collection root gizmo gadget agent localPatch)
+
+downloadStable :: Integer -> Integer -> Bool
+downloadStable = (==)
 
 extractedPatchPath :: String -> IO FilePath
 extractedPatchPath patchId = do

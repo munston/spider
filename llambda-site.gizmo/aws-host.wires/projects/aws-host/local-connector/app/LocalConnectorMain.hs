@@ -13,6 +13,7 @@ import Data.List
 import Data.Maybe
 import qualified Collections
 import qualified ConnectorIdentity
+import qualified ConnectorOrigin
 import qualified DownloadWatcher
 import qualified Inbox
 import qualified Landing
@@ -454,15 +455,22 @@ handleConnection conn = do
     Just (method, path, headers, body) -> route conn method path headers body
 
 route :: Socket -> B8.ByteString -> B8.ByteString -> [(B8.ByteString, B8.ByteString)] -> BS.ByteString -> IO ()
-route conn "OPTIONS" _ headers _ = sendEmpty conn 204 (allowedOrigin headers)
-route conn "GET" "/health" headers _ = healthValue >>= sendJson conn 200 (allowedOrigin headers)
+route conn "OPTIONS" _ headers _ =
+  case ConnectorOrigin.allowedOrigin headers of
+    Nothing -> sendJson conn 403 Nothing (object ["ok" .= False, "error" .= ("origin refused" :: String)])
+    origin -> sendEmpty conn 204 origin
+route conn "GET" "/health" headers _ = healthValue >>= sendJson conn 200 (ConnectorOrigin.allowedOrigin headers)
+-- LLAMBDA-DESIGN:CONN-ORIGIN-GATE
+route conn method path headers _
+  | not (ConnectorOrigin.originAuthorized method path headers) =
+      sendJson conn 403 Nothing (object ["ok" .= False, "error" .= ("origin refused" :: String)])
 route conn "POST" "/chat" headers body = do
   result <- case decodeStrict' body of
     Nothing -> pure (ChatResponse False "Invalid chat request." [] "Request failed")
     Just request -> runChat request
-  sendJson conn (if ok result then 200 else 500) (allowedOrigin headers) result
+  sendJson conn (if ok result then 200 else 500) (ConnectorOrigin.allowedOrigin headers) result
 route conn "POST" "/interaction-authorizations" headers body =
-  case allowedOrigin headers of
+  case ConnectorOrigin.allowedOrigin headers of
     Nothing -> sendJson conn 403 Nothing (object ["ok" .= False, "error" .= ("origin refused" :: String)])
     Just origin -> do
       outcome <- DownloadWatcher.registerAuthorizationBody body
@@ -475,10 +483,10 @@ route conn "POST" "/interaction-authorizations" headers body =
 -- needs no credentials and no outbound reach of its own.
 route conn "GET" "/results" headers _ = do
   results <- Landing.readPendingResults
-  sendJson conn 200 (allowedOrigin headers) (object ["ok" .= True, "results" .= results])
+  sendJson conn 200 (ConnectorOrigin.allowedOrigin headers) (object ["ok" .= True, "results" .= results])
 route conn "GET" "/messages" headers _ = do
   messages <- SignedMessages.readPendingMessages
-  sendJson conn 200 (allowedOrigin headers) (object ["ok" .= True, "messages" .= messages])
+  sendJson conn 200 (ConnectorOrigin.allowedOrigin headers) (object ["ok" .= True, "messages" .= messages])
 route conn "GET" path headers _
   | Just interaction <- messageInteractionId path = do
       messages <- SignedMessages.readPendingMessagesFor interaction
