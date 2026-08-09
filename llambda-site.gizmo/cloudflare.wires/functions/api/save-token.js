@@ -5,6 +5,8 @@
 
 const TOKEN_TYPE = "llambda-save-account-v1";
 
+// LLAMBDA-DESIGN:SITE-AUTH-ORIGIN
+
 export async function onRequestGet(context) {
   return statusResponse(context);
 }
@@ -53,11 +55,11 @@ async function statusResponse(context) {
       200
     );
   }
-  const claims = decodeFirebaseClaims(auth.slice("Bearer ".length).trim());
-  if (!claims || !claims.uid) {
-    return json({ ok: false, error: "invalid-token-claims" }, 401);
+  const verification = await verifyFirebaseToken(auth.slice("Bearer ".length).trim(), context.env);
+  if (!verification.ok) {
+    return json({ ok: false, error: verification.error }, 401);
   }
-  return accountStatus(claims, context.env);
+  return accountStatus(verification.claims, context.env);
 }
 
 async function accountStatus(claims, env) {

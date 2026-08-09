@@ -6,6 +6,7 @@ exposes:
   Cloudflare
   Cloudflare.Build
   Cloudflare.Cli
+  Cloudflare.Cog
   Cloudflare.Config
   Cloudflare.Placeholder
   Cloudflare.Process

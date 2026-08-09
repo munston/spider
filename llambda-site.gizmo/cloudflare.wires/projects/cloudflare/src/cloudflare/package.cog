@@ -4,3 +4,4 @@ main-is: CogMain.hs
 source-dirs:
   cog
 depends:
+  cloudflare

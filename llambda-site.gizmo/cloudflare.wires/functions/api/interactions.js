@@ -5,6 +5,15 @@ const MAX_RESULTS = 100;
 const MAX_MESSAGES = 100;
 const MAX_RESULT_BYTES = 128 * 1024;
 
+// LLAMBDA-DESIGN:SITE-OWNER-IDENTITY
+// LLAMBDA-DESIGN:SITE-AUTH-ORIGIN
+// LLAMBDA-DESIGN:SITE-STORAGE
+// LLAMBDA-DESIGN:SITE-CONNECTOR-KEY
+// LLAMBDA-DESIGN:SITE-SIGNED-MESSAGE
+// LLAMBDA-DESIGN:SITE-ENCRYPTED-RESULT
+// LLAMBDA-DESIGN:SITE-SHARE-CAPABILITY
+// LLAMBDA-DESIGN:SITE-AGENT-DIAGNOSTICS
+
 export async function onRequestGet(context) {
   const url = new URL(context.request.url);
   const share = url.searchParams.get("share") || "";
@@ -18,8 +27,17 @@ export async function onRequestGet(context) {
 }
 
 export async function onRequestPost(context) {
+  if (!sameOrigin(context.request)) {
+    return json({ ok: false, error: "unauthorized-origin" }, 403);
+  }
   const verified = await authenticate(context);
   if (!verified.ok) return json({ ok: false, error: verified.error }, 401);
+  return onVerifiedPost(context, verified.claims);
+}
+
+// Behavioral verification enters only after the public handler has enforced
+// same-origin and Firebase authentication. Production has no other caller.
+export async function onVerifiedPost(context, claims) {
   if (!storage(context.env)) {
     return json({ ok: false, error: "interaction-storage-not-configured" }, 503);
   }
@@ -30,7 +48,7 @@ export async function onRequestPost(context) {
     return json({ ok: false, error: "invalid-json" }, 400);
   }
   const action = typeof body.action === "string" ? body.action : "ensure";
-  const interaction = await ensureInteraction(context.env, verified.claims);
+  const interaction = await ensureInteraction(context.env, claims);
   if (action === "ensure") return json({ ok: true, interaction: ownerView(interaction) });
   if (action === "upload-result") return uploadResult(context.env, interaction, body);
   if (action === "register-connector-key") return registerConnectorKey(context.env, interaction, body);
@@ -40,13 +58,19 @@ export async function onRequestPost(context) {
   return json({ ok: false, error: "unknown-action" }, 400);
 }
 
+function sameOrigin(request) {
+  const origin = request.headers.get("Origin") || "";
+  if (!origin) return false;
+  try { return origin === new URL(request.url).origin; } catch (_) { return false; }
+}
+
 async function authenticate(context) {
   const auth = context.request.headers.get("Authorization") || "";
   if (!auth.startsWith("Bearer ")) return { ok: false, error: "auth-required" };
   return verifyFirebaseToken(auth.slice(7).trim(), context.env);
 }
 
-async function ensureInteraction(env, claims) {
+export async function ensureInteraction(env, claims) {
   const ownerKey = "interaction-owner:" + claims.uid;
   let id = await storage(env).get(ownerKey);
   let interaction = id ? await loadInteraction(env, id) : null;
@@ -68,7 +92,7 @@ async function ensureInteraction(env, claims) {
   return interaction;
 }
 
-async function registerConnectorKey(env, interaction, body) {
+export async function registerConnectorKey(env, interaction, body) {
   const publicKey = String(body.public_key || "").trim();
   if (!validPublicKey(publicKey)) return json({ ok: false, error: "invalid-connector-public-key" }, 400);
   if (interaction.connector && interaction.connector.public_key === publicKey) {
@@ -81,7 +105,7 @@ async function registerConnectorKey(env, interaction, body) {
   return json({ ok: true, duplicate: false, revision: interaction.revision, connector: interaction.connector });
 }
 
-async function uploadMessage(env, interaction, body) {
+export async function uploadMessage(env, interaction, body) {
   const message = body.message;
   const error = validateSignedMessage(message, interaction);
   if (error) return json({ ok: false, error }, 400);
@@ -110,7 +134,7 @@ async function uploadMessage(env, interaction, body) {
   return json({ ok: true, duplicate: false, revision: interaction.revision, stored });
 }
 
-function validateSignedMessage(message, interaction) {
+export function validateSignedMessage(message, interaction) {
   if (!message || typeof message !== "object" || Array.isArray(message)) return "invalid-message";
   const keys = Object.keys(message).sort().join(",");
   if (keys !== "at,id,interaction_id,kind,public_key,schema,signature,text") return "invalid-message-fields";
@@ -133,7 +157,7 @@ function sanitizeMessage(message) {
   };
 }
 
-function canonicalMessage(message) {
+export function canonicalMessage(message) {
   return ["LLAMBDA_CONNECTOR_MESSAGE_V1", message.interaction_id, String(message.id), message.at, message.kind,
     base64Url(new TextEncoder().encode(message.text)), ""].join("\n");
 }
@@ -149,7 +173,7 @@ async function loadOwnerInteraction(env, uid) {
   return id ? loadInteraction(env, id) : null;
 }
 
-async function uploadResult(env, interaction, body) {
+export async function uploadResult(env, interaction, body) {
   const result = body.result;
   const resultId = String(body.result_id || (result && result.id) || "").trim();
   if (!resultId || !result || typeof result !== "object" || Array.isArray(result)) {
@@ -164,6 +188,9 @@ async function uploadResult(env, interaction, body) {
   }
   const existing = interaction.results.find((entry) => entry.result_id === resultId);
   if (existing) {
+    if (JSON.stringify(existing.result) !== JSON.stringify(sanitizeResult(result))) {
+      return json({ ok: false, error: "result-id-conflict" }, 409);
+    }
     return json({ ok: true, duplicate: true, revision: interaction.revision, stored: existing });
   }
   const stored = {
@@ -177,7 +204,7 @@ async function uploadResult(env, interaction, body) {
   return json({ ok: true, duplicate: false, revision: interaction.revision, stored });
 }
 
-async function enableShare(context, interaction) {
+export async function enableShare(context, interaction) {
   const env = context.env;
   if (interaction.sharing && interaction.sharing.token_hash) {
     await storage(env).delete("interaction-share:" + interaction.sharing.token_hash);
@@ -197,7 +224,7 @@ async function enableShare(context, interaction) {
   return json({ ok: true, revision: interaction.revision, share_url: shareUrl });
 }
 
-async function disableShare(env, interaction) {
+export async function disableShare(env, interaction) {
   if (interaction.sharing && interaction.sharing.token_hash) {
     await storage(env).delete("interaction-share:" + interaction.sharing.token_hash);
   }
@@ -207,7 +234,7 @@ async function disableShare(env, interaction) {
   return json({ ok: true, revision: interaction.revision });
 }
 
-async function readShared(env, token) {
+export async function readShared(env, token) {
   if (!storage(env) || token.length < 32 || token.length > 256) {
     return json({ ok: false, error: "share-not-found" }, 404);
   }
@@ -249,7 +276,7 @@ function ownerView(interaction) {
   };
 }
 
-function sharedView(interaction) {
+export function sharedView(interaction) {
   const encryptedResults = interaction.results.filter((entry) => validEncryptedResult(entry.result));
   const messages = (interaction.messages || []).filter((entry) => entry.verified === true);
   return {
@@ -271,7 +298,7 @@ async function saveInteraction(env, interaction) {
 }
 
 function storage(env) {
-  return env && (env.INTERACTION_KV || env.SAVE_TOKEN_KV);
+  return env && env.INTERACTION_KV;
 }
 
 function randomId(prefix) {

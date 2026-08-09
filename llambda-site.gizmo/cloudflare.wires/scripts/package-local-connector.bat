@@ -1,4 +1,5 @@
 @echo off
+rem LLAMBDA-DESIGN:SITE-PACKAGE-DEPLOY
 setlocal EnableExtensions
 
 set "SCRIPT_DIR=%~dp0"

@@ -99,8 +99,8 @@ export async function disableChatgpt(idToken) {
 `;
 
 export async function onRequestGet() {
-  return new Response(MODULE, {
-    status: 200,
+  return new Response("// retired: use /static/chat.js with /api/interactions\n", {
+    status: 410,
     headers: {
       "Content-Type": "text/javascript; charset=utf-8",
       "Cache-Control": "no-store"

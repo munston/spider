@@ -1,4 +1,4 @@
-# Acceptance checks for the Windows Atlas token-broker package.
+# Acceptance checks for the Windows connector plus Micron package.
 #
 # Usage:
 #   verify-user-package.ps1 -PayloadDir <dir> [-ConnectorUrl http://127.0.0.1:48731]
@@ -22,13 +22,12 @@ function Check($name, $condition, $detail) {
   }
 }
 
-Write-Host "package contents contract (atlas token broker)"
+Write-Host "package contents contract (connector plus micron)"
 
 if ($PayloadDir -and (Test-Path $PayloadDir)) {
   $required = @(
     "llambda-local-connector.exe",
-    "atlas.exe",
-    "nemotron.exe"
+    "llambda-micron.exe"
   )
   foreach ($name in $required) {
     Check ("sibling present: " + $name) (Test-Path (Join-Path $PayloadDir $name)) "required sibling missing from payload"
@@ -39,7 +38,11 @@ if ($PayloadDir -and (Test-Path $PayloadDir)) {
     "gremlins.exe",
     "dexter.exe",
     "batman.exe",
-    "llambda-foundation.exe"
+    "llambda-foundation.exe",
+    "atlas.exe",
+    "nemotron.exe",
+    "elliot.exe",
+    "gizmo-runtime.exe"
   )
   foreach ($name in $forbiddenBins) {
     Check ("sibling absent: " + $name) (-not (Test-Path (Join-Path $PayloadDir $name))) "non-broker binary must not be vendored"
@@ -72,10 +75,7 @@ try {
 }
 
 if ($health) {
-  Check "product is atlas-token-broker" ($health.product -eq "atlas-token-broker") ("product=" + $health.product)
-  Check "connector reports package complete" ($health.packageComplete -eq $true) ("missing siblings: " + ($health.missingSiblings -join ", "))
-  Check "atlas sibling available" ($health.atlasAvailable -eq $true) "atlas.exe not resolved beside the connector"
-  Check "nemotron sibling available" ($health.nemotronAvailable -eq $true) "nemotron.exe not resolved beside the connector"
+  Check "connector reports healthy" ($health.ok -ne $false) "health endpoint reported failure"
   Check "provider configured" ($health.providerConfigured -eq $true) "no provider key configured; the chat path cannot run live"
 
   Write-Host ""

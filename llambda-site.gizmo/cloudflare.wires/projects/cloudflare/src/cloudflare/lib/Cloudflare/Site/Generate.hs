@@ -1,5 +1,7 @@
 module Cloudflare.Site.Generate where
 
+-- LLAMBDA-DESIGN:SITE-BROWSER-RELAY
+
 import System.Directory
 import System.FilePath
 import System.Environment
@@ -1128,7 +1130,8 @@ chatJs =
     , "        const resultId = 'local-' + String(result.id) + '-' + String(result.at || result.completed_at || 'undated');"
     , "        const encrypted = await window.LLambdaInteractionCrypto.encryptResult(interactionKey, resultId, result);"
     , "        await interactionRequest('upload-result', { result_id: resultId, result: encrypted });"
-    , "        await fetch(connector.origin + '/results/' + encodeURIComponent(result.id) + '/ack', { method: 'POST', mode: 'cors' }).catch(function () {});"
+    , "        const resultAck = await fetch(connector.origin + '/results/' + encodeURIComponent(result.id) + '/ack', { method: 'POST', mode: 'cors' });"
+    , "        if (!resultAck.ok) { throw new Error('The connector did not acknowledge result ' + result.id); }"
     , "      }"
     , "      if (messages.length || results.length) { await refreshInteraction(); }"
     , "    } catch (_err) {"
