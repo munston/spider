@@ -29,7 +29,7 @@ main = do
   case invalid of
     Left _ -> pure ()
     Right value -> fail ("invalid collection was accepted: " ++ value)
-  unless (micronCommands == ["ship", "land", "crash", "safety-advance"]) (fail "micron command surface widened")
+  unless (micronCommands == ["ship", "land", "crash", "receive", "safety-advance"]) (fail "micron command surface changed unexpectedly")
   let (selected, retained) = takeCollectionRoot ["land", "--collection-root", machineRoot, "gizmo", "gadget", "agent", "patch.json"]
   unless (selected == Just machineRoot && "patch.json" `elem` retained) (fail "trusted collection root parsing changed")
   success <- runTargetedBuild (pure "compiler report")

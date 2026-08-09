@@ -11,7 +11,7 @@ import System.FilePath
 
 cogCommandSurface :: [String] -> String
 cogCommandSurface commands =
-  tagged "cog-micron-command-surface" (commands == ["ship", "land", "crash", "safety-advance"])
+  tagged "cog-micron-command-surface" (commands == ["ship", "land", "crash", "receive", "safety-advance"])
 
 cogCollectionLayouts :: (Maybe FilePath -> IO FilePath) -> IO String
 cogCollectionLayouts resolve = do
