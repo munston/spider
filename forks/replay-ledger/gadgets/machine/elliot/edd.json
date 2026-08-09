@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-09T08:17:29Z",
+  "created_at": "2026-08-09T08:19:58Z",
   "entries": [
     {
       "agent": "edd",
@@ -121,13 +121,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/elliot/edd",
       "title": "Forward optional gizmos creation mode through CLI and REPL"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T08:19:58Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "0a64275b015ba13f3591ac80381c9a7b6e36e5aa2b7866ae607769547179b84b",
+      "payload_path": "forks/replay-ledger/payloads/0a/0a64275b015ba13f3591ac80381c9a7b6e36e5aa2b7866ae607769547179b84b.json",
+      "sequence": 9,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/elliot/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/elliot/edd",
+      "title": "Forward optional gizmos creation mode through CLI and REPL"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 9,
+  "next_sequence": 10,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/elliot/edd"
   },
-  "updated_at": "2026-08-09T08:17:29Z"
+  "updated_at": "2026-08-09T08:19:58Z"
 }
