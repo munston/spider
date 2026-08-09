@@ -147,7 +147,7 @@ chatPaneShell htmlTitle sitePage marker =
     , firebaseCoreScripts
     , "  <script src=\"/static/auth.js?v=20260616-products\"></script>"
     , "  <script src=\"/static/interaction-crypto.js?v=20260808-encrypted-interactions\"></script>"
-    , "  <script src=\"/static/chat.js?v=20260808-encrypted-interactions\"></script>"
+    , "  <script src=\"/static/chat.js?v=20260809-patch-onboarding\"></script>"
     ])
 
 peripheralEnvironment :: P.Page -> [String]
