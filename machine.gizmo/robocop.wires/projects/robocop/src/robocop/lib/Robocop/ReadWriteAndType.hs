@@ -15,26 +15,13 @@
 -- in. 'writeFileText' puts that style back. Round tripping a file through read
 -- and write is byte-identical, so line endings stop being something a caller has
 -- to think about, or can silently get wrong.
-module Robocop.ReadWriteAndType
-  ( Newline (..),
-    FileText (..),
-    readFileText,
-    writeFileText,
-    writeFileTextAs,
-    renderFileText,
-    detectNewline,
-    newlineForPath,
-    normalizeToLf,
-    applyNewline,
-  )
-where
+module Robocop.ReadWriteAndType where
 
-import Control.Exception (evaluate)
-import System.FilePath (takeExtension)
--- System.IO exports its own Newline (LF/CRLF), which is about how a Handle
--- translates. Ours is a property of a file that has been read, so it is hidden
--- here rather than renamed: callers of this module mean this one.
-import System.IO hiding (Newline)
+import Control.Exception
+import System.FilePath
+-- System.IO also defines a Newline type. Keeping the module qualified leaves
+-- both meanings explicit without hiding either surface.
+import qualified System.IO as IO
 
 -- | The line ending a file uses on disk.
 data Newline
@@ -137,20 +124,20 @@ applyNewline CrLf = concatMap expand
 
 readRaw :: FilePath -> IO String
 readRaw path =
-  withFile path ReadMode $ \handle -> do
+  IO.withFile path IO.ReadMode $ \handle -> do
     prepare handle
-    body <- hGetContents handle
+    body <- IO.hGetContents handle
     _ <- evaluate (length body)
     pure body
 
 writeRaw :: FilePath -> String -> IO ()
 writeRaw path body =
-  withFile path WriteMode $ \handle -> do
+  IO.withFile path IO.WriteMode $ \handle -> do
     prepare handle
-    hPutStr handle body
+    IO.hPutStr handle body
 
-prepare :: Handle -> IO ()
+prepare :: IO.Handle -> IO ()
 prepare handle = do
-  encoding <- mkTextEncoding "UTF-8//ROUNDTRIP"
-  hSetEncoding handle encoding
-  hSetNewlineMode handle noNewlineTranslation
+  encoding <- IO.mkTextEncoding "UTF-8//ROUNDTRIP"
+  IO.hSetEncoding handle encoding
+  IO.hSetNewlineMode handle IO.noNewlineTranslation

@@ -1,6 +1,6 @@
 {
   "agent": "edd",
-  "created_at": "2026-08-09T07:43:11Z",
+  "created_at": "2026-08-09T07:45:37Z",
   "entries": [
     {
       "agent": "edd",
@@ -76,13 +76,43 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/robocop/edd",
       "title": "Remove Build import shielding"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:45:31Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "d3c9d226472ed913715c79a05d6f4f9d531833ee03e7d748190092396fbad6f2",
+      "payload_path": "forks/replay-ledger/payloads/d3/d3c9d226472ed913715c79a05d6f4f9d531833ee03e7d748190092396fbad6f2.json",
+      "sequence": 6,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/robocop/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/robocop/edd",
+      "title": "Remove CallSites import shielding"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T07:45:37Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "baa872de62577603410d1ef90109b0203e1274e800d030f418b25b84349c34ed",
+      "payload_path": "forks/replay-ledger/payloads/ba/baa872de62577603410d1ef90109b0203e1274e800d030f418b25b84349c34ed.json",
+      "sequence": 7,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/robocop/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/robocop/edd",
+      "title": "Remove ReadWriteAndType shielding"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 6,
+  "next_sequence": 8,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/robocop/edd"
   },
-  "updated_at": "2026-08-09T07:43:11Z"
+  "updated_at": "2026-08-09T07:45:37Z"
 }
