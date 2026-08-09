@@ -1,0 +1,214 @@
+{
+  "format": "LS_FORK_ACCELERATOR_V1",
+  "name": "llambda-builds",
+  "gizmo": "llambda-site",
+  "gadget": "llambda-builds",
+  "created_at": "2026-08-09 00:23:54.525156 UTC",
+  "updated_at": "2026-08-09 00:24:08.7715197 UTC",
+  "cursor": {
+    "slot": 1
+  },
+  "agents": [
+    "ed",
+    "edd"
+  ],
+  "global_objective": "parallel demo",
+  "rules": [
+    "Each agent keeps a distinct responsibility track.",
+    "For every turn, each agent maintains current implementation, next-slot complete plan, and plus-two lookahead.",
+    "Compile or verification failures enter an attempt loop for the same slot.",
+    "A slot advances only after every active agent has an accepted patch or is explicitly marked skipped.",
+    "JSON landing records replay history; lane propagation belongs to audited amalgamation."
+  ],
+  "slots": [
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": "projects track"
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": "notes track"
+        }
+      },
+      "index": 1,
+      "objective": "",
+      "status": "open"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 2,
+      "objective": "",
+      "status": "open"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 3,
+      "objective": "",
+      "status": "open"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 4,
+      "objective": "",
+      "status": "open"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 5,
+      "objective": "",
+      "status": "open"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 6,
+      "objective": "",
+      "status": "open"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        },
+        "edd": {
+          "accepted": null,
+          "attempts": [],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": ""
+        }
+      },
+      "index": 7,
+      "objective": "",
+      "status": "open"
+    }
+  ]
+}

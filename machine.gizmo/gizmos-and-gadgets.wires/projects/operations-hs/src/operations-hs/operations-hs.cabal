@@ -7,6 +7,7 @@ library
   exposed-modules:    OperationsHost
                       OperationsHost.Base
                       OperationsHost.Callsign
+                      OperationsHost.Parallel
   hs-source-dirs:     lib
   default-language:   Haskell2010
   build-depends:
@@ -16,6 +17,7 @@ library
     , filepath
     , process
     , time
+    , accelerator
 
 executable operations-hs
   main-is:          Main.hs
@@ -38,3 +40,4 @@ test-suite operations-hs-contract
     , filepath
     , process
     , time
+    , accelerator
