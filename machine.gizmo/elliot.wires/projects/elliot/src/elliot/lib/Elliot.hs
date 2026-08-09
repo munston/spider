@@ -1780,7 +1780,9 @@ replHelp =
       "  refresh-gizmo-path <path.gizmo>          regenerate a sibling gizmo's wiring in place",
       "  delete-gizmo-path <path.gizmo>           safely remove a sibling gizmo folder",
       "  check-gizmo-isolated <path.gizmo>        verify only machine imports; no sibling imports it",
-      "  create-gizmos-root <name.gizmos>         provision empty collection with copied machine gizmo",
+      "  create-gizmos-root <name.gizmos> [machine|micron]",
+      "                                           machine copies machine.gizmo (default); micron",
+      "                                           creates only bin/llambda-micron.exe",
       "  move-gizmo <path.gizmo> <name.gizmos>    isolation-checked move to another collection",
       "  help                   show this help",
       "  quit                   leave the repl"

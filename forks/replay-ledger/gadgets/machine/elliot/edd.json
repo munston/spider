@@ -1,0 +1,58 @@
+{
+  "agent": "edd",
+  "created_at": "2026-08-09T00:18:02Z",
+  "entries": [
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:17:31Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "d0f50fb467b8e4f239f3fd153505079c355ca7c61821acbf30196c255c1befb0",
+      "payload_path": "forks/replay-ledger/payloads/d0/d0f50fb467b8e4f239f3fd153505079c355ca7c61821acbf30196c255c1befb0.json",
+      "sequence": 1,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/elliot/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/elliot/edd",
+      "title": "Expose machine and micron gizmos creation modes"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:17:45Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "d1aab2614bcb349e26b458fd1278b5d3627bcf6f7960c7ae07ff6ac95edbfe07",
+      "payload_path": "forks/replay-ledger/payloads/d1/d1aab2614bcb349e26b458fd1278b5d3627bcf6f7960c7ae07ff6ac95edbfe07.json",
+      "sequence": 2,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/elliot/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/elliot/edd",
+      "title": "Expose gizmos creation modes in the REPL"
+    },
+    {
+      "agent": "edd",
+      "created_at": "2026-08-09T00:18:02Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "d9698d71412845a6293dd17d3e05c1b855a8bed80213a89e690452cd5596cc96",
+      "payload_path": "forks/replay-ledger/payloads/d9/d9698d71412845a6293dd17d3e05c1b855a8bed80213a89e690452cd5596cc96.json",
+      "sequence": 3,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/elliot/edd"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/elliot/edd",
+      "title": "Document micron-only gizmos creation"
+    }
+  ],
+  "format": "LS_FORK_REPLAY_LEDGER_V1",
+  "next_sequence": 4,
+  "target": {
+    "kind": "ref",
+    "target_ref": "gadget-agents/machine/elliot/edd"
+  },
+  "updated_at": "2026-08-09T00:18:02Z"
+}
