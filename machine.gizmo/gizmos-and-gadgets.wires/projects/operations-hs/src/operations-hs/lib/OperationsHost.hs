@@ -21,6 +21,7 @@ import System.IO.Error
 import System.Process
 import OperationsHost.Base
 import qualified OperationsHost.Callsign as Callsign
+import qualified OperationsHost.Parallel as Parallel
 
 data J
   = JObject (M.Map String J)
@@ -239,13 +240,37 @@ dispatch other = fail ("unknown operations command: " ++ unwords other)
 announceLanding :: FilePath -> String -> String -> String -> FilePath -> IO ()
 announceLanding active agent gizmo gadget patch = do
   descriptor <- patchDescriptor patch
-  outcome <-
-    try $ do
-      _ <- Callsign.post active agent "landing" (Callsign.landingAnnouncement agent gizmo gadget descriptor)
-      publishCallsign active ("callsign: " ++ agent ++ " landed on " ++ gizmo ++ "/" ++ gadget)
-  case outcome :: Either SomeException () of
+  touched <- patchPaths patch
+  view <- Parallel.landingView gizmo gadget gadget agent touched
+  let body = case view of
+        Nothing -> Callsign.landingAnnouncement agent gizmo gadget descriptor
+        Just plan ->
+          Callsign.landingAnnouncement agent gizmo gadget descriptor
+            ++ "\n\n"
+            ++ Parallel.announcement agent gizmo gadget plan
+      kind = case view of
+        Just plan | not (null (Parallel.planTrespasses plan)) -> "collision"
+        _ -> "landing"
+  -- Written, not published.
+  --
+  -- Publishing here commits to main after the promote, leaving main ahead of the
+  -- gadget integration branch, so the *next* landing's promote fails as
+  -- non-fast-forward: a landing that announced itself broke the one after it.
+  -- The message is written into the tree and travels with the next ordinary
+  -- commit, which the following landing absorbs when it merges main into
+  -- integration.
+  outcome <- try (Callsign.post active agent kind body)
+  case outcome :: Either SomeException Callsign.Message of
     Left problem -> putStrLn ("  callsign announcement skipped: " ++ show problem)
-    Right () -> pure ()
+    Right _ -> putStrLn ("  callsign: " ++ kind ++ " recorded for " ++ agent)
+
+-- | The paths a patch touches, for checking against the plan's ownership.
+patchPaths :: FilePath -> IO [String]
+patchPaths patch = do
+  outcome <- try (readFile patch) :: IO (Either SomeException String)
+  pure $ case outcome of
+    Left _ -> []
+    Right text -> length text `seq` map slashKey (extractStringFields "path" text)
 
 -- | The patch's title, for the announcement.
 patchDescriptor :: FilePath -> IO String
@@ -287,10 +312,12 @@ callsignHandle agent handle = do
 
 -- | Commit and push just the channel folder.
 --
--- Only callsign-chat is staged, so posting a message never sweeps up whatever
--- else happens to be in the working tree. A rejected push means someone else
--- posted first, which a rebase settles: the messages are separate files, so
--- there is nothing to reconcile beyond the ordering.
+-- Used by an explicit callsign-say between landings, never by a landing itself.
+-- Promote fast-forwards main to the gadget integration branch, so a commit that
+-- reaches main without going through integration makes the next promote fail as
+-- non-fast-forward. A landing that published its own announcement therefore
+-- broke the landing after it. Between landings this is safe, because the next
+-- landing's merge of main into integration absorbs it.
 publishCallsign :: FilePath -> String -> IO ()
 publishCallsign root subject = do
   git_ root ["add", "--", Callsign.callsignChatRel]
