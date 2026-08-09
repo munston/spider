@@ -117,6 +117,7 @@ deployCogSite = do
 verifyLocalGeneratedSite :: FilePath -> SiteConfig -> IO Result
 verifyLocalGeneratedSite deployDir siteCfg = do
   indexText <- readFile (deployDir </> "index.html")
+  downloadsText <- readFile (deployDir </> "downloads.html")
   loginText <- readFile (deployDir </> "login.html")
   authText <- readFile (deployDir </> "static" </> "auth.js")
   chatText <- readFile (deployDir </> "static" </> "chat.js")
@@ -133,7 +134,7 @@ verifyLocalGeneratedSite deployDir siteCfg = do
         , "Windows local connector not found" `isInfixOf` chatText
         , "127.0.0.1:48731" `isInfixOf` chatText
         , "connector.origin + '/chat'" `isInfixOf` chatText
-        , "llambda-local-connector.msix" `isInfixOf` indexText
+        , "llambda-local-connector.msix" `isInfixOf` downloadsText
         , accountExists
         , authExists
         ]

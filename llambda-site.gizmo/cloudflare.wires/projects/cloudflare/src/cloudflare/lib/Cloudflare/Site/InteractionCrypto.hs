@@ -53,7 +53,7 @@ interactionReportJs =
     , "    for (const entry of results.slice().reverse()) {"
     , "      const report = await window.LLambdaInteractionCrypto.decryptResult(key, entry.result_id, entry.result);"
     , "      const article = document.createElement('article'); const heading = document.createElement('h2');"
-    , "      heading.textContent = (report.ok === false ? 'Failed' : 'Completed') + ' · ' + (report.summary || report.state || entry.result_id); article.appendChild(heading);"
+    , "      heading.textContent = (report.ok === false ? 'Failed' : 'Completed') + ' - ' + (report.summary || report.state || entry.result_id); article.appendChild(heading);"
     , "      (Array.isArray(report.diagnostics) ? report.diagnostics : []).forEach(function (diagnostic) { const line = document.createElement('pre'); line.textContent = typeof diagnostic === 'string' ? diagnostic : JSON.stringify(diagnostic, null, 2); article.appendChild(line); });"
     , "      inbox.appendChild(article);"
     , "    }"
