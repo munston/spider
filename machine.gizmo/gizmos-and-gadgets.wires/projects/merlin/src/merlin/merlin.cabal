@@ -10,6 +10,7 @@ library
     Merlin.Cog
     Merlin.Report
     Merlin.Scan
+    Merlin.Scan.Gearbox
     Merlin.Scan.Guards
     Merlin.Scan.Shielding
     Merlin.Types

@@ -5,6 +5,7 @@ import Data.List
 import Merlin.Report
 import Merlin.Scan
 import qualified Merlin.Scan.Guards as Guards
+import qualified Merlin.Scan.Gearbox as Gearbox
 import Merlin.Types
 import System.Directory
 import System.Exit

@@ -18,41 +18,39 @@ guardSpecs =
   [ GuardSpec
       "hsparse"
       hsparseCandidates
-      [ "import hiding is not allowed",
+      [ "parseHsHeader",
+        "headerShieldingErrors",
+        "import hiding is not allowed",
         "restricted import list is not allowed",
         "module export shielding is not allowed"
       ]
-      Nothing,
+      (Just "parseHsHeader"),
     GuardSpec
       "installer"
       installerCandidates
-      ["--shielding-contract", "--shielding-scan"]
-      Nothing,
+      ["wires.exe", "--shielding-contract"]
+      (Just "--shielding-contract"),
     GuardSpec
       "shielding-scan"
       shieldingScanCandidates
       [ "checkShieldingScan",
+        "parseHsHeader",
         "headerShieldingErrors",
         "--shielding-scan"
       ]
-      Nothing,
-    GuardSpec
-      "directives"
-      directivesCandidates
-      [ "no-shielding",
-        "acceptsNoShielding",
-        "acceptsGovernedFix"
-      ]
-      Nothing,
+      (Just "checkShieldingScan"),
     GuardSpec
       "wires-contract"
       wiresContractCandidates
       [ "shieldingContractCheck",
+        "checkShieldingScan",
         "parseHsHeader",
+        "headerShieldingErrors",
         "restricted import list is not allowed",
+        "--shielding-contract",
         "--shielding-scan"
       ]
-      Nothing
+      (Just "shieldingContractCheck")
   ]
 
 hsparseCandidates :: [FilePath]
