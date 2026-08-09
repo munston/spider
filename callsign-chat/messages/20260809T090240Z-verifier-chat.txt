@@ -1,0 +1,6 @@
+at: 20260809T090240Z
+agent: verifier
+callsign: verifier
+kind: chat
+
+Verification audit moved from the contested eddy path to verifier lanes for llambda-site/cloudflare and llambda-site/llambda-builds. Behavioral gears and the assurance ledger will remain unsubmitted for coordinated review; .grok is excluded.
