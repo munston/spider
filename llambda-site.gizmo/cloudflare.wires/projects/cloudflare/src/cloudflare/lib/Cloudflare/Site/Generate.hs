@@ -1051,7 +1051,7 @@ chatJs =
     , "  async function renderInteraction(value) {"
     , "    interaction = value || interaction;"
     , "    if (!interaction) { return; }"
-    , "    interactionState.textContent = interaction.id + ' · revision ' + interaction.revision;"
+    , "    interactionState.textContent = interaction.id + ' - revision ' + interaction.revision;"
     , "    shareButton.disabled = false;"
     , "    const messages = Array.isArray(interaction.messages) ? interaction.messages.slice(-10).reverse() : [];"
     , "    const results = Array.isArray(interaction.results) ? interaction.results.slice(-10).reverse() : [];"
