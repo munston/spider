@@ -1,10 +1,6 @@
 {
   "agent": "edd",
-<<<<<<< HEAD
   "created_at": "2026-08-09T00:14:55Z",
-=======
-  "created_at": "2026-08-08T23:36:17Z",
->>>>>>> ffd6d32 (accelerator plan for parallel demo)
   "entries": [
     {
       "agent": "edd",
@@ -50,7 +46,6 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/edd",
       "title": "Regenerate Accelerator cog and restore gadget wire metadata"
-<<<<<<< HEAD
     },
     {
       "agent": "edd",
@@ -160,19 +155,9 @@
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
   "next_sequence": 11,
-=======
-    }
-  ],
-  "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 4,
->>>>>>> ffd6d32 (accelerator plan for parallel demo)
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/edd"
   },
-<<<<<<< HEAD
   "updated_at": "2026-08-09T00:14:55Z"
-=======
-  "updated_at": "2026-08-08T23:36:17Z"
->>>>>>> ffd6d32 (accelerator plan for parallel demo)
 }
