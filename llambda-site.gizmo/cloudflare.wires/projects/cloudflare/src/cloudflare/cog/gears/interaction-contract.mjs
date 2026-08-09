@@ -93,7 +93,7 @@ const generator = fs.readFileSync(path.join(wireRoot, "projects", "cloudflare", 
 const chatText = new TextDecoder("utf-8", { fatal: false }).decode(fs.readFileSync(path.join(wireRoot, "public", "static", "chat.js")));
 for (const token of ["upload-message", "upload-result", "/messages/", "/results/", "resultAck.ok", "register-connector-key"]) { assert.ok(generator.includes(token)); assert.ok(chatText.includes(token)); }
 assert.ok(chatText.indexOf("upload-message") < chatText.indexOf("/messages/")); assert.ok(chatText.indexOf("upload-result") < chatText.indexOf("/results/"));
-for (const token of ["Waiting for a patch", "result.interaction_id === interaction.id"]) { assert.ok(generator.includes(token)); assert.ok(chatText.includes(token)); }
+for (const token of ["Waiting for a patch", "result.interaction_id === interaction.id", "report.interaction_id === interaction.id"]) { assert.ok(generator.includes(token)); assert.ok(chatText.includes(token)); }
 pass("source-generated-relay-coherence");
 
 const manifest = JSON.parse(fs.readFileSync(path.join(wireRoot, "public", "install", "llambda-local-connector.msix.manifest.json"), "utf8").replace(/^\uFEFF/, ""));
