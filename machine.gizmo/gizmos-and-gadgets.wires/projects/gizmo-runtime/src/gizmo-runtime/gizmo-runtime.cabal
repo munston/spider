@@ -20,6 +20,7 @@ library
       base >=4.14 && <5
     , containers
     , directory
+    , read-write-and-type
     , filepath
     , process
     , time

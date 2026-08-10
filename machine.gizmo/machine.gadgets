@@ -62,7 +62,7 @@ expose-lib gizmos-and-gadgets operations-hs path=gizmos-and-gadgets.wires/projec
 
 # libs=folders only because no package under gizmos-and-gadgets imports a Wires
 # module; wires is used here as a program, which the bins= list already grants.
-junction gizmos-and-gadgets self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction gizmos-and-gadgets self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 
 # merged from elliot.gizmo
 
