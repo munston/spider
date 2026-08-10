@@ -1,5 +1,5 @@
 @echo off
-setlocal
+setlocal EnableExtensions EnableDelayedExpansion
 set "ROOT=%~dp0."
 set "RUNTIME_EXE=C:\GIZMOS\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\bin\gizmo-runtime.exe"
 set "GADGETS_FILE=C:\GIZMOS\llambda.gizmos\llambda-site.gizmo\llambda-site.gadgets"
@@ -32,10 +32,10 @@ exit /b 1
 :args_done
 if "%BUTTONS_EXE%"=="" (
   set "RESOLVE_FILE=%TEMP%\gizmo-buttons-%RANDOM%.txt"
-  "%RUNTIME_EXE%" resolve-program-path "%GADGETS_FILE%" "%GADGET_NAME%" buttons > "%RESOLVE_FILE%"
-  if errorlevel 1 exit /b %ERRORLEVEL%
-  set /p BUTTONS_EXE=<"%RESOLVE_FILE%"
-  del "%RESOLVE_FILE%" >nul 2>nul
+  "%RUNTIME_EXE%" resolve-program-path "%GADGETS_FILE%" "%GADGET_NAME%" buttons > "!RESOLVE_FILE!"
+  if errorlevel 1 exit /b !ERRORLEVEL!
+  set /p BUTTONS_EXE=<"!RESOLVE_FILE!"
+  del "!RESOLVE_FILE!" >nul 2>nul
 )
 if not exist "%BUTTONS_EXE%" (
   echo buttons executable not found: %BUTTONS_EXE%
