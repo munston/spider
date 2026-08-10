@@ -8,6 +8,7 @@ import Control.Exception
 import Control.Monad
 import Data.Aeson
 import Data.Aeson.Types
+import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.List
 import qualified Data.Text as T
@@ -31,7 +32,7 @@ instance FromJSON NvidiaResponse where
 
 adviseCompileFailure :: String -> Int -> Maybe String -> String -> [String] -> IO ()
 adviseCompileFailure interaction resultId patchId summary diagnostics = do
-  response <- oneShotCompileAdvice summary diagnostics
+  response <- oneShotCompileAdvice resultId summary diagnostics
   let body =
         unlines
           [ "MOG_COMPILE_ASSIST_V1",
@@ -45,9 +46,9 @@ adviseCompileFailure interaction resultId patchId summary diagnostics = do
   _ <- SignedMessages.leaveMessageFor interaction "mog-compile-assistant" body
   pure ()
 
-oneShotCompileAdvice :: String -> [String] -> IO String
-oneShotCompileAdvice summary diagnostics = do
-  outcome <- try (callNemotron (compilePrompt summary diagnostics)) :: IO (Either SomeException (Either String String))
+oneShotCompileAdvice :: Int -> String -> [String] -> IO String
+oneShotCompileAdvice resultId summary diagnostics = do
+  outcome <- try (callNemotron (show resultId) (compilePrompt summary diagnostics)) :: IO (Either SomeException (Either String String))
   pure $ case outcome of
     Left problem -> "Nemotron compiler assistance failed: " ++ show problem
     Right (Left problem) -> "Nemotron compiler assistance failed: " ++ problem
@@ -55,15 +56,19 @@ oneShotCompileAdvice summary diagnostics = do
 
 -- | The mog contains the one provider call it needs. It does not require or
 -- ship the gremlins universe, Atlas, Dexter, or a separate nemotron executable.
-callNemotron :: String -> IO (Either String String)
-callNemotron prompt = do
+callNemotron :: String -> String -> IO (Either String String)
+-- The tag keeps one turn's scratch files clear of another's. Advisory turns are
+-- started off the landing path and two failures close together overlap, so a
+-- single fixed request.json would have each turn reading the other's answer or
+-- deleting it mid-flight.
+callNemotron tag prompt = do
   key <- readNemotronKey
   when (any (`elem` ['\r', '\n', '"']) key) (fail "Nemotron BYOK key contains unsupported characters")
   config <- getXdgDirectory XdgConfig "llambda"
   let work = config </> "mog"
-      requestPath = work </> "request.json"
-      responsePath = work </> "response.json"
-      curlConfigPath = work </> "curl.config"
+      requestPath = work </> ("request-" ++ tag ++ ".json")
+      responsePath = work </> ("response-" ++ tag ++ ".json")
+      curlConfigPath = work </> ("curl-" ++ tag ++ ".config")
   let body =
         encode
           ( object
@@ -94,7 +99,12 @@ callNemotron prompt = do
   flip finally cleanup $ do
     outcome <- readCreateProcessWithExitCode (proc "curl.exe" ["--config", curlConfigPath, "--write-out", "%{http_code}", "https://integrate.api.nvidia.com/v1/chat/completions"]) ""
     responsePresent <- doesFileExist responsePath
-    responseBytes <- if responsePresent then BL.readFile responsePath else pure BL.empty
+    -- Read strictly. BL.readFile is lazy, and the result below is returned
+    -- inside pure, so nothing forced the contents before the cleanup in finally
+    -- ran. Cleanup then tried to delete a file whose handle was still open,
+    -- threw permission denied, and that exception replaced the model's answer --
+    -- so a turn that had actually succeeded was mirrored as a failure.
+    responseBytes <- if responsePresent then BL.fromStrict <$> BS.readFile responsePath else pure BL.empty
     let (exitCode, statusText, errorText) = outcome
         httpCode = take 3 (trim statusText)
     if exitCode /= ExitSuccess

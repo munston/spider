@@ -15,6 +15,7 @@
 -- rather than left for a web page to guess at.
 module Landing where
 
+import Control.Concurrent
 import Control.Exception
 import Control.Monad
 import Data.Aeson
@@ -243,7 +244,19 @@ record interaction patchId collection target agent landOk buildOk diagnostics su
     Nothing -> pure ()
     Just interactionId -> do
       _ <- SignedMessages.leaveMessageFor interactionId "landing-result" (BL.unpack (encode entry))
-      when (buildOk == Just False) (Mog.adviseCompileFailure interactionId issued patchId summary diagnostics)
+      -- Advise on any failure, not only a failed compile.
+      --
+      -- The old trigger was buildOk == Just False, which holds only when the
+      -- patch landed and then would not build. A landing failure leaves buildOk
+      -- unset, so the mog stayed silent for refusals, bad targets and guard
+      -- stops -- the failures an agent is least equipped to read, because they
+      -- are about this collection's shape rather than about its own code.
+      --
+      -- Forked, because this is a live provider turn with a five minute ceiling
+      -- and the caller holds the download lock for as long as it takes. Blocking
+      -- here stalls every later patch behind one slow answer. The advisory is
+      -- worth waiting for but nothing is waiting on it.
+      unless (resultOk entry) (void (forkIO (Mog.adviseCompileFailure interactionId issued patchId summary diagnostics)))
       pure ()
   pure entry
 

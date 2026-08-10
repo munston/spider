@@ -72,6 +72,7 @@ dispatch ("configure" : args) =
 -- no route to write one, which is what keeps the inbox an inbox.
 dispatch ("message" : rest)
   | not (null (unwords rest)) = leaveLocalMessage (unwords rest)
+dispatch ["instructional", file] = leaveInstructional file
 dispatch ["interaction-key", "generate", interaction] = generateInteractionKey interaction
 dispatch ["interaction-key", "set", interaction, seed] = setInteractionKey interaction seed
 dispatch ["interaction-key", "show", interaction] = showInteractionKey interaction
@@ -101,6 +102,7 @@ usage =
       "  serve       HTTP only (keep window open for the website)",
       "  repl        interactive keys only (type serve there if needed)",
       "  message T   leave message T for the web agent to collect over MCP",
+      "  instructional FILE   publish one reference document to the mirror as a signed message",
       "  interaction-key generate ID       generate and activate a local Ed25519 identity",
       "  interaction-key set ID SECRET     explicitly install an agent-generated 32-byte base64url seed",
       "  interaction-key show ID           show only the public key",
@@ -164,6 +166,43 @@ leaveLocalMessage text = do
     Left problem -> fail problem
     Right entry -> putStrLn ("left signed message " ++ show (SignedMessages.signedMessageId entry) ++ " for interaction " ++ SignedMessages.signedMessageInteraction entry)
 
+-- | Publish one document to the mirror as a single signed message.
+--
+-- Reference material an agent needs to do its job -- what a patch envelope must
+-- contain, which targets exist -- cannot be asked for from the far side, since
+-- the share endpoint is read-only. It has to be pushed from here, and it is
+-- exactly as much a local act as leaving a message.
+--
+-- The document name rides in the kind rather than in the body, so the body stays
+-- the raw file and an agent can select a document without parsing it. Kinds are
+-- constrained to a short alphanumeric form by the interaction API, so the name
+-- is reduced to fit rather than rejected for containing a dot or a space.
+leaveInstructional :: FilePath -> IO ()
+leaveInstructional file = do
+  present <- doesFileExist file
+  unless present (fail ("no such instructional: " ++ file))
+  text <- readFile file
+  length text `seq` pure ()
+  when (null (trim text)) (fail ("instructional is empty: " ++ file))
+  outcome <- SignedMessages.leaveActiveMessage (instructionalKind file) text
+  case outcome of
+    Left problem -> fail problem
+    Right entry ->
+      putStrLn
+        ( "left instructional "
+            ++ show (SignedMessages.signedMessageId entry)
+            ++ " as "
+            ++ SignedMessages.signedMessageKind entry
+            ++ " for interaction "
+            ++ SignedMessages.signedMessageInteraction entry
+        )
+
+instructionalKind :: FilePath -> String
+instructionalKind file =
+  let slug = [if isAlphaNum c then toLower c else '-' | c <- takeBaseName file]
+      trimmed = take 48 (dropWhile (== '-') slug)
+   in "instructional." ++ (if null trimmed then "document" else trimmed)
+
 generateInteractionKey :: String -> IO ()
 generateInteractionKey interaction = ConnectorIdentity.generateIdentity interaction >>= printIdentityOutcome
 
@@ -185,7 +224,7 @@ printInbox = do
   putStr (InboxMcp.renderMessages messages)
 
 replCommands :: [String]
-replCommands = ["help", "providers", "status", "serve", "collections", "collection", "results", "interaction-key", "message", "inbox", "discover", "await", "clean", "nemotron", "openai", "anthropic", "gemini", "mistral", "groq", "cohere", "deepseek", "xai", "grok", "cerebras", "github", "openrouter", "cloudflare", "workers-ai", "ollama", "quit", "exit"]
+replCommands = ["help", "providers", "status", "serve", "collections", "collection", "results", "interaction-key", "message", "instructional", "inbox", "discover", "await", "clean", "nemotron", "openai", "anthropic", "gemini", "mistral", "groq", "cohere", "deepseek", "xai", "grok", "cerebras", "github", "openrouter", "cloudflare", "workers-ai", "ollama", "quit", "exit"]
 
 -- | Installed / double-click launch: start the listener the website probes, and
 -- keep a console for provider keys. Old packages that only opened a REPL were

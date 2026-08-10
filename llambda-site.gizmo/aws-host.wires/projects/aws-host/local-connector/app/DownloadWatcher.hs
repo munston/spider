@@ -18,6 +18,7 @@ import qualified Data.Map.Strict as Map
 import Data.Time.Clock
 import qualified Collections
 import qualified Landing
+import qualified SignedMessages
 import System.Directory
 import System.Environment
 import System.FilePath
@@ -252,8 +253,43 @@ processSafely (DownloadManager lock) path = withMVar lock $ \_ -> do
   case outcome of
     Left problem
       | "patch download is not stable yet" `isInfixOf` show problem -> pure False
-      | otherwise -> putStrLn ("download patch refused: " ++ takeFileName path ++ ": " ++ show problem) >> pure True
+      | otherwise -> do
+          putStrLn ("download patch refused: " ++ takeFileName path ++ ": " ++ show problem)
+          mirrorRefusal path (show problem)
+          pure True
     Right () -> pure True
+
+-- | Send a refusal back through the mirror, not only to this console.
+--
+-- Everything that reaches Landing is already mirrored, success or failure, so an
+-- agent watching the interaction sees results. A refusal happens earlier -- the
+-- envelope did not parse, was too large, or named nothing we recognise -- and
+-- until now it went to stdout alone. That is precisely the failure an agent
+-- authoring patches hits most, because it is the format that is wrong, and the
+-- author is on the other side of the mirror with no way to read this window.
+--
+-- Addressed to the active identity rather than to any interaction the file
+-- names. A document that failed to parse has no trustworthy id in it, and
+-- honouring one would let any file dropped in Downloads post into an
+-- interaction of its choosing. The active identity is this machine's own.
+mirrorRefusal :: FilePath -> String -> IO ()
+mirrorRefusal path problem = do
+  text <- try (readFile path) :: IO (Either SomeException String)
+  case text of
+    Left _ -> pure ()
+    Right content
+      -- Only speak for files that were meant for us. Downloads collects json
+      -- from everywhere, and a refusal message for each would be noise that
+      -- teaches an agent nothing about its own patch.
+      | not (any (`isInfixOf` content) ["LLAMBDA_DOWNLOAD_PATCH_V1", "LS_FORK_JSON_PATCH_V1"]) -> pure ()
+      | otherwise -> do
+          let body =
+                unlines
+                  [ "LLAMBDA_PATCH_REFUSED_V1",
+                    "file: " ++ takeFileName path,
+                    "refused: " ++ problem
+                  ]
+          void (SignedMessages.leaveActiveMessage "landing-refused" body)
 
 processFile :: FilePath -> IO ()
 -- LLAMBDA-DESIGN:CONN-WATCH-STABLE
