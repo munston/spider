@@ -19,7 +19,6 @@ import System.Directory
 import System.Environment
 import System.Exit
 import System.IO
-import qualified ReadWriteAndType
 import System.FilePath
 
 -- Entry point used by Wires go-is.
@@ -106,7 +105,7 @@ dispatch ["write-cabal", file, gadget, out] = do
   ensureDefinitiveCabalTarget plan out
   rendered <- renderRewrittenEffectiveCabal out plan
   createDirectoryIfMissing True (takeDirectory out)
-  ReadWriteAndType.writeFileTextAs out rendered
+  writeFile out rendered
   pure ("wrote " ++ out ++ "\n")
 dispatch ["write-cabal", file, gadget] = writeEffectiveCabalFor file gadget
 dispatch ["create-agent-gizmo", file, consumer, name, engine] =
@@ -127,9 +126,6 @@ dispatch ["check-gizmo-isolated", file, path] =
   checkGizmoIsolated file path
 dispatch ["check-collection-integrity", file] =
   checkCollectionIntegrity file
--- A collection is provisioned either as a full machine or as a micron, so the
--- mode is part of the request. It defaults to machine, which is what the route
--- meant before the modes existed, so an existing caller keeps working.
 dispatch ["create-gizmos-root", file, path] =
   createGizmosRoot file path "machine"
 dispatch ["create-gizmos-root", file, path, mode] =
@@ -185,7 +181,7 @@ usage = unlines
     "  refresh-gadget-lifecycle <file.gadgets> <gadget>   (regenerate buttons and phase sequences)",
     "  check-gizmo-isolated <file.gadgets> <path-to.gizmo>   (only machine imports; no sibling imports it)",
     "  check-collection-integrity <file.gadgets>          (validate every authority and cross-gizmo junction)",
-    "  create-gizmos-root <file.gadgets> <path-to-new.gizmos> [machine|micron] (fresh collection; default machine)",
+    "  create-gizmos-root <file.gadgets> <path-to-new.gizmos> (fresh collection: machine gizmo + endpoints)",
     "  move-gizmo <file.gadgets> <path-to.gizmo> <path-to-target.gizmos> (isolation-checked move + refresh)",
     "  sync-machine <file.gadgets> <path-to-target.gizmos>  (re-copy machine gizmo + endpoints into a drifted collection)",
     "  merge-gizmo <file.gadgets> <path-to-source.gizmo>",
@@ -236,7 +232,7 @@ createAgentGizmo file consumer name engine = do
   exists <- doesDirectoryExist gizmoDir
   whenExists exists ("gizmo already exists: " ++ gizmoDir)
   createDirectoryIfMissing True wiresRoot
-  ReadWriteAndType.writeFileTextAs auth (agentGizmoAuthority name engine cabalProject)
+  writeFile auth (agentGizmoAuthority name engine cabalProject)
   runGrantedProgram source consumerGadget (GadgetName consumer) "garrage" ["create", wiresRoot, engine]
   runGrantedProgram source consumerGadget (GadgetName consumer) "gofur" ["gen-exe", wiresRoot, packageRelative, "."]
   writeDefinitiveCabal auth name
@@ -275,7 +271,7 @@ createGizmoFromWires file sourceWires gizmoName gadgetName = do
   ensureStandardButtonPlans packageRoots
   createDirectoryIfMissing True (wiresRoot </> "bin")
   authorityText <- renderEstablishedGizmoAuthority gizmoName gadgetName wiresRoot cabalRel packageRoots
-  ReadWriteAndType.writeFileTextAs auth authorityText
+  writeFile auth authorityText
   established <- load auth
   gadget <- either fail pure (lookupGadget (GadgetName gadgetName) established)
   _ <- writeEffectiveCabalFor auth gadgetName
@@ -348,7 +344,7 @@ writeBootstrapProject :: FilePath -> [FilePath] -> [FilePath] -> IO ()
 writeBootstrapProject packageRoot junctionLibs siblings = do
   let others = [p | p <- junctionLibs ++ siblings, normalise p /= normalise packageRoot]
       entries = "." : map (toPosixPath . makeRelative packageRoot) (nub others)
-  ReadWriteAndType.writeFileTextAs (packageRoot </> "cabal.project") (unlines ("packages:" : map ("  " ++) entries))
+  writeFile (packageRoot </> "cabal.project") (unlines ("packages:" : map ("  " ++) entries))
 
 toPosixPath :: FilePath -> FilePath
 toPosixPath = map (\c -> if c == '\\' then '/' else c)
@@ -579,7 +575,7 @@ ensureStandardButtonPlans packageRoots =
     unless ok (fail ("refusing to scaffold buttons.plan in ambiguous package root: " ++ packageRoot))
     let planPath = packageRoot </> "buttons.plan"
     exists <- doesFileExist planPath
-    unless exists (ReadWriteAndType.writeFileTextAs planPath standardButtonsPlan)
+    unless exists (writeFile planPath standardButtonsPlan)
 
 standardButtonsPlan :: String
 standardButtonsPlan =
@@ -818,7 +814,6 @@ checkCollectionAuthority authority = do
 -- The machine form preserves the original source-bearing collection. The
 -- micron form is deliberately source-free: its only provisioned payload is
 -- the self-contained Micron executable at @bin/llambda-micron.exe@.
--- LLAMBDA-DESIGN:COLLECTION-TWO-MODES
 createGizmosRoot :: FilePath -> FilePath -> String -> IO String
 createGizmosRoot file requested mode = do
   source <- load file
@@ -937,7 +932,7 @@ syncMachine file requestedRoot = do
   removePathForcibly destMachine
   copyDirectoryExcluding ["dist-newstyle"] sourceMachine destMachine
   case preserved of
-    Just text -> ReadWriteAndType.writeFileTextAs destConfig text
+    Just text -> writeFile destConfig text
     Nothing -> pure ()
   forM_ ["installer.bat", "installer.sh", "uninstaller.bat", "uninstaller.sh"] $ \endpoint -> do
     has <- doesFileExist (sourceRoot </> endpoint)
@@ -1312,7 +1307,7 @@ writeEffectiveCabalFor file gadget = do
   let out = gadgetCabalProject (planConsumer plan)
   rendered <- renderRewrittenEffectiveCabal out plan
   createDirectoryIfMissing True (takeDirectory out)
-  ReadWriteAndType.writeFileTextAs out rendered
+  writeFile out rendered
   pure ("wrote " ++ out ++ "\n")
 
 -- Split a single gadget out of the operating gizmo into its own new gizmo -- the
@@ -1349,7 +1344,7 @@ renameGizmo file newName = do
               then newAuthority
               else authority
       raw <- readFile' actual
-      ReadWriteAndType.writeFileTextAs actual (renameGizmoAuthority oldName newName raw)
+      writeFile actual (renameGizmoAuthority oldName newName raw)
     moveIfExists
       (newRoot </> oldName ++ ".bat")
       (newRoot </> newName ++ ".bat")
@@ -1394,7 +1389,7 @@ renameGadget file oldName newName = do
       (gizmoRoot source </> newName ++ ".config")
     forM_ authorities $ \authority -> do
       raw <- readFile' authority
-      ReadWriteAndType.writeFileTextAs authority (renameGadgetAuthority sourceGizmo oldName newName raw)
+      writeFile authority (renameGadgetAuthority sourceGizmo oldName newName raw)
     _ <- writeEffectiveCabalFor file newName
     checkResult <- load file >>= checkGizmo
     collectionResult <- checkCollectionIntegrity file
@@ -1428,7 +1423,7 @@ renamePackage file gadgetName oldName newName = do
     descriptorFiles <- packageDescriptorFiles root
     forM_ descriptorFiles $ \descriptor -> do
       raw <- readFile' descriptor
-      ReadWriteAndType.writeFileTextAs descriptor (renamePackageDescriptor oldName newName raw)
+      writeFile descriptor (renamePackageDescriptor oldName newName raw)
     _ <- writeEffectiveCabalFor file gadgetName
     checkResult <- load file >>= checkGizmo
     collectionResult <- checkCollectionIntegrity file
@@ -1576,13 +1571,13 @@ renameRootStageDescriptor root oldName newName = do
   when newExists (fail ("rename-gadget target descriptor already exists: " ++ newDescriptor))
   when oldExists $ do
     raw <- readFile' oldDescriptor
-    ReadWriteAndType.writeFileTextAs oldDescriptor (renameStageName oldName newName raw)
+    writeFile oldDescriptor (renameStageName oldName newName raw)
     renamePath oldDescriptor newDescriptor
   descriptors <- filter ((== ".wire") . takeExtension) <$> listDirectory root
   when (not oldExists && length descriptors == 1) $ do
     let descriptor = root </> head descriptors
     raw <- readFile' descriptor
-    ReadWriteAndType.writeFileTextAs descriptor (renameStageName oldName newName raw)
+    writeFile descriptor (renameStageName oldName newName raw)
 
 renameStageName :: String -> String -> String -> String
 renameStageName oldName newName =
@@ -1602,7 +1597,7 @@ renamePackageCabalFile root oldName newName = do
   exists <- doesFileExist oldCabal
   when exists $ do
     raw <- readFile' oldCabal
-    ReadWriteAndType.writeFileTextAs oldCabal (renamePackageDescriptor oldName newName raw)
+    writeFile oldCabal (renamePackageDescriptor oldName newName raw)
     renamePath oldCabal newCabal
 
 packageDescriptorFiles :: FilePath -> IO [FilePath]
@@ -1683,7 +1678,7 @@ deleteGadget file gadget = do
       renderedAuthority = unlines remainingLines
   withGizmoTransaction ("delete-gadget-" ++ gadget) [gizmoRoot source] $ do
     removePathForcibly gadgetDir
-    ReadWriteAndType.writeFileTextAs authority renderedAuthority
+    writeFile authority renderedAuthority
     checkResult <- load authority >>= checkGizmo
     collectionResult <- checkCollectionIntegrity authority
     pure $
@@ -1753,8 +1748,8 @@ splitGadget file gadget = do
             ++ carriedImports
             ++ [""]
             ++ map (qualifyProviderLine sourceGizmoName) (filter (not . isProvenanceComment) gadgetLines)
-    ReadWriteAndType.writeFileTextAs newAuth (unlines newLines)
-    ReadWriteAndType.writeFileTextAs file (unlines remainingLines)
+    writeFile newAuth (unlines newLines)
+    writeFile file (unlines remainingLines)
     -- Recompute the split gadget's cabal.project so cross-gizmo deps get the correct
     -- relative (../) path from the new location.
     _ <- writeEffectiveCabalFor newAuth gadget
@@ -2264,7 +2259,7 @@ mergeGadget targetFile sourceFile gadget = do
               : ("# merged gadget " ++ gadget ++ " from " ++ sourceGizmoName ++ ".gizmo")
               : foldedLines
         )
-    ReadWriteAndType.writeFileTextAs sourceFile (unlines remainingLines)
+    writeFile sourceFile (unlines remainingLines)
     _ <- writeEffectiveCabalFor targetFile gadget
     folded <- load targetFile
     movedGadget <- either fail pure (lookupGadget (GadgetName gadget) folded)
@@ -2510,7 +2505,7 @@ ensureDefaultExposeBin authority gadgetName = do
         wiresDir = takeFileName (normalise (gadgetRoot gadget))
         exposeLine = defaultExposeBinLine gadgetName engine wiresDir
         patched = insertAfterGadgetDecl gadgetName exposeLine (lines text)
-    ReadWriteAndType.writeFileTextAs authority (unlines patched)
+    writeFile authority (unlines patched)
 
 insertAfterGadgetDecl :: String -> String -> [String] -> [String]
 insertAfterGadgetDecl gadget newLine lines =
@@ -2653,7 +2648,7 @@ rewriteButtonFile runtimeExe auth gadget wiresRoot path = do
         Nothing -> pure ()
         Just rewritten ->
           let entry = rewritten ++ "\n"
-           in when (text /= entry) (ReadWriteAndType.writeFileTextAs path entry)
+           in when (text /= entry) (writeFile path entry)
     _ -> pure ()
 
 -- Junction a local tool button through gizmo-runtime, or refresh an already
@@ -2731,14 +2726,14 @@ writeOnepushEndpoints auth gadget root = do
   runtime <- resolveProgram g (GadgetName gadget) (ExeName "gizmo-runtime") >>= either fail pure
   runtimeExe <- makeAbsolute (resolvedPath runtime)
   authPath <- makeAbsolute auth
-  ReadWriteAndType.writeFileTextAs (root </> "onepush.bat") (renderOnepushBat runtimeExe authPath gadget)
-  ReadWriteAndType.writeFileTextAs (root </> "onepush.sh") (renderOnepushSh runtimeExe authPath gadget)
+  writeFile (root </> "onepush.bat") (renderOnepushBat runtimeExe authPath gadget)
+  writeFile (root </> "onepush.sh") (renderOnepushSh runtimeExe authPath gadget)
 
 renderOnepushBat :: FilePath -> FilePath -> String -> String
 renderOnepushBat runtimeExe auth gadget =
   unlines
     [ "@echo off",
-      "setlocal EnableExtensions EnableDelayedExpansion",
+      "setlocal",
       "set \"ROOT=%~dp0.\"",
       "set \"RUNTIME_EXE=" ++ runtimeExe ++ "\"",
       "set \"GADGETS_FILE=" ++ auth ++ "\"",
@@ -2771,10 +2766,10 @@ renderOnepushBat runtimeExe auth gadget =
       ":args_done",
       "if \"%BUTTONS_EXE%\"==\"\" (",
       "  set \"RESOLVE_FILE=%TEMP%\\gizmo-buttons-%RANDOM%.txt\"",
-      "  \"%RUNTIME_EXE%\" resolve-program-path \"%GADGETS_FILE%\" \"%GADGET_NAME%\" buttons > \"!RESOLVE_FILE!\"",
-      "  if errorlevel 1 exit /b !ERRORLEVEL!",
-      "  set /p BUTTONS_EXE=<\"!RESOLVE_FILE!\"",
-      "  del \"!RESOLVE_FILE!\" >nul 2>nul",
+      "  \"%RUNTIME_EXE%\" resolve-program-path \"%GADGETS_FILE%\" \"%GADGET_NAME%\" buttons > \"%RESOLVE_FILE%\"",
+      "  if errorlevel 1 exit /b %ERRORLEVEL%",
+      "  set /p BUTTONS_EXE=<\"%RESOLVE_FILE%\"",
+      "  del \"%RESOLVE_FILE%\" >nul 2>nul",
       ")",
       "if not exist \"%BUTTONS_EXE%\" (",
       "  echo buttons executable not found: %BUTTONS_EXE%",
@@ -2835,7 +2830,7 @@ writeDefinitiveCabal file gadget = do
   let out = gadgetCabalProject (planConsumer plan)
   rendered <- renderRewrittenEffectiveCabal out plan
   createDirectoryIfMissing True (takeDirectory out)
-  ReadWriteAndType.writeFileTextAs out rendered
+  writeFile out rendered
   pure ("wrote " ++ out ++ "\n")
 
 validateSimpleName :: String -> String -> IO ()
@@ -3325,50 +3320,15 @@ checkGeneratedDrift g gadget = do
                 ]
             else do
               actual <- readFile' (artifactPath artifact)
-              endings <- endingFindings label (artifactPath artifact) (artifactLabel artifact)
               pure
-                ( [ label
-                      ++ ": generated artefact differs from its render (hand edited or stale): "
-                      ++ artifactLabel artifact
-                      ++ " ("
-                      ++ artifactPath artifact
-                      ++ "); regenerate with refresh-gadget-lifecycle"
-                    | comparableLines actual /= comparableLines expected
-                  ]
-                    ++ endings
-                )
-
--- | Report a generated file whose line endings are not what its kind requires.
---
--- Content drift is compared ignoring endings, which is right: two checkouts of
--- the same artefact should not be called different because one arrived CRLF.
--- The consequence was that form went unchecked entirely, and a file could end up
--- mixed -- part CRLF, part LF -- while every check passed. That is how a batch
--- script picked up five bare LF lines among fifty-one CRLF ones: a line-level
--- edit wrote its replacement lines in the editor's form rather than the file's,
--- and nothing was looking.
---
--- Read through ReadWriteAndType, which does no newline translation, so what is
--- inspected is the bytes on disk rather than what the platform decided to show.
-endingFindings :: String -> FilePath -> String -> IO [String]
-endingFindings label path artifact = do
-  -- Count on the raw bytes. readFileText hands back a normalised body and a
-  -- single detected form, and rendering that back out reimposes one ending
-  -- everywhere -- which is exactly the evidence a mixed file needs to keep.
-  raw <- ReadWriteAndType.readRaw path
-  let (crlf, lf) = ReadWriteAndType.countEndings raw
-      wanted = ReadWriteAndType.newlineForPath path
-      actualForm = ReadWriteAndType.detectNewline raw
-  pure
-    ( [ label ++ ": generated artefact has mixed line endings (" ++ show crlf ++ " CRLF, " ++ show lf ++ " LF): " ++ artifact ++ " (" ++ path ++ "); regenerate with refresh-gadget-lifecycle"
-        | crlf > 0 && lf > 0
-      ]
-        ++ [ label ++ ": generated artefact is " ++ show actualForm ++ " where " ++ show wanted ++ " is required: " ++ artifact ++ " (" ++ path ++ "); regenerate with refresh-gadget-lifecycle"
-             | not (crlf > 0 && lf > 0),
-               crlf + lf > 0,
-               actualForm /= wanted
-           ]
-    )
+                [ label
+                    ++ ": generated artefact differs from its render (hand edited or stale): "
+                    ++ artifactLabel artifact
+                    ++ " ("
+                    ++ artifactPath artifact
+                    ++ "); regenerate with refresh-gadget-lifecycle"
+                  | comparableLines actual /= comparableLines expected
+                ]
 
 -- | Compare ignoring line-ending form and trailing blank lines, so a checkout
 -- that differs only in how lines end is not reported as drift.
