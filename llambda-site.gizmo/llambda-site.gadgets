@@ -56,7 +56,7 @@ junction llambda-builds google-cloud-console bins=googlecloudconsole
 gadget cloudflare root=cloudflare.wires cabal=cloudflare.wires/projects/cabal.project
 expose-lib cloudflare cloudflare path=cloudflare.wires/projects/cloudflare/src/cloudflare
 expose-bin cloudflare cloudflare path=cloudflare.wires/bin
-junction cloudflare machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction cloudflare machine:self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 junction cloudflare machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
 
 # division: op=merge-gadget source=google-cloud-console.gizmo gadget=google-cloud-console
