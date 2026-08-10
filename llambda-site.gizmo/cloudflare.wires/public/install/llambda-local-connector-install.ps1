@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $baseUrl = 'https://llambda.net/install'
 $chunkCount = 1
-$expectedSha256 = '9527df5e4b2abaec7b556a76710c5e4edd85a3a6b6f2547d27c031633b6c4d9b'
+$expectedSha256 = 'd8599626c77fedfb79f4a4b0b1287869bc4aa421ed7d0ce16e6d1af57257d3f6'
 $work = Join-Path $env:TEMP 'llambda-local-connector-install'
 $chunkDir = Join-Path $work 'chunks'
 $msix = Join-Path $work 'llambda-local-connector.msix'
