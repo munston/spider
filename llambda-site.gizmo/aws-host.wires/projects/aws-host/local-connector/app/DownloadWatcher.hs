@@ -27,10 +27,44 @@ import qualified ReadWriteAndType as RW
 data Target = Target String String String String
 data Envelope = Envelope String String String Target Value
 data Authorization = Authorization String String
-newtype DownloadManager = DownloadManager (MVar ())
+-- | Session-scoped download processing.
+--
+-- Frozen at process start:
+--   * 'sessionBaseline' — every .json path and its (size, mtime) stamp then
+--   * 'sessionStarted' — wall clock when this connector began (diagnostics only)
+--
+-- Membership in the baseline, not wall clock, decides what belongs to an
+-- earlier session. A path absent from the frozen baseline necessarily appeared
+-- after the session began, whatever mtime the browser wrote to it. An envelope
+-- is processable when:
+--   * its path is not in the baseline (it appeared after we froze it), or
+--   * its path is in the baseline but the stamp changed (re-downloaded over the
+--     same filename).
+-- A path still carrying its exact baseline stamp is an untouched leftover and
+-- is never processed.
+--
+-- discover, await, the watch loop, and the post-authorization re-scan all use
+-- this gate.
+data DownloadManager = DownloadManager
+  { downloadLock :: MVar (),
+    sessionStarted :: UTCTime,
+    sessionBaseline :: Map.Map FilePath DownloadStamp
+  }
 
 newDownloadManager :: IO DownloadManager
-newDownloadManager = DownloadManager <$> newMVar ()
+newDownloadManager = do
+  lock <- newMVar ()
+  started <- getCurrentTime
+  baseline <-
+    do
+      outcome <- try captureBaseline :: IO (Either SomeException (Map.Map FilePath DownloadStamp))
+      pure (either (const Map.empty) id outcome)
+  pure (DownloadManager lock started baseline)
+  where
+    captureBaseline = do
+      downloads <- downloadsDirectory
+      createDirectoryIfMissing True downloads
+      downloadSnapshot downloads
 
 instance FromJSON Authorization where
   parseJSON = withObject "Authorization" $ \o ->
@@ -125,7 +159,16 @@ authorizationsPath = do
   dir <- getXdgDirectory XdgConfig "llambda"
   pure (dir </> "interaction-authorizations.jsonl")
 
+-- | How many share tokens to retain per interaction.
+--
+-- Each "Enable ChatGPT access" mints a new token. Patches sealed under an older
+-- still-valid share must keep working until the author reseals, so registration
+-- is append (deduped) with a hard cap rather than replace.
+maxAuthorizationsPerInteraction :: Int
+maxAuthorizationsPerInteraction = 8
+
 registerAuthorizationBody :: BS.ByteString -> IO (Either String ())
+-- LLAMBDA-DESIGN:CONN-TOKEN-REGISTER
 registerAuthorizationBody body =
   case eitherDecodeStrict' body of
     Left problem -> pure (Left problem)
@@ -135,9 +178,14 @@ registerAuthorizationBody body =
           path <- authorizationsPath
           createDirectoryIfMissing True (takeDirectory path)
           existing <- readAuthorizations
-          let kept = [entry | entry@(Authorization other _) <- existing, other /= interaction]
-          RW.writeFileTextAs path (unlines [showJson entry | entry <- kept ++ [authorization]])
+          let others = [entry | entry@(Authorization other _) <- existing, other /= interaction]
+              prior = [entry | entry@(Authorization same _) <- existing, same == interaction]
+              -- Newest first so the cap drops the oldest tokens, not the latest.
+              merged = take maxAuthorizationsPerInteraction (authorization : filter (not . sameToken authorization) prior)
+          RW.writeFileTextAs path (unlines [showJson entry | entry <- others ++ merged])
           pure (Right ())
+  where
+    sameToken (Authorization _ left) (Authorization _ right) = left == right
 
 -- | The interaction an authorization body names, if it is a valid one.
 --
@@ -161,13 +209,15 @@ readAuthorizations = do
     text <- RW.readFileStrict path
     length text `seq` pure [entry | line <- lines text, Just entry <- [decodeStrict' (ascii line)]]
 
+-- | True when the envelope names an interaction and share token that this
+-- connector has previously registered (any of up to eight retained tokens).
 authorized :: String -> String -> IO Bool
+-- LLAMBDA-DESIGN:CONN-TOKEN-AUTH
 authorized interaction token = do
   entries <- readAuthorizations
   pure (any (authorizationMatches interaction token) entries)
 
 authorizationMatches :: String -> String -> Authorization -> Bool
--- LLAMBDA-DESIGN:CONN-TOKEN-AUTH
 authorizationMatches interaction token (Authorization expected supplied) =
   expected == interaction && BA.constEq (ascii supplied) (ascii token)
 
@@ -187,13 +237,21 @@ watchDownloads manager = do
       RW.putStrLn ("download watcher DID NOT START: " ++ show problem)
       RW.putStrLn "  patches downloaded to this machine will not be detected."
       RW.putStrLn "  set LLAMBDA_DOWNLOADS_DIR to a folder this connector can read."
-    Right downloads -> RW.putStrLn ("watching for patches in " ++ downloads)
+    Right downloads -> do
+      RW.putStrLn ("watching for patches in " ++ downloads)
+      RW.putStrLn
+        ( "  session gate: "
+            ++ show (Map.size (sessionBaseline manager))
+            ++ " pre-existing envelope(s) ignored until re-downloaded (stamp change from the frozen baseline)"
+        )
   where
     setup = do
       downloads <- downloadsDirectory
       createDirectoryIfMissing True downloads
-      baseline <- downloadSnapshot downloads
-      _ <- forkIO (watchLoop manager downloads baseline)
+      -- Watch known-set starts as the frozen session baseline so pre-existing
+      -- paths are never "new" unless they disappear and reappear under a new name.
+      let known = sessionBaseline manager
+      _ <- forkIO (watchLoop manager downloads known)
       pure downloads
 
 type DownloadStamp = (Integer, UTCTime)
@@ -201,41 +259,64 @@ type DownloadStamp = (Integer, UTCTime)
 watchLoop :: DownloadManager -> FilePath -> Map.Map FilePath DownloadStamp -> IO ()
 watchLoop manager downloads known = do
   threadDelay 2000000
-  current <- downloadSnapshot downloads
-  let candidates = changedDownloads known current
-  completed <- filterM (processSafely manager) candidates
-  latest <- downloadSnapshot downloads
-  let retained = Map.intersection known latest
-      next = foldl' (\seen path -> maybe seen (\stamp -> Map.insert path stamp seen) (Map.lookup path latest)) retained completed
+  -- A throw anywhere in a pass (a snapshot on an unreadable Downloads, say) used
+  -- to kill this forked thread in silence: the connector then looked healthy but
+  -- watched nothing. Report the pass and carry the old known-set forward instead.
+  outcome <- try (watchPass manager downloads known) :: IO (Either SomeException (Map.Map FilePath DownloadStamp))
+  next <- case outcome of
+    Left problem -> do
+      RW.putStrLn ("download watch pass failed (still watching): " ++ show problem)
+      pure known
+    Right updated -> pure updated
   watchLoop manager downloads next
 
--- | Process every JSON patch envelope currently present in Downloads.
+watchPass :: DownloadManager -> FilePath -> Map.Map FilePath DownloadStamp -> IO (Map.Map FilePath DownloadStamp)
+watchPass manager downloads known = do
+  current <- downloadSnapshot downloads
+  let candidates = sessionCandidates manager (changedDownloads known current) current
+  completed <- filterM (processSafely manager) candidates
+  latest <- downloadSnapshot downloads
+  -- Always retain baseline paths in `known` so they never re-enter as candidates
+  -- merely because their stamp was omitted from a partial update.
+  let retained = Map.union (Map.intersection known latest) (Map.intersection (sessionBaseline manager) latest)
+      next = foldl' (\seen path -> maybe seen (\stamp -> Map.insert path stamp seen) (Map.lookup path latest)) retained completed
+  pure next
+
+-- | Process only envelopes that arrived after this connector session started.
+--
+-- Pre-session leftovers are never candidates — including when this is invoked
+-- after a share-token registration or when the user types `discover`.
 discoverDownloads :: DownloadManager -> IO [FilePath]
 discoverDownloads manager = do
   downloads <- downloadsDirectory
   createDirectoryIfMissing True downloads
-  candidates <- Map.keys <$> downloadSnapshot downloads
+  current <- downloadSnapshot downloads
+  let candidates = sessionCandidates manager (Map.keys current) current
   filterM (processSafely manager) candidates
 
--- | Wait for the next new or changed JSON patch envelope and process it.
+-- | Wait for the next session-new JSON patch envelope and process it.
 awaitDownloads :: DownloadManager -> IO [FilePath]
 awaitDownloads manager = do
   downloads <- downloadsDirectory
   createDirectoryIfMissing True downloads
-  baseline <- downloadSnapshot downloads
-  awaitLoop manager downloads baseline
+  -- Known set is baseline ∪ current so only truly new paths after await begins
+  -- (and after session start) can fire.
+  current <- downloadSnapshot downloads
+  let known = Map.union (sessionBaseline manager) current
+  awaitLoop manager downloads known
 
 awaitLoop :: DownloadManager -> FilePath -> Map.Map FilePath DownloadStamp -> IO [FilePath]
 awaitLoop manager downloads known = do
   threadDelay 500000
   current <- downloadSnapshot downloads
-  completed <- filterM (processSafely manager) (changedDownloads known current)
+  let candidates = sessionCandidates manager (changedDownloads known current) current
+  completed <- filterM (processSafely manager) candidates
   if null completed then awaitLoop manager downloads known else pure completed
 
 -- | Remove only direct .json files from Downloads. Other files and all
 -- subdirectories are deliberately outside this command's scope.
 cleanDownloads :: DownloadManager -> IO [FilePath]
-cleanDownloads (DownloadManager lock) = withMVar lock $ \_ -> do
+cleanDownloads (DownloadManager lock _ _) = withMVar lock $ \_ -> do
   downloads <- downloadsDirectory
   createDirectoryIfMissing True downloads
   names <- listDirectory downloads
@@ -247,6 +328,28 @@ cleanDownloads (DownloadManager lock) = withMVar lock $ \_ -> do
 changedDownloads :: Map.Map FilePath DownloadStamp -> Map.Map FilePath DownloadStamp -> [FilePath]
 changedDownloads known current =
   [path | (path, stamp) <- Map.toList current, Map.lookup path known /= Just stamp]
+
+-- | Session gate for discover / watch / await / auth re-scan.
+sessionCandidates :: DownloadManager -> [FilePath] -> Map.Map FilePath DownloadStamp -> [FilePath]
+sessionCandidates manager paths current =
+  [ path
+    | path <- paths,
+      Just stamp <- [Map.lookup path current],
+      envelopeEligible manager path stamp
+  ]
+
+-- | True only for envelopes that arrived (or were replaced) after this session
+-- began. Session membership is decided by the frozen baseline, not by wall
+-- clock: comparing against 'sessionStarted' was unreliable because a browser
+-- (or the download tool) can stamp a freshly saved file with the server's
+-- Last-Modified time, which can predate session start and wrongly disqualified
+-- a genuinely new patch. Unchanged pre-session files never pass, even under
+-- discover.
+envelopeEligible :: DownloadManager -> FilePath -> DownloadStamp -> Bool
+envelopeEligible (DownloadManager _ _ baseline) path stamp =
+  case Map.lookup path baseline of
+    Nothing -> True
+    Just baselineStamp -> stamp /= baselineStamp
 
 downloadSnapshot :: FilePath -> IO (Map.Map FilePath DownloadStamp)
 downloadSnapshot downloads = do
@@ -266,16 +369,33 @@ downloadsDirectory = do
     _ -> (</> "Downloads") <$> getHomeDirectory
 
 processSafely :: DownloadManager -> FilePath -> IO Bool
-processSafely (DownloadManager lock) path = withMVar lock $ \_ -> do
-  outcome <- try (processFile path) :: IO (Either SomeException ())
-  case outcome of
-    Left problem
-      | "patch download is not stable yet" `isInfixOf` show problem -> pure False
+processSafely manager@(DownloadManager lock _ _) path = withMVar lock $ \_ -> do
+  -- Defence in depth: never land a pre-session envelope even if a caller
+  -- forgot sessionCandidates. Return False so filterM does not report it as
+  -- "discovered and handled".
+  stampNow <- try ((,) <$> getFileSize path <*> getModificationTime path) :: IO (Either SomeException DownloadStamp)
+  case stampNow of
+    Left _ -> pure False
+    Right stamp
+      | not (envelopeEligible manager path stamp) -> pure False
       | otherwise -> do
-          RW.putStrLn ("download patch refused: " ++ takeFileName path ++ ": " ++ show problem)
-          mirrorRefusal path (show problem)
-          pure True
-    Right () -> pure True
+          outcome <- try (processFile path) :: IO (Either SomeException ())
+          case outcome of
+            Left problem
+              -- Unstable download: leave out of the known set so the next poll retries.
+              | "patch download is not stable yet" `isInfixOf` show problem -> pure False
+              -- Auth can be fixed without the envelope changing (share re-registered).
+              | "interaction authorization refused" `isInfixOf` show problem -> do
+                  RW.putStrLn ("download patch waiting for authorization: " ++ takeFileName path)
+                  RW.putStrLn "  the envelope share token is not in interaction-authorizations.jsonl"
+                  RW.putStrLn "  fix: on llambda.net click Enable ChatGPT access while this connector is open,"
+                  RW.putStrLn "  then seal the patch with that share URL's ?share= token (not a new invented one)."
+                  pure False
+              | otherwise -> do
+                  RW.putStrLn ("download patch refused: " ++ takeFileName path ++ ": " ++ show problem)
+                  void (try (mirrorRefusal path (show problem)) :: IO (Either SomeException ()))
+                  pure True
+            Right () -> pure True
 
 -- | Send a refusal back through the mirror, not only to this console.
 --
@@ -320,7 +440,7 @@ processFile path = do
   decoded <- eitherDecodeFileStrict' path
   Envelope interaction patchId token (Target collection gizmo gadget agent) patch <- either fail pure decoded
   allowed <- authorized interaction token
-  unless allowed (void (Landing.recordDownloadedFailure interaction patchId collection (gizmo ++ "/" ++ gadget) agent [] "interaction authorization refused") >> fail "interaction authorization refused")
+  unless allowed (fail "interaction authorization refused")
   -- LLAMBDA-DESIGN:CONN-PATCH-IDEMPOTENT
   duplicate <- Landing.downloadedResultExists interaction patchId
   unless duplicate $ do

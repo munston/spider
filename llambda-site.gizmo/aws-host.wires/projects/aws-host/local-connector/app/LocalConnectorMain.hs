@@ -270,36 +270,47 @@ repl manager = do
 replLoop :: DownloadWatcher.DownloadManager -> IO ()
 replLoop manager = do
   line <- readReplLine "llambda> "
+  -- One command must never take the whole console down. Print what broke and
+  -- keep the prompt alive; an escaping exception here is what made `discover`
+  -- look like it crashed the connector.
+  outcome <- try (replCommand manager line) :: IO (Either SomeException Bool)
+  case outcome of
+    Left err -> RW.putStrLn ("command failed: " ++ show err) >> replLoop manager
+    Right keepGoing -> when keepGoing (replLoop manager)
+
+-- | Run one console command. Returns True to keep the prompt open, False to quit.
+replCommand :: DownloadWatcher.DownloadManager -> String -> IO Bool
+replCommand manager line =
   case words line of
-    [] -> replLoop manager
-    ["help"] -> replHelp >> replLoop manager
-    ["providers"] -> listProviders >> replLoop manager
-    ["status"] -> printStatus >> replLoop manager
-    ["serve"] -> RW.putStrLn ("already listening on http://127.0.0.1:" ++ port) >> replLoop manager
-    ["inbox"] -> printInbox >> replLoop manager
-    ["inbox", "clear"] -> Inbox.clearMessages >> RW.putStrLn "inbox cleared" >> replLoop manager
-    ["collections"] -> printCollections >> replLoop manager
-    ["collection", "add", theId, path] -> addCollection theId path >> replLoop manager
-    ["collection", "remove", theId] -> removeCollection theId >> replLoop manager
-    ["collection", "resolve", theId] -> resolveCollectionId theId >> replLoop manager
-    ["results"] -> printResults >> replLoop manager
-    ["results", "clear"] -> Landing.clearResults >> RW.putStrLn "results cleared" >> replLoop manager
-    ["discover"] -> DownloadWatcher.discoverDownloads manager >>= printDownloadAction "discovered and handled" >> replLoop manager
-    ["await"] -> RW.putStrLn "Waiting for a new or changed .json patch in Downloads..." >> DownloadWatcher.awaitDownloads manager >>= printDownloadAction "received and handled" >> replLoop manager
-    ["clean"] -> DownloadWatcher.cleanDownloads manager >>= printDownloadAction "removed" >> replLoop manager
-    ["interaction-key", "generate", interaction] -> generateInteractionKey interaction >> replLoop manager
+    [] -> pure True
+    ["help"] -> replHelp >> pure True
+    ["providers"] -> listProviders >> pure True
+    ["status"] -> printStatus >> pure True
+    ["serve"] -> RW.putStrLn ("already listening on http://127.0.0.1:" ++ port) >> pure True
+    ["inbox"] -> printInbox >> pure True
+    ["inbox", "clear"] -> Inbox.clearMessages >> RW.putStrLn "inbox cleared" >> pure True
+    ["collections"] -> printCollections >> pure True
+    ["collection", "add", theId, path] -> addCollection theId path >> pure True
+    ["collection", "remove", theId] -> removeCollection theId >> pure True
+    ["collection", "resolve", theId] -> resolveCollectionId theId >> pure True
+    ["results"] -> printResults >> pure True
+    ["results", "clear"] -> Landing.clearResults >> RW.putStrLn "results cleared" >> pure True
+    ["discover"] -> DownloadWatcher.discoverDownloads manager >>= printDownloadAction "discovered and handled" >> pure True
+    ["await"] -> RW.putStrLn "Waiting for a new or changed .json patch in Downloads..." >> DownloadWatcher.awaitDownloads manager >>= printDownloadAction "received and handled" >> pure True
+    ["clean"] -> DownloadWatcher.cleanDownloads manager >>= printDownloadAction "removed" >> pure True
+    ["interaction-key", "generate", interaction] -> generateInteractionKey interaction >> pure True
     ["interaction-key", "set", interaction] -> do
       seed <- readSecretLine "32-byte base64url connector seed: "
       setInteractionKey interaction seed
-      replLoop manager
-    ["interaction-key", "show", interaction] -> showInteractionKey interaction >> replLoop manager
+      pure True
+    ["interaction-key", "show", interaction] -> showInteractionKey interaction >> pure True
     -- Take the message from the raw line, not from `words`, so spacing inside
     -- the text survives the round trip to the agent that reads it.
-    ("message" : _ : _) -> leaveLocalMessage (dropCommandWord line) >> replLoop manager
-    ["quit"] -> RW.putStrLn "bye"
-    ["exit"] -> RW.putStrLn "bye"
-    [provider] | isProviderName provider -> configureProviderInteractive provider >> replLoop manager
-    cmd : _ -> RW.putStrLn ("unknown command: " ++ cmd) >> replLoop manager
+    ("message" : _ : _) -> leaveLocalMessage (dropCommandWord line) >> pure True
+    ["quit"] -> RW.putStrLn "bye" >> pure False
+    ["exit"] -> RW.putStrLn "bye" >> pure False
+    [provider] | isProviderName provider -> configureProviderInteractive provider >> pure True
+    cmd : _ -> RW.putStrLn ("unknown command: " ++ cmd) >> pure True
 
 printDownloadAction :: String -> [FilePath] -> IO ()
 printDownloadAction action paths =
@@ -485,7 +496,7 @@ serve manager = withSocketsDo $ do
     RW.putStrLn "Press Ctrl+C to stop."
     forever $ do
       (conn, _) <- accept sock
-      void $ forkFinally (handleConnection conn) (const (close conn))
+      void $ forkFinally (handleConnection manager conn) (const (close conn))
 
 resolve :: IO AddrInfo
 resolve = do
@@ -502,29 +513,29 @@ bracketSocket addr action = do
   close sock
   pure result
 
-handleConnection :: Socket -> IO ()
-handleConnection conn = do
+handleConnection :: DownloadWatcher.DownloadManager -> Socket -> IO ()
+handleConnection manager conn = do
   request <- receiveRequest conn
   case request of
     Nothing -> sendJson conn 400 Nothing (object ["ok" .= False, "error" .= ("invalid request" :: String)])
-    Just (method, path, headers, body) -> route conn method path headers body
+    Just (method, path, headers, body) -> route manager conn method path headers body
 
-route :: Socket -> B8.ByteString -> B8.ByteString -> [(B8.ByteString, B8.ByteString)] -> BS.ByteString -> IO ()
-route conn "OPTIONS" _ headers _ =
+route :: DownloadWatcher.DownloadManager -> Socket -> B8.ByteString -> B8.ByteString -> [(B8.ByteString, B8.ByteString)] -> BS.ByteString -> IO ()
+route _ conn "OPTIONS" _ headers _ =
   case ConnectorOrigin.allowedOrigin headers of
     Nothing -> sendJson conn 403 Nothing (object ["ok" .= False, "error" .= ("origin refused" :: String)])
     origin -> sendEmpty conn 204 origin
-route conn "GET" "/health" headers _ = healthValue >>= sendJson conn 200 (ConnectorOrigin.allowedOrigin headers)
+route _ conn "GET" "/health" headers _ = healthValue >>= sendJson conn 200 (ConnectorOrigin.allowedOrigin headers)
 -- LLAMBDA-DESIGN:CONN-ORIGIN-GATE
-route conn method path headers _
+route _ conn method path headers _
   | not (ConnectorOrigin.originAuthorized method path headers) =
       sendJson conn 403 Nothing (object ["ok" .= False, "error" .= ("origin refused" :: String)])
-route conn "POST" "/chat" headers body = do
+route _ conn "POST" "/chat" headers body = do
   result <- case decodeStrict' body of
     Nothing -> pure (ChatResponse False "Invalid chat request." [] "Request failed")
     Just request -> runChat request
   sendJson conn (if ok result then 200 else 500) (ConnectorOrigin.allowedOrigin headers) result
-route conn "POST" "/interaction-authorizations" headers body =
+route manager conn "POST" "/interaction-authorizations" headers body =
   case ConnectorOrigin.allowedOrigin headers of
     Nothing -> sendJson conn 403 Nothing (object ["ok" .= False, "error" .= ("origin refused" :: String)])
     Just origin -> do
@@ -532,6 +543,12 @@ route conn "POST" "/interaction-authorizations" headers body =
       case outcome of
         Left problem -> sendJson conn 400 (Just origin) (object ["ok" .= False, "error" .= problem])
         Right () -> do
+          -- A new share token may unblock envelopes already sitting in Downloads.
+          -- Re-scan now so the author does not have to type `discover` or rename
+          -- the file after Enable ChatGPT access registers the token.
+          handled <- DownloadWatcher.discoverDownloads manager
+          unless (null handled) $
+            RW.putStrLn ("authorization registered; reprocessed " ++ show (length handled) ++ " download(s)")
           -- Adopt the interaction the browser just named. Until this happened
           -- the connector signed under whatever identity a console command had
           -- last made active, which need not be the account's interaction at
@@ -540,12 +557,12 @@ route conn "POST" "/interaction-authorizations" headers body =
           -- comes back so the page can register it without a second round trip.
           adopted <- DownloadWatcher.authorizedInteractionBody body
           case adopted of
-            Nothing -> sendJson conn 200 (Just origin) (object ["ok" .= True])
+            Nothing -> sendJson conn 200 (Just origin) (object ["ok" .= True, "downloads_reprocessed" .= length handled])
             Just interaction -> do
               identity <- ConnectorIdentity.adoptInteraction interaction
               case identity of
                 Left problem ->
-                  sendJson conn 200 (Just origin) (object ["ok" .= True, "adopted" .= False, "error" .= problem])
+                  sendJson conn 200 (Just origin) (object ["ok" .= True, "adopted" .= False, "error" .= problem, "downloads_reprocessed" .= length handled])
                 Right configured ->
                   sendJson
                     conn
@@ -555,30 +572,31 @@ route conn "POST" "/interaction-authorizations" headers body =
                         [ "ok" .= True,
                           "adopted" .= True,
                           "interaction_id" .= interaction,
-                          "public_key" .= ConnectorIdentity.publicKeyText configured
+                          "public_key" .= ConnectorIdentity.publicKeyText configured,
+                          "downloads_reprocessed" .= length handled
                         ]
                     )
 -- What the browser uploads to the user's llambda interaction. This is the only
 -- way a landing result leaves the machine: the page fetches it from here and
 -- posts it to llambda under the user's authenticated session, so the connector
 -- needs no credentials and no outbound reach of its own.
-route conn "GET" "/results" headers _ = do
+route _ conn "GET" "/results" headers _ = do
   results <- Landing.readPendingResults
   sendJson conn 200 (ConnectorOrigin.allowedOrigin headers) (object ["ok" .= True, "results" .= results])
-route conn "GET" "/messages" headers _ = do
+route _ conn "GET" "/messages" headers _ = do
   messages <- SignedMessages.readPendingMessages
   sendJson conn 200 (ConnectorOrigin.allowedOrigin headers) (object ["ok" .= True, "messages" .= messages])
-route conn "GET" path headers _
+route _ conn "GET" path headers _
   | Just interaction <- messageInteractionId path = do
       messages <- SignedMessages.readPendingMessagesFor interaction
       sendJson conn 200 (allowedOrigin headers) (object ["ok" .= True, "messages" .= messages])
-route conn "GET" path headers _
+route _ conn "GET" path headers _
   | Just interaction <- interactionKeyId path = do
       identity <- ConnectorIdentity.identityFor interaction
       case identity of
         Left problem -> sendJson conn 404 (allowedOrigin headers) (object ["ok" .= False, "error" .= problem])
         Right configured -> sendJson conn 200 (allowedOrigin headers) (object ["ok" .= True, "interaction_id" .= interaction, "public_key" .= ConnectorIdentity.publicKeyText configured])
-route conn "POST" path headers _
+route _ conn "POST" path headers _
   | Just theId <- resultAckId path = do
       acknowledged <- Landing.acknowledgeResult theId
       sendJson conn (if acknowledged then 200 else 404) (allowedOrigin headers) (object ["ok" .= acknowledged, "result_id" .= theId])
@@ -588,7 +606,7 @@ route conn "POST" path headers _
 -- The inbox the web agent collects from, spoken as MCP JSON-RPC over the same
 -- local listener the site already uses. A notification carries no id and takes
 -- no reply, which is answered with 204 rather than an empty JSON body.
-route conn "POST" "/mcp" headers body =
+route _ conn "POST" "/mcp" headers body =
   case decodeStrict' body of
     Nothing ->
       sendJson conn 400 (allowedOrigin headers) (InboxMcp.rpcError Null (-32700) "parse error")
@@ -597,7 +615,7 @@ route conn "POST" "/mcp" headers body =
       case rpcReply of
         Nothing -> sendEmpty conn 204 (allowedOrigin headers)
         Just value -> sendJson conn 200 (allowedOrigin headers) value
-route conn "GET" "/commands" headers _ =
+route _ conn "GET" "/commands" headers _ =
   sendJson
     conn
     200
@@ -609,7 +627,7 @@ route conn "GET" "/commands" headers _ =
         , "note" .= ("Gremlins/Dexter/agent REPL is not vendored in this product." :: String)
         ]
     )
-route conn "POST" "/repl" headers _ =
+route _ conn "POST" "/repl" headers _ =
   sendJson
     conn
     410
@@ -620,7 +638,7 @@ route conn "POST" "/repl" headers _ =
         , "note" .= ("Product is Atlas token broker only; no gremlins REPL." :: String)
         ]
     )
-route conn "GET" path headers _
+route _ conn "GET" path headers _
   | "/world/" `B8.isPrefixOf` path =
       sendJson
         conn
@@ -649,7 +667,7 @@ route conn "GET" path headers _
       atlasMonitorValue (monitorTailArgs path) >>= sendJson conn 200 (allowedOrigin headers)
   | "/atlas/monitor-job/" `B8.isPrefixOf` path =
       atlasMonitorValue (monitorJobArgs path) >>= sendJson conn 200 (allowedOrigin headers)
-route conn "POST" path headers _
+route _ conn "POST" path headers _
   | path == "/save-token/provision" || path == "/save/export" || path == "/save/import" =
       sendJson
         conn
@@ -661,7 +679,7 @@ route conn "POST" path headers _
             , "note" .= ("Sealed gremlins saves are not part of the token-broker product." :: String)
             ]
         )
-route conn _ _ headers _ = sendJson conn 404 (allowedOrigin headers) (object ["ok" .= False, "error" .= ("not found" :: String)])
+route _ conn _ _ headers _ = sendJson conn 404 (allowedOrigin headers) (object ["ok" .= False, "error" .= ("not found" :: String)])
 
 healthValue :: IO Value
 healthValue = do
