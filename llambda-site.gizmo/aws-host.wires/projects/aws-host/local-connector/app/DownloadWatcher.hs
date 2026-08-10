@@ -174,10 +174,27 @@ authorizationMatches interaction token (Authorization expected supplied) =
 watchDownloads :: DownloadManager -> IO ()
 -- LLAMBDA-DESIGN:CONN-WATCH-BASELINE
 watchDownloads manager = do
-  downloads <- downloadsDirectory
-  createDirectoryIfMissing True downloads
-  baseline <- downloadSnapshot downloads
-  watchLoop manager downloads baseline
+  -- Say which folder is being watched, and say so loudly if it cannot be.
+  --
+  -- This runs on a forked thread. An exception here -- the folder unreadable
+  -- under a packaged install, a permission the container was never granted --
+  -- killed that thread in silence: the listener still answered, the console
+  -- still prompted, and nothing ever detected a patch. A connector that is not
+  -- watching must not look identical to one that is.
+  outcome <- try setup :: IO (Either SomeException FilePath)
+  case outcome of
+    Left problem -> do
+      RW.putStrLn ("download watcher DID NOT START: " ++ show problem)
+      RW.putStrLn "  patches downloaded to this machine will not be detected."
+      RW.putStrLn "  set LLAMBDA_DOWNLOADS_DIR to a folder this connector can read."
+    Right downloads -> RW.putStrLn ("watching for patches in " ++ downloads)
+  where
+    setup = do
+      downloads <- downloadsDirectory
+      createDirectoryIfMissing True downloads
+      baseline <- downloadSnapshot downloads
+      _ <- forkIO (watchLoop manager downloads baseline)
+      pure downloads
 
 type DownloadStamp = (Integer, UTCTime)
 
