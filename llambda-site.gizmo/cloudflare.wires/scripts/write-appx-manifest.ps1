@@ -73,6 +73,12 @@ $manifest = @"
   </Applications>
   <Capabilities>
     <rescap:Capability Name="runFullTrust" />
+    <!-- The connector watches the user's Downloads folder for patch envelopes.
+         A packaged app reads outside its own container only with this granted,
+         and without it the watcher thread dies on the first directory listing:
+         the listener still answers and the console still prompts, so an install
+         that cannot see a downloaded patch looks exactly like one that can. -->
+    <rescap:Capability Name="broadFileSystemAccess" />
   </Capabilities>
 </Package>
 "@
