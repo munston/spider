@@ -2,7 +2,7 @@ $ErrorActionPreference = 'Stop'
 
 $baseUrl = 'https://llambda.net/install'
 $chunkCount = 1
-$expectedSha256 = 'd8599626c77fedfb79f4a4b0b1287869bc4aa421ed7d0ce16e6d1af57257d3f6'
+$expectedSha256 = '9c70c30141ba7731c1d67fad8bec2c9b6fa9034b855e3d3aaa196f46c3812911'
 $work = Join-Path $env:TEMP 'llambda-local-connector-install'
 $chunkDir = Join-Path $work 'chunks'
 $msix = Join-Path $work 'llambda-local-connector.msix'
@@ -64,3 +64,27 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host 'Installing llambda Local Connector...'
 Add-AppxPackage -Path $msix
 Write-Host 'llambda Local Connector installed.'
+
+# Start it straight away. The connector only watches Downloads while it is
+# running, so an install that leaves it closed looks identical to one that
+# failed: a patch downloaded afterwards is never seen, and no result comes back
+# to say why. Launching here makes a successful install visible.
+Write-Host 'Starting llambda Local Connector...'
+$package = Get-AppxPackage | Where-Object { $_.Name -like '*llambda*' } | Select-Object -First 1
+if ($package) {
+  try {
+    $manifest = Get-AppxPackageManifest $package
+    $appId = $manifest.Package.Applications.Application.Id | Select-Object -First 1
+    if ($appId) {
+      Start-Process ('shell:AppsFolder\{0}!{1}' -f $package.PackageFamilyName, $appId)
+      Write-Host 'llambda Local Connector started. Keep its window open while using llambda.net.'
+    } else {
+      Write-Host 'Installed, but no application id was found. Launch it from the Start menu.'
+    }
+  } catch {
+    Write-Host "Installed, but could not start automatically: $($_.Exception.Message)"
+    Write-Host 'Launch llambda Local Connector from the Start menu.'
+  }
+} else {
+  Write-Host 'Installed, but the package could not be located. Launch it from the Start menu.'
+}
