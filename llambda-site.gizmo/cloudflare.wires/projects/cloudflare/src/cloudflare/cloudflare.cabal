@@ -30,10 +30,10 @@ library
   build-depends:
       base >=4.14 && <5
       , directory
-      , read-write-and-type
       , filepath
       , folders
       , process
+    , read-write-and-type
 
 
 
@@ -48,6 +48,7 @@ executable cloudflare
       exe
   build-depends:
       base >=4.14 && <5
+      , read-write-and-type
       , directory
       , filepath
       , folders
@@ -72,6 +73,7 @@ test-suite cloudflare-cog
 
   build-depends:
       base >=4.14 && <5
+      , read-write-and-type
       , directory
       , filepath
       , folders

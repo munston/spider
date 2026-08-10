@@ -1,12 +1,11 @@
 module Robocop.ModuleTransfer.Audit
 where
 
-import Robocop.HsText
 import Robocop.ModuleTransfer.Build
 import Robocop.ModuleTransfer.Types
-import Robocop.ReadWriteAndType
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 auditTreeReport :: FilePath -> IO String
 auditTreeReport root = do
@@ -27,7 +26,7 @@ auditTreeReport root = do
     )
 
 auditRow :: (FilePath, String) -> (FilePath, Int, String)
-auditRow (path, text) = (path, lineCount text, lineStatus (lineCount text))
+auditRow (path, text) = (path, RW.lineCount text, lineStatus (RW.lineCount text))
 
 renderAuditRow :: (FilePath, Int, String) -> String
 renderAuditRow (path, n, status) =
@@ -50,6 +49,6 @@ collectHsFiles root = go (normalise root)
         else
           if takeExtension path == ".hs"
             then do
-              text <- fileTextBody <$> readFileText path
+              text <- RW.readFileStrict path
               pure [(path, text)]
             else pure []

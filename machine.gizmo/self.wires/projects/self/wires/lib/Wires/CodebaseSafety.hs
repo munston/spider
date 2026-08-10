@@ -14,6 +14,7 @@ import Data.List
 import System.Directory
 import System.FilePath
 import System.IO
+import qualified ReadWriteAndType as RW
 
 codebaseSafetyStampFile :: FilePath -> FilePath
 codebaseSafetyStampFile gizmosRoot =
@@ -61,7 +62,7 @@ recordCodebaseSafetyStamp gizmosRoot = do
   fingerprint <- computeCodebaseFingerprint gizmosRoot
   let stampFile = codebaseSafetyStampFile gizmosRoot
   createDirectoryIfMissing True (takeDirectory stampFile)
-  writeFile stampFile (fingerprint ++ "\n")
+  RW.writeFileTextAs stampFile (fingerprint ++ "\n")
   pure (unlines ["codebase-safety: stamp recorded", "fingerprint: " ++ fingerprint])
 
 checkCodebaseSafety :: FilePath -> IO String
@@ -127,18 +128,13 @@ walkEntry dir acc entry =
 
 fingerprintChunk :: FilePath -> FilePath -> IO String
 fingerprintChunk root path = do
-  text <- readFileLatin1 path
+  text <- RW.readFileLatin1 path
   pure (normalise (makeRelative root path) ++ "\n" ++ text ++ "\n")
 
-readFileLatin1 :: FilePath -> IO String
-readFileLatin1 path = do
-  h <- openFile path ReadMode
-  hSetEncoding h latin1
-  hGetContents h
 
 readStampLine :: FilePath -> IO String
 readStampLine path = do
-  result <- try (withFile path ReadMode hGetLine) :: IO (Either SomeException String)
+  result <- try (RW.readFileFirstLine path) :: IO (Either SomeException String)
   pure (either (const "") id result)
 
 hashText :: String -> Integer

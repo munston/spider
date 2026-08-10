@@ -6,6 +6,7 @@ import qualified Elliot
 import System.Directory
 import System.Exit
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 main :: IO ()
 main = do
@@ -126,8 +127,7 @@ prepareTransferCase temp targetName sourceName = do
   createDirectoryIfMissing True demoDir
   copyFile sourceFixture (demoDir </> "Source.hs")
   copyFile targetFixture (demoDir </> "Target.hs")
-  writeFile
-    (caseDir </> "elliot.config")
+  RW.writeFileTextAs (caseDir </> "elliot.config")
     ( unlines
         [ "repo=" ++ caseDir,
           "agent=ed",
@@ -221,5 +221,5 @@ shieldingRejectOk value =
 
 failCog :: String -> IO a
 failCog message = do
-  putStrLn ("cog failed: " ++ message)
+  RW.putStrLn ("cog failed: " ++ message)
   exitFailure

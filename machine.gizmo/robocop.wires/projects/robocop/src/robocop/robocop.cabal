@@ -5,13 +5,11 @@ build-type: Simple
 
 library
   exposed-modules:
-      Robocop.ReadWriteAndType
       Robocop.ModuleTransfer.Patch
       Robocop.ModuleTransfer.Build
       Robocop.ModuleTransfer
       Robocop.FileEdit.Grep
       Robocop.FileEdit.Path
-      Robocop.HsText
       Robocop
       RobocopySnapshot
       RobocopCompat
@@ -33,6 +31,7 @@ library
     , filepath
     , process
     , folders
+    , read-write-and-type
 
   default-language:
       Haskell2010
@@ -46,6 +45,7 @@ executable robocop
   build-depends:
       base >=4.14 && <5
     , robocop
+    , read-write-and-type
 
   default-language:
       Haskell2010
@@ -64,6 +64,7 @@ test-suite robocop-cog
     , directory
     , filepath
     , process
+    , read-write-and-type
 
   default-language:
       Haskell2010

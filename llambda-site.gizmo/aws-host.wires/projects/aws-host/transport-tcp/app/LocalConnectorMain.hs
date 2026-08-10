@@ -18,7 +18,9 @@ import System.Environment
 import System.Exit
 import System.FilePath
 import System.IO
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 port :: ServiceName
 port = "48731"
@@ -51,14 +53,14 @@ configure :: String -> IO ()
 configure key = do
   dir <- configDirectory
   createDirectoryIfMissing True dir
-  writeFile (dir </> "nvidia-api-key.local.txt") (key ++ "\n")
-  putStrLn "NVIDIA API key configured for llambda local connector"
+  RW.writeFileTextAs (dir </> "nvidia-api-key.local.txt") (key ++ "\n")
+  RW.putStrLn "NVIDIA API key configured for llambda local connector"
 
 serve :: IO ()
 serve = withSocketsDo $ do
   addr <- resolve
   bracketSocket addr $ \sock -> do
-    putStrLn "llambda local connector listening on http://127.0.0.1:48731"
+    RW.putStrLn "llambda local connector listening on http://127.0.0.1:48731"
     forever $ do
       (conn, _) <- accept sock
       void $ forkFinally (handleConnection conn) (const (close conn))
@@ -119,7 +121,7 @@ runChat request = do
       if not exists
         then pure (ChatResponse False "nemotron.exe is missing from the connector package." "Runtime missing")
         else do
-          outcome <- try (readCreateProcessWithExitCode ((proc nemotron ["--chat", message request]) { cwd = Just dir }) "") :: IO (Either SomeException (ExitCode, String, String))
+          outcome <- try (Cmd.readCreateProcessWithExitCode (Cmd.inDirectory dir (Cmd.proc nemotron ["--chat", message request])) "") :: IO (Either SomeException (ExitCode, String, String))
           pure $ case outcome of
             Left err -> ChatResponse False (show err) "Request failed"
             Right (ExitSuccess, out, _) -> ChatResponse True (trim out) "Ready"

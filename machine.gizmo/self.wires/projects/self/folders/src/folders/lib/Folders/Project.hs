@@ -6,6 +6,8 @@ import System.FilePath
 import Control.Exception
 import Control.Monad
 import Control.Concurrent
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 validProjectName :: String -> Bool
 validProjectName value =
@@ -83,10 +85,10 @@ removeIndentedEntryIfExists path entry = do
   if not exists
     then return ()
     else do
-      contents <- readFile path
+      contents <- RW.readFileStrict path
       let rows = lines contents
           rows' = filter (/= entry) rows
-      when (rows /= rows') $ writeFile path (unlines rows')
+      when (rows /= rows') $ RW.writeFileTextAs path (unlines rows')
 
 -- | Exact-match removal of a registration line (e.g. "  aws-host/aws-host").
 -- This is the low-level primitive used by the canonical unregister path.
@@ -119,23 +121,20 @@ ensureIndentedEntry projectFile header value = do
   if not exists
     then do
       createDirectoryIfMissing True (takeDirectory projectFile)
-      writeFile projectFile (unlines [header, "  " ++ value])
+      RW.writeFileTextAs projectFile (unlines [header, "  " ++ value])
     else do
-      text <- readFile projectFile
+      text <- RW.readFileStrict projectFile
       let rows = lines text
           entry = "  " ++ value
       when (entry `notElem` rows) $
-        writeFile projectFile (unlines (insertIndentedEntry header entry rows))
+        RW.writeFileTextAs projectFile (unlines (insertIndentedEntry header entry rows))
 
 insertIndentedEntry :: String -> String -> [String] -> [String]
 insertIndentedEntry header entry rows =
-  case break ((== header) . trimLine) rows of
+  case break ((== header) . RW.trimLine) rows of
     (_, []) -> rows ++ ["", header, entry]
     (before, sectionStart:after) -> before ++ sectionStart : entry : after
 
-trimLine :: String -> String
-trimLine =
-  dropWhile (== ' ') . reverse . dropWhile (== ' ') . reverse
 
 -- | Register a package using its actual relative path as stored in wire.project.
 -- Example paths: "myproject/src/mypkg" or "aws-host/aws-host"
@@ -231,11 +230,11 @@ removeEntriesWithPrefix :: FilePath -> String -> IO ()
 removeEntriesWithPrefix path prefix = do
   exists <- doesFileExist path
   when exists $ do
-    contents <- readFile path
+    contents <- RW.readFileStrict path
     let rows = lines contents
         rows' = filter (not . (`isPrefixedBy` prefix)) rows
     when (rows /= rows') $
-      writeFile path (unlines rows')
+      RW.writeFileTextAs path (unlines rows')
   where
     isPrefixedBy line pre = take (length pre) line == pre
 
@@ -402,6 +401,7 @@ renderHelloMain moduleName =
     , ""
     , "import System.Environment"
     , "import Gofur.Alive"
+    , "import qualified ReadWriteAndType as RW"
     , "import qualified " ++ moduleName
     , ""
     , "main :: IO ()"
@@ -412,7 +412,7 @@ renderHelloMain moduleName =
     , "normalizeArgs args = args"
     , ""
     , "dispatch :: [String] -> IO ()"
-    , "dispatch (option : args) = withAliveRuntime option (" ++ moduleName ++ ".go option args >>= print >> return ())"
+    , "dispatch (option : args) = withAliveRuntime option (" ++ moduleName ++ ".go option args >>= RW.putStrLn >> return ())"
     , "dispatch [] = fail \"missing wires option\""
     ]
 
@@ -423,16 +423,17 @@ renderHelloCogMain projectName =
     , ""
     , "import System.Exit"
     , "import System.FilePath"
-    , "import System.Process"
+    , "import qualified ReadWriteAndType.CommandProcessor as Cmd"
+    , "import qualified ReadWriteAndType as RW"
     , ""
     , "main :: IO ()"
     , "main = do"
     , "  let exe = \"..\" </> \"bin\" </> " ++ show (projectName <.> "exe")
-    , "  output <- readProcess exe [\"--hello\"] \"\""
+    , "  output <- Cmd.readProcess exe [\"--hello\"] \"\""
     , "  let value = read output :: String"
     , "  if value == " ++ show ("hello " ++ projectName ++ "!")
     , "    then return ()"
     , "    else do"
-    , "      putStrLn (\"cog failed for --hello: \" ++ value)"
+    , "      RW.putStrLn (\"cog failed for --hello: \" ++ value)"
     , "      exitFailure"
     ]

@@ -8,6 +8,7 @@ import qualified LlambdaMicron.Gearbox as Gearbox
 import qualified LlambdaMicron.DecisionLedger as Ledger
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 cogCommandSurface :: [String] -> String
 cogCommandSurface commands =
@@ -24,7 +25,7 @@ cogCollectionLayouts resolve = do
   createDirectoryIfMissing True (machine </> "machine.gizmo")
   createDirectoryIfMissing True (micron </> "bin")
   createDirectoryIfMissing True invalid
-  writeFile (micron </> "bin" </> "llambda-micron.exe") "fixture"
+  RW.writeFileTextAs (micron </> "bin" </> "llambda-micron.exe") "fixture"
   machineResolved <- resolve (Just machine)
   micronResolved <- resolve (Just micron)
   invalidResult <- try (resolve (Just invalid)) :: IO (Either SomeException FilePath)

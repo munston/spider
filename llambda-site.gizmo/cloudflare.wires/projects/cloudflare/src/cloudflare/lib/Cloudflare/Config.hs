@@ -3,6 +3,7 @@ module Cloudflare.Config where
 import System.Environment
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data CloudflareConfig = CloudflareConfig
   { cfAccountId :: String
@@ -60,7 +61,7 @@ requireToken cwd = do
   case found of
     Nothing -> pure (Left "Missing Cloudflare token file: API_key.txt")
     Just path -> do
-      tokenText <- readFile path
+      tokenText <- RW.readFileStrict path
       let token = trim tokenText
       if null token
         then pure (Left ("Empty Cloudflare token file: " ++ path))

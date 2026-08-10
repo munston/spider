@@ -7,6 +7,7 @@ import Merlin.Scan.Shielding
 import Merlin.Types
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 scanPath :: FilePath -> IO Report
 scanPath root0 = do
@@ -38,7 +39,7 @@ sourceFiles root = do
 
 scanFile :: FilePath -> FilePath -> IO [Issue]
 scanFile root file = do
-  text <- readFile file
+  text <- RW.readFileStrict file
   let fileLines = lines text
   pure (scanGeneratedCog root file fileLines ++ concat (zipWith (scanLine root file) [1 ..] fileLines))
 

@@ -2,20 +2,22 @@ module Gofur.Codegen where
 
 import Data.List
 import Folders.Routes
+import qualified ReadWriteAndType as RW
 
 renderGoMain :: String -> Bool -> String
 renderGoMain goModuleName useAlive =
   let aliveImport = ["import Gofur.Alive" | useAlive]
       dispatchLine =
         if useAlive
-          then "dispatch (option : args) = withAliveRuntime option (" ++ goModuleName ++ ".go option args >>= putStrLn >> return ())"
-          else "dispatch (option : args) = " ++ goModuleName ++ ".go option args >>= putStrLn >> return ()"
+          then "dispatch (option : args) = withAliveRuntime option (" ++ goModuleName ++ ".go option args >>= RW.putStrLn >> return ())"
+          else "dispatch (option : args) = " ++ goModuleName ++ ".go option args >>= RW.putStrLn >> return ()"
   in
   unlines
     ( [ "-- generated-by: gofur codegen 0.1"
       , "module Main where"
       , ""
       , "import System.Environment"
+      , "import qualified ReadWriteAndType as RW"
       ]
     ++ aliveImport
     ++ [ "import qualified " ++ goModuleName
@@ -57,6 +59,7 @@ renderCogMain goModuleName _rootOptions routes =
           ]
         ++ dataListImport effectiveRoutes
         ++ [ "import System.Exit"
+          , "import qualified ReadWriteAndType as RW"
           , "import qualified " ++ goModuleName
           , ""
           , "main :: IO ()"
@@ -71,7 +74,7 @@ renderCogMain goModuleName _rootOptions routes =
            , "  if predicate value"
            , "    then return ()"
            , "    else do"
-           , "      putStrLn (\"cog failed for \" ++ option ++ \": \" ++ value)"
+           , "      RW.putStrLn (\"cog failed for \" ++ option ++ \": \" ++ value)"
            , "      exitFailure"
           ] )
 

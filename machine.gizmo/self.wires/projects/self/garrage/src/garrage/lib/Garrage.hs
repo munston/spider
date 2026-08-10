@@ -6,7 +6,7 @@ import Data.Char
 import qualified Data.List as List
 import Control.Monad
 import System.IO
-import System.Process
+import ReadWriteAndType.CommandProcessor
 import System.Exit
 import System.Info
 
@@ -17,6 +17,8 @@ import Folders.Routes
 import qualified Garrage.Descriptor as Descriptor
 import qualified Garrage.Buttons as GButtons
 import qualified Garrage.Verification as Verification
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
  
 
 -- | Create a sample 'hello' project at the given workspace root.
@@ -84,7 +86,7 @@ createProjectFromProjectTree workspaceRoot projectTree = do
         , "packages:"
         , "  src/" ++ projectName
         ]
-  writeFile (projectDir </> "cabal.project") cabalProjectContent
+  RW.writeFileTextAs (projectDir </> "cabal.project") cabalProjectContent
 
   -- write any top-level project files (none in the sample)
   forM_ (projectTreeFiles projectTree) $ \tf -> writeTypedFile projectDir "" tf
@@ -108,7 +110,7 @@ ensureRootWireMetadata :: FilePath -> String -> IO ()
 ensureRootWireMetadata workspaceRoot projectName = do
   existing <- fmap concat (mapM (listRootStage workspaceRoot) [".wire", ".gofur", ".garrage"])
   when (null existing) $
-    writeFile (workspaceRoot </> projectName <.> "wire") $
+    RW.writeFileTextAs (workspaceRoot </> projectName <.> "wire") $
       unlines
         [ "name: " ++ projectName
         , "projects-folder: projects"
@@ -164,7 +166,7 @@ writeTypedFile base owner (TypedFile ftype fpath) = do
   doesExist <- doesFileExist full
   if doesExist
       then return ()
-      else writeFile full (contentFor owner ftype fpath)
+      else RW.writeFileTextAs full (contentFor owner ftype fpath)
 
 -- | Basic templated content for common filetypes in our sample hello project.
 contentFor :: String -> Filetype -> FilePath -> String
@@ -228,14 +230,14 @@ hsContent owner fpath
       , "normalizeArgs args = args"
       , ""
       , "dispatch :: [String] -> IO ()"
-      , "dispatch (option : args) = Lib.go option args >>= putStrLn >> return ()"
+      , "dispatch (option : args) = Lib.go option args >>= RW.putStrLn >> return ()"
       , "dispatch [] = fail \"missing go option\""
       ]
   | "Test.hs" `List.isSuffixOf` fpath = unlines
       [ "module TestMain where"
       , "import Lib (hello)"
       , "main :: IO ()"
-      , "main = putStrLn (\"TEST: \" ++ hello)"
+      , "main = RW.putStrLn (\"TEST: \" ++ hello)"
       ]
   | otherwise = -- library module
     let modName = moduleNameFromPath fpath
@@ -458,8 +460,8 @@ advanceToNut root packageRelative = do
   if not garrageExists
     then return ("garrage advance skipped " ++ packageRelative ++ ": no package.garrage")
     else do
-      garrageText <- readFileStrict garragePath
-      writeFile nutPath (garrageToNut garrageText)
+      garrageText <- RW.readFileStrict garragePath
+      RW.writeFileTextAs nutPath (garrageToNut garrageText)
       return ("garrage advance wrote package.nut for " ++ packageRelative)
 
 
@@ -550,7 +552,7 @@ buildPackage root packageRelative = do
       case cabalFile of
         Nothing -> error ("build failed for package: " ++ packageRelative ++ " (no .cabal file)")
         Just cabalPath -> do
-          cabalText <- readFileStrict cabalPath
+          cabalText <- RW.readFileStrict cabalPath
           let packageName = cabalPackageNameFromText cabalText (takeBaseName cabalPath)
               packageTarget = cabalBuildTarget cabalText packageName
           exitCode <-
@@ -596,30 +598,20 @@ runPackageBuild wiresRoot projectRoot cabalArgs = do
 
 runCapturedBuild :: FilePath -> [String] -> Maybe FilePath -> IO ExitCode
 runCapturedBuild program args mcwd = do
-  let spec =
-        (proc program args)
-          { cwd = mcwd,
-            std_out = Inherit,
-            std_err = Inherit
-          }
-  (_, _, _, processHandle) <- createProcess spec
-  waitForProcess processHandle
+  let spec = Cmd.inheritOutput (Cmd.withCwd mcwd (Cmd.proc program args))
+  (_, _, _, processHandle) <- Cmd.createProcess spec
+  Cmd.waitForProcess processHandle
 
 runQuietCabal :: FilePath -> [String] -> IO ExitCode
 runQuietCabal projectRoot cabalArgs = do
-  let spec =
-        (proc "cabal" cabalArgs)
-          { cwd = Just projectRoot,
-            std_out = CreatePipe,
-            std_err = CreatePipe
-          }
-  (mbOut, mbErr, _, processHandle) <- createProcess spec
+  let spec = Cmd.pipeOutput (Cmd.inDirectory projectRoot (Cmd.proc "cabal" cabalArgs))
+  (mbOut, mbErr, _, processHandle) <- Cmd.createProcess spec
   case (mbOut, mbErr) of
     (Just out, Just err) -> do
-      _ <- hGetContents out
-      _ <- hGetContents err
-      waitForProcess processHandle
-    _ -> waitForProcess processHandle
+      _ <- RW.hGetContentsStrict out
+      _ <- RW.hGetContentsStrict err
+      Cmd.waitForProcess processHandle
+    _ -> Cmd.waitForProcess processHandle
 
 readProjectPackages :: FilePath -> IO [FilePath]
 readProjectPackages =
@@ -632,7 +624,7 @@ readProjectPackagesWithSelection selection root = do
   if not exists
     then readCabalProjectPackagesWithSelection selection root
     else do
-      text <- readFile projectFile
+      text <- RW.readFileStrict projectFile
       let regularPackages = Descriptor.parseIndentedList "packages:" text
           bootstrapPackages = Descriptor.parseIndentedList "bootstrap-packages:" text
       return (selectPackages selection regularPackages bootstrapPackages)
@@ -644,7 +636,7 @@ readCabalProjectPackagesWithSelection selection root = do
   if not exists
     then return []
     else do
-      text <- readFile cabalProject
+      text <- RW.readFileStrict cabalProject
       let regularPackages = Descriptor.parseIndentedList "packages:" text
           bootstrapPackages = Descriptor.parseIndentedList "bootstrap-packages:" text
       return (selectPackages selection regularPackages bootstrapPackages)
@@ -686,10 +678,6 @@ removeStageSkips buttonsDir prefix = do
           else return ()
 
 
-readFileStrict :: FilePath -> IO String
-readFileStrict path = do
-  text <- readFile path
-  length text `seq` return text
 
 findPackageCabalFile :: FilePath -> IO (Maybe FilePath)
 findPackageCabalFile packageDir = do

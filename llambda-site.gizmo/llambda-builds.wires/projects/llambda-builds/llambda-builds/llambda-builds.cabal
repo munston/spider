@@ -18,6 +18,7 @@ library
     , filepath
     , process
     , elliot
+    , read-write-and-type
   default-language:
       Haskell2010
   ghc-options: -Wall
@@ -29,6 +30,7 @@ executable llambda-builds
       exe
   build-depends:
       base >=4.14 && <5
+      , read-write-and-type
     , llambda-builds
   default-language:
       Haskell2010
@@ -41,6 +43,7 @@ test-suite llambda-builds-cog
       cog
   build-depends:
       base >=4.14 && <5
+      , read-write-and-type
     , llambda-builds
   default-language:
       Haskell2010

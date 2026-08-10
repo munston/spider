@@ -22,7 +22,9 @@ import System.Directory
 import System.Exit
 import System.FilePath
 import System.IO
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
+import qualified ReadWriteAndType as RW
 
 -- | Where the agent roster is recorded.
 --
@@ -50,7 +52,7 @@ readRoster root = do
   if not present
     then pure defaultAgents
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` pure ()
       let names = [trim line | line <- lines text, not (null (trim line)), not ("#" `isPrefixOf` trim line)]
       pure (if null names then defaultAgents else nub names)
@@ -59,8 +61,7 @@ writeRoster :: FilePath -> [String] -> IO ()
 writeRoster root names = do
   let path = root </> rosterRelPath
   createDirectoryIfMissing True (takeDirectory path)
-  writeFile
-    path
+  RW.writeFileTextAs path
     ( unlines
         ( "# Agent lanes this collection runs. One name per line."
             : "# Landing amalgamates every lane listed here."
@@ -111,42 +112,9 @@ valuesAfter k (x : xs)
 
 -- Git helpers
 
--- | The encoding git output must be read with, and patches written back with.
---
--- readCreateProcessWithExitCode decodes a child's stdout using the process
--- locale, which on Windows is a legacy code page rather than UTF-8. Every
--- non-ASCII byte in a captured patch was therefore rewritten before the patch
--- was ever applied: one arrow in one comment is enough to make a captured diff
--- stop matching the file it was taken from, and amalgamation then reports the
--- submission as needing manual reconciliation for a change nobody made. The
--- ROUNDTRIP variant also survives bytes that are not valid UTF-8, restoring
--- them exactly when written back, so a patch passes through unchanged whatever
--- it happens to contain.
-utf8Roundtrip :: IO TextEncoding
-utf8Roundtrip = mkTextEncoding "UTF-8//ROUNDTRIP"
-
--- | Run git, capturing stdout and stderr without re-encoding them.
+-- | Run git, capturing stdout and stderr under CommandProcessor text policy.
 gitCapture :: FilePath -> [String] -> IO (ExitCode, String, String)
-gitCapture root args = do
-  enc <- utf8Roundtrip
-  let cp =
-        (proc "git" args)
-          { cwd = Just root,
-            std_out = CreatePipe,
-            std_err = CreatePipe
-          }
-  (_, mOut, mErr, ph) <- createProcess cp
-  case (mOut, mErr) of
-    (Just hout, Just herr) -> do
-      mapM_ (\h -> hSetEncoding h enc >> hSetNewlineMode h noNewlineTranslation) [hout, herr]
-      out <- hGetContents hout
-      err <- hGetContents herr
-      length out `seq` length err `seq` pure ()
-      code <- waitForProcess ph
-      pure (code, out, err)
-    _ -> do
-      code <- waitForProcess ph
-      pure (code, "", "")
+gitCapture root args = Cmd.captureIn (Just root) "git" args
 
 git :: FilePath -> [String] -> IO String
 git root args = do
@@ -167,7 +135,7 @@ gitRaw root args = do
 
 gitMaybe :: FilePath -> [String] -> IO (Maybe String)
 gitMaybe root args = do
-  (code, out, _) <- readCreateProcessWithExitCode ((proc "git" args) {cwd = Just root}) ""
+  (code, out, _) <- Cmd.captureIn (Just root) "git" args
   pure $ case code of
     ExitSuccess -> Just (trim out)
     ExitFailure _ -> Nothing
@@ -181,8 +149,8 @@ gitRawMaybe root args = do
 
 gitInput :: FilePath -> [String] -> String -> IO ()
 gitInput root args input = do
-  let cp = (proc "git" args) {cwd = Just root, std_in = CreatePipe}
-  (code, out, err) <- readCreateProcessWithExitCode cp input
+  let cp = Cmd.pipeStdin (Cmd.inDirectory root (Cmd.proc "git" args))
+  (code, out, err) <- Cmd.readCreateProcessWithExitCode cp input
   case code of
     ExitSuccess -> pure ()
     ExitFailure _ -> fail ("git " ++ unwords args ++ " failed in " ++ root ++ "\n" ++ out ++ err)
@@ -209,9 +177,7 @@ bestRef root ref
 refDescendsFrom :: FilePath -> String -> String -> IO Bool
 refDescendsFrom root ancestor ref = do
   (code, _, _) <-
-    readCreateProcessWithExitCode
-      ((proc "git" ["merge-base", "--is-ancestor", ancestor, ref]) {cwd = Just root})
-      ""
+    Cmd.captureIn (Just root) "git" ["merge-base", "--is-ancestor", ancestor, ref]
   pure (code == ExitSuccess)
 
 forceAlign :: FilePath -> String -> String -> IO ()
@@ -239,7 +205,7 @@ removeWorktree root p = git_ root ["worktree", "remove", "--force", p] `catch` \
 
 runShell :: FilePath -> String -> IO ()
 runShell root command = do
-  (code, out, err) <- readCreateProcessWithExitCode ((shell command) {cwd = Just root}) ""
+  (code, out, err) <- Cmd.captureShellIn (Just root) command
   case code of
     ExitSuccess -> pure ()
     ExitFailure _ -> fail ("verification failed: " ++ command ++ "\n" ++ out ++ err)

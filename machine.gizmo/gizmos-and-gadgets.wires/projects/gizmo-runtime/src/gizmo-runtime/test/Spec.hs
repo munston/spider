@@ -1,6 +1,6 @@
 module Main where
 
-import Control.Exception
+import qualified Control.Exception as Exception
 import GizmoRuntime
 import GizmoRuntime.BinSurface
 import GizmoRuntime.CabalProject
@@ -10,11 +10,13 @@ import GizmoRuntime.Model
 import GizmoRuntime.Onepush
 import GizmoRuntime.Parser
 import GizmoRuntime.Programs
+import Data.List
 import qualified Data.Map.Strict as M
 import Data.Time.Clock
 import System.Directory
 import System.Exit
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 main :: IO ()
 main = do
@@ -42,7 +44,7 @@ main = do
   testMergeGizmoRefusesMultiGadgetSource
   testExternalGizmoSiloization
   testGizmosCreationModes
-  putStrLn "gizmo-runtime contract passed"
+  RW.putStrLn "gizmo-runtime contract passed"
 
 testParseAndPlan :: IO ()
 testParseAndPlan = case parseGizmoText "machine.gadgets" sample of
@@ -273,6 +275,7 @@ testEstablishedLibraryGadgetHasNoSyntheticBin = do
           ("wallace.gizmo" </> "components.wires")
           ("components.wires" </> "projects" </> "cabal.project")
           ["wallace.gizmo" </> "components.wires" </> "projects" </> "buffer"]
+          []
   assert
     "established library gadget exposes its package"
     ( any ("expose-lib components buffer " `isPrefixOf`) rendered
@@ -308,14 +311,14 @@ testMergeGizmoRefusesMultiGadgetSource = do
           , "gadget support root=" ++ supportRoot ++ " cabal=" ++ supportRoot </> "cabal.project"
           ]
   mapM_ (createDirectoryIfMissing True) [selfRoot, nvidiaRoot, supportRoot]
-  writeFile (selfRoot </> "cabal.project") "packages:\n"
-  writeFile (nvidiaRoot </> "cabal.project") "packages:\n"
-  writeFile (supportRoot </> "cabal.project") "packages:\n"
-  writeFile targetAuth targetText
-  writeFile sourceAuth sourceText
+  RW.writeFileTextAs (selfRoot </> "cabal.project") "packages:\n"
+  RW.writeFileTextAs (nvidiaRoot </> "cabal.project") "packages:\n"
+  RW.writeFileTextAs (supportRoot </> "cabal.project") "packages:\n"
+  RW.writeFileTextAs targetAuth targetText
+  RW.writeFileTextAs sourceAuth sourceText
   err <- expectFailure (mergeGizmo targetAuth sourceDir)
   assert "multi-gadget source is refused" ("merge-gizmo refuses multi-gadget source nvidia.gizmo" `containsText` err)
-  targetAfter <- readFile targetAuth
+  targetAfter <- RW.readFileStrict targetAuth
   assert "target authority unchanged after refusal" (targetAfter == targetText)
   sourceStillExists <- doesDirectoryExist sourceDir
   nvidiaStillExists <- doesDirectoryExist nvidiaRoot
@@ -365,29 +368,29 @@ testExternalGizmoSiloization = do
       outsideRoot = scratchRoot </> "outside.wires"
       outsideCabal = toyGizmo </> "outside" </> "cabal.project"
   mapM_ (createDirectoryIfMissing True) [selfLib, selfBin, takeDirectory selfCabal, helloPkg, badEntryPkg, middlePkg, hiddenPkg, outsideRoot, takeDirectory outsideCabal, cycleAGizmo, cycleBGizmo]
-  writeFile (selfLib </> "package.nut") "name: folders\n"
-  writeFile (helloPkg </> "package.nut") "name: hello\n"
-  writeFile (badEntryPkg </> "package.nut") "name: bad-entry\n"
-  writeFile (middlePkg </> "package.nut") "name: middle\n"
-  writeFile (hiddenPkg </> "package.nut") "name: hidden\n"
-  writeFile (selfBin </> "buttons.exe") ""
-  writeFile (selfBin </> "codfish.exe") ""
-  writeFile selfCabal (unlines ["packages:", "  wires"])
-  writeFile helloCabal (unlines ["packages:", "  projects/hello/src/hello"])
-  writeFile badEntryCabal (unlines ["packages:", "  src/bad-entry", "  " ++ hiddenPkg])
-  writeFile middleCabal (unlines ["packages:", "  projects/middle/src/middle"])
-  writeFile (outsideRoot </> "cabal.project") (unlines ["packages:", "  ."])
-  writeFile outsideCabal (unlines ["packages:", "  ."])
-  writeFile machineAuth (foundationAuthority selfRoot selfLib selfBin)
-  writeFile toyAuth (toyAuthority machineAuth helloRoot helloCabal)
-  writeFile badToyAuth (badToyAuthority machineAuth helloRoot helloCabal)
-  writeFile badRootAuth (badRootAuthority outsideRoot)
-  writeFile badCabalAuth (badCabalAuthority helloRoot outsideCabal)
-  writeFile badCabalEntryAuth (badCabalEntryAuthority badEntryRoot badEntryCabal)
-  writeFile middleAuth (middleAuthority machineAuth middleRoot middlePkg middleCabal)
-  writeFile transitiveAuth (transitiveToyAuthority middleAuth helloRoot helloCabal)
-  writeFile cycleAAuth (cycleAuthority "cycle-a" "b" cycleBAuth)
-  writeFile cycleBAuth (cycleAuthority "cycle-b" "a" cycleAAuth)
+  RW.writeFileTextAs (selfLib </> "package.nut") "name: folders\n"
+  RW.writeFileTextAs (helloPkg </> "package.nut") "name: hello\n"
+  RW.writeFileTextAs (badEntryPkg </> "package.nut") "name: bad-entry\n"
+  RW.writeFileTextAs (middlePkg </> "package.nut") "name: middle\n"
+  RW.writeFileTextAs (hiddenPkg </> "package.nut") "name: hidden\n"
+  RW.writeFileTextAs (selfBin </> "buttons.exe") ""
+  RW.writeFileTextAs (selfBin </> "codfish.exe") ""
+  RW.writeFileTextAs selfCabal (unlines ["packages:", "  wires"])
+  RW.writeFileTextAs helloCabal (unlines ["packages:", "  projects/hello/src/hello"])
+  RW.writeFileTextAs badEntryCabal (unlines ["packages:", "  src/bad-entry", "  " ++ hiddenPkg])
+  RW.writeFileTextAs middleCabal (unlines ["packages:", "  projects/middle/src/middle"])
+  RW.writeFileTextAs (outsideRoot </> "cabal.project") (unlines ["packages:", "  ."])
+  RW.writeFileTextAs outsideCabal (unlines ["packages:", "  ."])
+  RW.writeFileTextAs machineAuth (foundationAuthority selfRoot selfLib selfBin)
+  RW.writeFileTextAs toyAuth (toyAuthority machineAuth helloRoot helloCabal)
+  RW.writeFileTextAs badToyAuth (badToyAuthority machineAuth helloRoot helloCabal)
+  RW.writeFileTextAs badRootAuth (badRootAuthority outsideRoot)
+  RW.writeFileTextAs badCabalAuth (badCabalAuthority helloRoot outsideCabal)
+  RW.writeFileTextAs badCabalEntryAuth (badCabalEntryAuthority badEntryRoot badEntryCabal)
+  RW.writeFileTextAs middleAuth (middleAuthority machineAuth middleRoot middlePkg middleCabal)
+  RW.writeFileTextAs transitiveAuth (transitiveToyAuthority middleAuth helloRoot helloCabal)
+  RW.writeFileTextAs cycleAAuth (cycleAuthority "cycle-a" "b" cycleBAuth)
+  RW.writeFileTextAs cycleBAuth (cycleAuthority "cycle-b" "a" cycleAAuth)
   cleanCheck <- go "check" [toyAuth]
   assert "external gizmo checker accepts declared junctions" ("gizmo check ok" `containsText` cleanCheck)
   badCheck <- expectFailure (go "check" [badToyAuth])
@@ -450,8 +453,8 @@ testInstallFreshnessBuildStamp = do
           </> "build.stamp"
   createDirectoryIfMissing True (takeDirectory artifact)
   createDirectoryIfMissing True (takeDirectory stamp)
-  writeFile artifact "old binary"
-  writeFile stamp "490100855"
+  RW.writeFileTextAs artifact "old binary"
+  RW.writeFileTextAs stamp "490100855"
   now <- getCurrentTime
   setModificationTime artifact (addUTCTime (-120) now)
   setModificationTime stamp now
@@ -505,10 +508,10 @@ testGizmosCreationModes = do
       micronTarget = fixture </> "micron-target.gizmos"
   createDirectoryIfMissing True (takeDirectory authority)
   createDirectoryIfMissing True (takeDirectory micronSource)
-  writeFile authority sample
-  writeFile (sourceRoot </> "machine.gizmo" </> "machine-only.txt") "machine source"
-  writeFile (sourceRoot </> "installer.bat") "machine installer"
-  writeFile micronSource "micron binary"
+  RW.writeFileTextAs authority sample
+  RW.writeFileTextAs (sourceRoot </> "machine.gizmo" </> "machine-only.txt") "machine source"
+  RW.writeFileTextAs (sourceRoot </> "installer.bat") "machine installer"
+  RW.writeFileTextAs micronSource "micron binary"
   _ <- createGizmosRoot authority machineTarget "machine"
   _ <- createGizmosRoot authority micronTarget "micron"
   machineCopied <- doesFileExist (machineTarget </> "machine.gizmo" </> "machine-only.txt")
@@ -690,21 +693,16 @@ consumerCabal = unlines
   ]
 
 assert :: String -> Bool -> IO ()
-assert name ok = if ok then pure () else putStrLn ("FAIL: " ++ name) >> exitFailure
+assert name ok = if ok then pure () else RW.putStrLn ("FAIL: " ++ name) >> exitFailure
 
 contains :: String -> String -> Bool
 contains needle haystack = any (== needle) (words haystack)
 
 containsText :: String -> String -> Bool
-containsText needle haystack = any (needle `prefixOf`) (tailsText haystack)
+containsText needle haystack = any (needle `RW.prefixOf`) (tailsText haystack)
   where
     tailsText [] = [""]
     tailsText whole@(_ : rest) = whole : tailsText rest
-
-prefixOf :: String -> String -> Bool
-prefixOf [] _ = True
-prefixOf _ [] = False
-prefixOf (x : xs) (y : ys) = x == y && prefixOf xs ys
 
 freshFixtureRoot :: FilePath -> IO FilePath
 freshFixtureRoot name = do
@@ -716,14 +714,14 @@ freshFixtureRoot name = do
 
 ignoreFailure :: IO () -> IO ()
 ignoreFailure action = do
-  result <- try action :: IO (Either SomeException ())
+  result <- Exception.try action :: IO (Either Exception.SomeException ())
   case result of
     Left _ -> pure ()
     Right () -> pure ()
 
 expectFailure :: IO String -> IO String
 expectFailure action = do
-  result <- try action :: IO (Either SomeException String)
+  result <- Exception.try action :: IO (Either Exception.SomeException String)
   case result of
     Left err -> pure (show err)
     Right value -> fail ("expected command to fail, but it returned: " ++ value)

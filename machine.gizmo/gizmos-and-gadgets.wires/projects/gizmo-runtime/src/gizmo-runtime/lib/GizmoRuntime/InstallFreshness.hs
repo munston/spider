@@ -9,6 +9,7 @@ import System.Directory
 import System.FilePath
 import System.Info
 import System.IO
+import qualified ReadWriteAndType as RW
 
 data FreshnessResult = FreshnessResult
   { freshnessGadget :: String,
@@ -158,14 +159,14 @@ findCabalFiles root = go root
 
 exeDefinedInCabal :: FilePath -> String -> IO Bool
 exeDefinedInCabal cabal exe =
-  readFile cabal >>= pure . any (sectionMatches exe) . cabalSections
+  RW.readFileStrict cabal >>= pure . any (sectionMatches exe) . cabalSections
   where
     sectionMatches name (CabalSection kind sectionName _) =
       kind == "executable" && sectionName == name
 
 sourceDirsForExeCabal :: String -> FilePath -> IO [FilePath]
 sourceDirsForExeCabal exe cabal = do
-  text <- readFile cabal
+  text <- RW.readFileStrict cabal
   let packageDir = takeDirectory cabal
       dirs = relativeSourceDirsForExe (cabalSections text) exe
   pure (nubPaths (map (packageDir </>) dirs))
@@ -381,4 +382,4 @@ nubPaths :: [FilePath] -> [FilePath]
 nubPaths = foldr (\p acc -> if normalise p `elem` map normalise acc then acc else p : acc) []
 
 trimSpaces :: String -> String
-trimSpaces = reverse . dropWhile (== ' ') . reverse . dropWhile (== ' ')
+trimSpaces = reverse . dropWhile (== ' ') . reverse . dropWhile (== ' ')

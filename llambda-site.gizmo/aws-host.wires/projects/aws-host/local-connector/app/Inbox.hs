@@ -18,6 +18,7 @@ import Data.Time.Clock
 import Data.Time.Format
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 -- | One message, as it is stored and as it is served.
 data Message = Message
@@ -82,7 +83,7 @@ readMessages = do
   if not present
     then pure []
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` pure ()
       pure [m | line <- lines text, Just m <- [decodeLine line]]
 

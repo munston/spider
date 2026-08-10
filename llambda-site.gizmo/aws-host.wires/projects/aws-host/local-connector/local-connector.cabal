@@ -34,6 +34,7 @@ library
     , process
     , text
     , time
+    , read-write-and-type
   default-language: Haskell2010
   ghc-options: -Wall
 
@@ -62,6 +63,7 @@ executable llambda-local-connector
     , memory
     , containers
     , process
+    , read-write-and-type
     , text
     , time
   default-language: Haskell2010
@@ -73,6 +75,7 @@ test-suite local-connector-cog
   hs-source-dirs: cog
   build-depends:
       base >=4.14 && <5
+      , read-write-and-type
     , local-connector
   default-language: Haskell2010
   ghc-options: -Wall

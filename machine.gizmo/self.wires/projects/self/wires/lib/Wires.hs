@@ -15,6 +15,7 @@ import Wires.CodebaseSafety
 import Wires.HsParse
 import Wires.ShieldingScan
 import qualified Wires.Unregister as Unregister
+import qualified ReadWriteAndType as RW
 
 verifiedRoutes :: [VerifiedRoute]
 verifiedRoutes =
@@ -130,7 +131,7 @@ go "--clean-project-bin" [root] = cleanProjectBins root
 go "--clean-project-bin" [root, pkg] = cleanSingleProjectBin root pkg
 go "--clean-project-bin" _ = pure "usage: wires.exe --clean-project-bin <wires-root> [<package-relative-path>]"
 -- cabal-exec streams wires:cabal:* events and exits the process with cabal's
--- exit code; it never returns through the go-is print path, so a regenerated
+-- exit code; it never returns through the go-is RW.print path, so a regenerated
 -- generic exe/Main.hs cannot mask a build failure as exit 0.
 go "cabal-exec" args = cabalExecAndExit args
 go "--cabal-install" [root] = cabalInstallProjectBins root

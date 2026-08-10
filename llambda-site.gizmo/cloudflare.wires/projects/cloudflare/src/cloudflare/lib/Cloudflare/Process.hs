@@ -1,7 +1,7 @@
 module Cloudflare.Process where
 
 import System.Exit
-import System.Process
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 data CommandResult = CommandResult
   { commandName :: String
@@ -12,7 +12,7 @@ data CommandResult = CommandResult
 
 runCommandIn :: FilePath -> FilePath -> [String] -> IO CommandResult
 runCommandIn workingDirectory exe args = do
-  (code, out, err) <- readCreateProcessWithExitCode ((proc exe args) { cwd = Just workingDirectory }) ""
+  (code, out, err) <- Cmd.captureIn (Just workingDirectory) exe args
   pure CommandResult
     { commandName = unwords (exe : args)
     , exitCode = code

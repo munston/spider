@@ -1,5 +1,6 @@
 name: folders
 depends:
+  read-write-and-type
 exposes:
   Folders
   Folders.Routes

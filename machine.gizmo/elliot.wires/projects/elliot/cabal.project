@@ -8,6 +8,7 @@ packages:
   src/elliot-repl
   src/elliot
   ..\..\..\self.wires\projects\self\folders\src\folders
+  ..\..\..\self.wires\projects\self\read-write-and-type
   ..\..\..\gizmos-and-gadgets.wires\projects\gizmo-runtime\src\gizmo-runtime
   ..\..\..\robocop.wires\projects\robocop\src\robocop
 

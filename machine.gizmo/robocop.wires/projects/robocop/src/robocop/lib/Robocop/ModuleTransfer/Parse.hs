@@ -2,12 +2,12 @@ module Robocop.ModuleTransfer.Parse
 where
 
 import Data.Char
-import Robocop.HsText
 import Robocop.ModuleTransfer.Types
+import qualified ReadWriteAndType as RW
 
 parseModuleHeader :: String -> String
 parseModuleHeader text =
-  case [trimLine rest | line <- lines text, "module " `prefixOf` trimLine line, let rest = drop 7 (trimLine line)] of
+  case [RW.trimLine rest | line <- lines text, "module " `RW.prefixOf` RW.trimLine line, let rest = drop 7 (RW.trimLine line)] of
     (name : _) -> takeWhile (\c -> c /= ' ' && c /= '(') name
     _ -> ""
 
@@ -20,8 +20,8 @@ bindingChunks lines' = go (zip [1 ..] lines') []
     go [] acc = reverse acc
     go indexed@((start, line) : rest) acc
       | isIgnoredDeclaration line = go rest acc
-      | isSkippableTopLine line = go rest acc
-      | not (isTopLevelLine line) = go rest acc
+      | RW.isSkippableTopLine line = go rest acc
+      | not (RW.isTopLevelLine line) = go rest acc
       | otherwise =
           let (chunk, rest') = takeChunkIndexed indexed
               trimmed = trimTrailingBlankLines chunk
@@ -37,19 +37,19 @@ takeChunkIndexed ((i, line) : rest) =
 
 isNextBindingStart :: (Int, String) -> Bool
 isNextBindingStart (_, line) =
-  isTopLevelLine line
-    && not (isSkippableTopLine line)
+  RW.isTopLevelLine line
+    && not (RW.isSkippableTopLine line)
     && not (isIgnoredDeclaration line)
 
 isIgnoredDeclaration :: String -> Bool
 isIgnoredDeclaration line =
-  let t = trimLine line
-   in "module " `prefixOf` t
-        || "import " `prefixOf` t
+  let t = RW.trimLine line
+   in "module " `RW.prefixOf` t
+        || "import " `RW.prefixOf` t
         || t == "where"
 
 trimTrailingBlankLines :: [(Int, String)] -> [(Int, String)]
-trimTrailingBlankLines = reverse . dropWhile (null . trimLine . snd) . reverse
+trimTrailingBlankLines = reverse . dropWhile (null . RW.trimLine . snd) . reverse
 
 joinSignatureChunks :: [(Int, Int, [String])] -> [(Int, Int, [String])]
 joinSignatureChunks [] = []
@@ -80,8 +80,8 @@ spanFromChunk (start, end, chunk) =
 
 bindingHead :: String -> Maybe (String, BindingKind)
 bindingHead line =
-  let t = trimLine line
-   in if "instance " `prefixOf` t
+  let t = RW.trimLine line
+   in if "instance " `RW.prefixOf` t
         then Just ("instance", InstanceBinding)
         else
           case words t of

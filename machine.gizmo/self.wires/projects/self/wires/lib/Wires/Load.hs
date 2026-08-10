@@ -6,12 +6,12 @@ import System.Directory
 import System.FilePath
 import Control.Monad
 import Data.Text
-import qualified Data.Text.IO as T
 import Control.Exception
 import Data.Char
 import Data.List
 import qualified Data.Map.Strict as M
 import Data.Foldable
+import qualified ReadWriteAndType as RW
 
 -- | Concrete file kinds we care about when loading the wires tree
 data FileKind
@@ -87,13 +87,14 @@ shouldIncludeFile fp =
     Other -> False
     _     -> True
 
--- | Read a text file safely, returning Nothing on read errors
+-- | Read a text file safely, returning Nothing on read errors.
+-- Goes through ReadWriteAndType so encoding and newlines are preserved policy.
 readTextFileSafe :: FilePath -> IO (Maybe Text)
 readTextFileSafe fp = do
-  r <- try (T.readFile fp) :: IO (Either SomeException Text)
+  r <- try (RW.readFileStrict fp) :: IO (Either SomeException String)
   case r of
     Left _ -> return Nothing
-    Right t -> return (Just t)
+    Right s -> return (Just (pack s))
 
 -- | Load the wires root: return all textual FileEntry values matching our filters
 loadWiresRoot :: FilePath -> IO [FileEntry]
@@ -111,5 +112,5 @@ loadWiresSummary :: FilePath -> IO ()
 loadWiresSummary root = do
   entries <- loadWiresRoot root
   let counts = foldl' (\m e -> M.insertWith (+) (feKind e) 1 m) M.empty entries
-  putStrLn "Loaded file counts by kind:"
-  mapM_ (\(k,v) -> putStrLn $ show k ++ ": " ++ show v) (M.toList counts)
+  RW.putStrLn "Loaded file counts by kind:"
+  mapM_ (\(k,v) -> RW.putStrLn $ show k ++ ": " ++ show v) (M.toList counts)

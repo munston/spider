@@ -37,13 +37,15 @@ import System.Exit
 import System.FilePath
 import System.IO
 import System.Info
-import System.Process
+import ReadWriteAndType.CommandProcessor
 import qualified Wires.Check as Check
 import qualified Wires.Object as Object
--- prefer invoking the system `robocopy` utility rather than depending
+-- prefer invoking the Cmd.system `robocopy` utility rather than depending
 -- on the `robocop` library so this package stays lightweight
 import Data.Time.Clock
 import Data.Time.Format
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 -- | Halt (request termination of) any running project executables by
 -- removing their alive marker files. Returns a short status string
@@ -119,7 +121,7 @@ recordVerificationStamp root = do
   fingerprint <- computeVerificationFingerprint root
   let stampFile = verificationStampFile root
   createDirectoryIfMissing True (takeDirectory stampFile)
-  writeFile stampFile (fingerprint ++ "\n")
+  RW.writeFileTextAs stampFile (fingerprint ++ "\n")
   return ("wires verification stamp recorded\nfingerprint: " ++ fingerprint)
 
 -- | Return a human-readable verification status string. If the
@@ -317,7 +319,7 @@ discoverWiresPackagesWithSelection selection root = do
   wireExists <- doesFileExist wireProject
   if wireExists
     then do
-      text <- readFile wireProject
+      text <- RW.readFileStrict wireProject
       let regularPackages = parseIndentedList "packages:" text
           bootstrapPackages = parseIndentedList "bootstrap-packages:" text
           packagePathsRaw = selectPackages selection regularPackages bootstrapPackages
@@ -335,7 +337,7 @@ discoverWiresPackagesWithSelection selection root = do
       if not cabalExists
         then return []
         else do
-          text <- readFile cabalProject
+          text <- RW.readFileStrict cabalProject
           let regularPackages = parseIndentedList "packages:" text
               bootstrapPackages = parseIndentedList "bootstrap-packages:" text
               packagePathsRaw = selectPackages selection regularPackages bootstrapPackages
@@ -440,22 +442,14 @@ readStampLine :: FilePath -> IO String
 readStampLine path = do
   -- A missing line, empty file, or otherwise unreadable stamp must not crash
   -- the build; treat it as "no recorded stamp" so the stage simply re-records.
-  result <- try (withFile path ReadMode hGetLine) :: IO (Either SomeException String)
+  result <- try (RW.readFileFirstLine path) :: IO (Either SomeException String)
   return (either (const "") id result)
 
 fingerprintChunk :: FilePath -> FilePath -> IO String
 fingerprintChunk root path = do
-  text <- readFileLatin1 path
+  text <- RW.readFileLatin1 path
   return (normalise (makeRelative root path) ++ "\n" ++ text ++ "\n")
 
--- | Read a file as raw bytes mapped 1:1 to characters (latin1), so binary
--- artefacts (e.g. produced .exe files included in save fingerprints) can be
--- read without the default UTF-8 decoder rejecting non-text bytes.
-readFileLatin1 :: FilePath -> IO String
-readFileLatin1 path = do
-  h <- openFile path ReadMode
-  hSetEncoding h latin1
-  hGetContents h
 
 verificationInputFiles :: FilePath -> IO [FilePath]
 verificationInputFiles root = do
@@ -582,7 +576,7 @@ cabalInstallProject root package = do
     Nothing -> return (packageDir package, ExitFailure 1)
     Just cabalPath -> do
       createDirectoryIfMissing True (packageDir package </> "bin")
-      cabalText <- readFileStrict cabalPath
+      cabalText <- RW.readFileStrict cabalPath
       let exeName = cabalExecutableName cabalText (packageName package)
           args =
             [ "v2-install"
@@ -591,7 +585,7 @@ cabalInstallProject root package = do
             , "--installdir=" ++ packageRelativePath package </> "bin"
             , "--overwrite-policy=always"
             ]
-      code <- withCreateProcess (proc "cabal" args) { cwd = Just (root </> "projects") } waitForCreatedProcess
+      code <- Cmd.withCreateProcess (Cmd.inDirectory (root </> "projects") (Cmd.proc "cabal" args)) waitForCreatedProcess
       return (packageDir package, code)
 
 cabalInstallSingleProjectBin :: FilePath -> FilePath -> IO String
@@ -622,7 +616,7 @@ cabalHaddockSingleProject root packageRelative = do
         then return ("haddock skipped for dependency-heavy project: " ++ packageRelative)
         else do
           let args = ["v2-haddock", cabalPackageName (packageName pkgLocation)]
-          code <- withCreateProcess (proc "cabal" args) { cwd = Just (root </> "projects") } waitForCreatedProcess
+          code <- Cmd.withCreateProcess (Cmd.inDirectory (root </> "projects") (Cmd.proc "cabal" args)) waitForCreatedProcess
           case code of
             ExitSuccess -> return ("haddock generated for project: " ++ packageRelative)
             _ -> error ("haddock failed for project: " ++ packageRelative)
@@ -646,7 +640,7 @@ codfishSingleProject root packageRelative = do
         codfishExe:_ -> do
           removeIfExists destDir
           createDirectoryIfMissing True destDir
-          code <- withCreateProcess (proc codfishExe [htmlDir, destDir]) waitForCreatedProcess
+          code <- Cmd.withCreateProcess (Cmd.proc codfishExe [htmlDir, destDir]) waitForCreatedProcess
           case code of
             ExitSuccess -> return ("codfish generated docs for project: " ++ packageRelative)
             _ -> error ("codfish failed for project: " ++ packageRelative)
@@ -657,7 +651,7 @@ shouldSkipDependencyHaddock package = do
   case nutFile of
     Nothing -> return False
     Just path -> do
-      text <- readFile path
+      text <- RW.readFileStrict path
       let deps = Check.parseIndentedList "depends:" text
           heavyDeps = ["http-client", "http-client-tls", "http-types", "nemotron"]
       return (packageName package `elem` ["nemotron"] || any (`elem` deps) heavyDeps)
@@ -667,7 +661,7 @@ recordVerificationSingleProject root packageRelative = do
   fingerprint <- computeProjectVerificationFingerprint root packageRelative
   let stampFile = verificationProjectStampFile root packageRelative
   createDirectoryIfMissing True (takeDirectory stampFile)
-  writeFile stampFile (fingerprint ++ "\n")
+  RW.writeFileTextAs stampFile (fingerprint ++ "\n")
   return ("wires verification stamp recorded for " ++ packageRelative ++ "\nfingerprint: " ++ fingerprint)
 
 recordInstallSingleProject :: FilePath -> FilePath -> IO String
@@ -701,7 +695,7 @@ recordSaveSingleProject root packageRelative = do
     when (recorded == fingerprint) $
       return ()
   createDirectoryIfMissing True (takeDirectory stampFile)
-  writeFile stampFile (fingerprint ++ "\n")
+  RW.writeFileTextAs stampFile (fingerprint ++ "\n")
   return ("wires save stamp recorded for " ++ packageRelative ++ "\nfingerprint: " ++ fingerprint)
 
 -- | Compute a save-specific fingerprint for a project. This starts
@@ -736,7 +730,7 @@ recordStageSingleProject label stampName root packageRelative = do
   currentVerif <- computeProjectStageFingerprint root packageRelative stampName
   let stampFile = stageProjectStampFile root packageRelative stampName
   createDirectoryIfMissing True (takeDirectory stampFile)
-  writeFile stampFile (currentVerif ++ "\n")
+  RW.writeFileTextAs stampFile (currentVerif ++ "\n")
   return
     ( stageLine
         "wires"
@@ -752,7 +746,7 @@ recordStageSingleProject label stampName root packageRelative = do
 -- message. Returns the captured stdout/stderr from the script.
 saveRepoVersions :: FilePath -> Maybe String -> IO String
 saveRepoVersions root mname = do
-  -- Prefer calling the system `robocopy` command (available on Windows)
+  -- Prefer calling the Cmd.system `robocopy` command (available on Windows)
   -- to avoid adding `robocop` as a library dependency of `wires`.
   absoluteRoot <- makeAbsolute root
   let destParent = absoluteRoot </> "versions"
@@ -761,7 +755,7 @@ saveRepoVersions root mname = do
   let saveName = fromMaybe timestamp mname
       dest = destParent </> saveName
       args = [absoluteRoot, dest, "/E", "/XD", "dist-newstyle", ".wires-verification", "versions", "saves"]
-  (exitCode, out, err) <- readCreateProcessWithExitCode (proc "robocopy" args) ""
+  (exitCode, out, err) <- Cmd.readCreateProcessWithExitCode (Cmd.proc "robocopy" args) ""
   let code = case exitCode of
                ExitSuccess -> 0
                ExitFailure n -> n
@@ -847,7 +841,7 @@ writeProjectTestButtons root package = do
 packageDeclaresCogSuite :: WiresPackageLocation -> IO Bool
 packageDeclaresCogSuite package = do
   cabalFiles <- findImmediateFilesByExtension (packageDir package) ".cabal"
-  texts <- mapM readFile cabalFiles
+  texts <- mapM (\p -> RW.readFileStrict p) cabalFiles
   let suiteHeader = "test-suite " ++ cabalPackageName (packageName package) ++ "-cog"
   return (any (suiteHeader `isInfixOf`) texts)
 
@@ -978,17 +972,12 @@ writeGeneratedFile path body = do
   exists <- doesFileExist path
   if exists
     then do
-      current <- readFileStrict path
+      current <- RW.readFileStrict path
       if current == body
         then return ()
-        else writeFile path body
-    else writeFile path body
+        else RW.writeFileTextAs path body
+    else RW.writeFileTextAs path body
 
-readFileStrict :: FilePath -> IO String
-readFileStrict path =
-  withFile path ReadMode $ \fileHandle -> do
-    text <- hGetContents fileHandle
-    length text `seq` return text
 
 cleanupStalePhaseArtifacts :: FilePath -> String -> [FilePath] -> IO ()
 cleanupStalePhaseArtifacts buttonsDir phase keep = do
@@ -1057,7 +1046,7 @@ loadButtonPlan root package = do
   existing <- filterM doesFileExist candidates
   case existing of
     path:_ -> do
-      text <- readFile path
+      text <- RW.readFileStrict path
       case parseButtonPlan text of
         Right plan -> return plan
         Left message -> error ("invalid button plan " ++ path ++ ": " ++ message)
@@ -1183,7 +1172,7 @@ cabalTestProject root package = do
     Nothing -> return (packageDir package, ExitSuccess)
     Just _ -> do
       let args = ["v2-test", cabalPackageName (packageName package) ++ ":" ++ cabalPackageName (packageName package) ++ "-cog"]
-      code <- withCreateProcess (proc "cabal" args) { cwd = Just (root </> "projects") } waitForCreatedProcess
+      code <- Cmd.withCreateProcess (Cmd.inDirectory (root </> "projects") (Cmd.proc "cabal" args)) waitForCreatedProcess
       return (packageDir package, code)
 
 findHaddockHtmlDir :: FilePath -> String -> IO FilePath
@@ -1258,7 +1247,7 @@ replaceUnderscore char
 
 waitForCreatedProcess :: Maybe Handle -> Maybe Handle -> Maybe Handle -> ProcessHandle -> IO ExitCode
 waitForCreatedProcess _ _ _ processHandle =
-  waitForProcess processHandle
+  Cmd.waitForProcess processHandle
 
 findOneByExtension :: FilePath -> String -> IO (Maybe FilePath)
 findOneByExtension dir extension = do

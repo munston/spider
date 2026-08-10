@@ -2,6 +2,7 @@ module GizmoRuntime.Context where
 
 import GizmoRuntime.Model
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data GadgetContext = GadgetContext
   { contextGizmoName :: GizmoName,
@@ -107,12 +108,7 @@ isInside :: FilePath -> FilePath -> Bool
 isInside root path =
   let r = normalise root
       p = normalise path
-   in p == r || (r ++ "\\") `prefixOf` p || (r ++ "/") `prefixOf` p
-
-prefixOf :: String -> String -> Bool
-prefixOf [] _ = True
-prefixOf _ [] = False
-prefixOf (x : xs) (y : ys) = x == y && prefixOf xs ys
+   in p == r || (r ++ "\\") `RW.prefixOf` p || (r ++ "/") `RW.prefixOf` p
 
 hasParentTraversal :: FilePath -> Bool
 hasParentTraversal path = ".." `elem` splitPathParts path

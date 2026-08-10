@@ -5,6 +5,7 @@ import Control.Monad
 import System.Directory
 import System.Environment
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data SiteProforma = SiteProforma
   { proformaTitle :: String
@@ -49,7 +50,7 @@ loadSiteProforma = do
   located <- locateSiteProforma
   case located of
     Nothing -> pure (Left "site.proforma not found; set LLAMBDA_SITE_PROFORMA or run from cloudflare.wires")
-    Just path -> parseSiteProforma path <$> readFile path
+    Just path -> parseSiteProforma path <$> RW.readFileStrict path
 
 locateSiteProforma :: IO (Maybe FilePath)
 locateSiteProforma = do

@@ -1,6 +1,7 @@
 name: garrage
 depends:
   folders
+  read-write-and-type
 exposes:
   Garrage
   Garrage.Descriptor

@@ -25,6 +25,7 @@ import Folders.Routes
 import qualified Wires.HsParse as HsParse
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data WiresObject =
   WiresObject
@@ -167,7 +168,7 @@ readWireMetadata root = do
   wireFiles <- fmap concat (mapM (listExtension root) rootMetadataExtensions)
   case wireFiles of
     [path] -> do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` return ()
       return (buildWireMetadata path text)
     [] -> return (Left ["missing root stage file (.garrage, .gofur, or .wire)"])
@@ -244,7 +245,7 @@ readWireProject root = do
   if not exists
     then return (Left ["missing projects/wire.project"])
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` return ()
       let packages = parseIndentedList "packages:" text
           bootstrapPackages = parseIndentedList "bootstrap-packages:" text
@@ -281,7 +282,7 @@ readOneDescriptor packageDir extension reader = do
   files <- listExtension packageDir extension
   case files of
     [path] -> do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` return ()
       return (Right (reader path text))
     [] -> return (Left ["missing " ++ extension ++ " descriptor"])
@@ -319,7 +320,7 @@ readRoutesForGoTarget packageDir target = do
   if not exists
     then return (Left ["go-is module missing from source: " ++ moduleName])
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` return ()
       return (parseImplementationRoutes path text)
 
@@ -442,7 +443,7 @@ readHsModules packageDir = do
 
 readHsModule :: FilePath -> IO (Either [String] HsModule)
 readHsModule path = do
-  text <- readFile path
+  text <- RW.readFileStrict path
   length text `seq` return ()
   let parsed = HsParse.parseHsHeader path text
   if null (HsParse.headerShieldingErrors parsed)

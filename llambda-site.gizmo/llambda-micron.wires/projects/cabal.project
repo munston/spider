@@ -13,6 +13,7 @@ packages:
   ..\..\..\machine.gizmo\self.wires\projects\self\wires
   ..\..\..\machine.gizmo\self.wires\projects\self\garrage\src\garrage
   ..\..\..\machine.gizmo\self.wires\projects\self\gofur\src\gofur
+  ..\..\..\machine.gizmo\self.wires\projects\self\read-write-and-type
   ..\..\..\machine.gizmo\gizmos-and-gadgets.wires\projects\gizmo-runtime\src\gizmo-runtime
   ..\..\..\machine.gizmo\gizmos-and-gadgets.wires\projects\operations-hs\src\operations-hs
   ..\..\..\machine.gizmo\gizmos-and-gadgets.wires\projects\accelerator\src\accelerator

@@ -5,8 +5,8 @@ import Control.Monad
 import Data.List
 import System.Directory
 import System.FilePath
-import System.IO
 import Wires.HsParse
+import qualified ReadWriteAndType as RW
 
 maxReportedShieldingErrors :: Int
 maxReportedShieldingErrors = 10
@@ -44,7 +44,7 @@ shieldingScanReport gizmosRoot = do
 
 shieldingHits :: FilePath -> FilePath -> IO [String]
 shieldingHits root path = do
-  text <- readFileLatin1 path
+  text <- RW.readFileLatin1 path
   let parsed = parseHsHeader path text
       rel = normalise (makeRelative root path)
   pure [rel ++ ": " ++ err | err <- headerShieldingErrors parsed]
@@ -70,9 +70,3 @@ walkEntry dir acc entry =
                 isFile <- doesFileExist path
                 pure (if isFile then path : acc else acc)
               else pure acc
-
-readFileLatin1 :: FilePath -> IO String
-readFileLatin1 path = do
-  h <- openFile path ReadMode
-  hSetEncoding h latin1
-  hGetContents h

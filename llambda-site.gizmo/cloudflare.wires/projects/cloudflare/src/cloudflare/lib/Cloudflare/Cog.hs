@@ -4,12 +4,12 @@ import System.Directory
 import System.Environment
 import System.Exit
 import System.FilePath
-import System.Process
-
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 runSiteBehaviorCog :: IO String
 runSiteBehaviorCog = do
   script <- discoverCogScript
-  (code, out, err) <- readProcessWithExitCode "node" [script] ""
+  (code, out, err) <- Cmd.readProcessWithExitCode "node" [script] ""
   case code of
     ExitSuccess -> pure (out ++ err)
     ExitFailure value -> fail ("site behavior gear failed with exit " ++ show value ++ "\n" ++ out ++ err)

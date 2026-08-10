@@ -60,8 +60,8 @@ expose-lib gizmos-and-gadgets accelerator path=gizmos-and-gadgets.wires/projects
 expose-lib gizmos-and-gadgets gizmo-runtime path=gizmos-and-gadgets.wires/projects/gizmo-runtime/src/gizmo-runtime
 expose-lib gizmos-and-gadgets operations-hs path=gizmos-and-gadgets.wires/projects/operations-hs/src/operations-hs
 
-# libs=folders only because no package under gizmos-and-gadgets imports a Wires
-# module; wires is used here as a program, which the bins= list already grants.
+# libs=folders,read-write-and-type: gizmo-runtime and peer packages import
+# ReadWriteAndType for text I/O. wires stays a program (bins=), not a library link.
 junction gizmos-and-gadgets self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 
 # merged from elliot.gizmo
@@ -71,10 +71,9 @@ gadget elliot root=elliot.wires cabal=elliot.wires/projects/elliot/cabal.project
 expose-lib elliot elliot-repl path=elliot.wires/projects/elliot/src/elliot-repl
 expose-lib elliot elliot path=elliot.wires/projects/elliot/src/elliot
 expose-bin elliot elliot path=elliot.wires/bin
-# libs=folders only: Elliot imports no Wires module. It takes gizmo-runtime as a
-# library below so that shipping can clean a staged tree in process rather than
-# spawning the staged copy's executables.
-junction elliot self libs=folders bins=buttons,wires,garrage,gofur,codfish
+# libs=folders,read-write-and-type: Elliot and its robocop path read/write text
+# only through ReadWriteAndType. wires remains a program via bins=.
+junction elliot self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 junction elliot gizmos-and-gadgets libs=gizmo-runtime bins=operations-hs,gizmo-runtime,merlin
 # elliot's library imports Robocop.HsText, Robocop.FileEdit.* and
 # Robocop.ModuleTransfer.*, declared in elliot's package.nut as depends: robocop.
@@ -89,5 +88,5 @@ junction elliot robocop libs=robocop
 gadget robocop root=robocop.wires cabal=robocop.wires/projects/cabal.project
 expose-lib robocop robocop path=robocop.wires/projects/robocop/src/robocop
 expose-bin robocop robocop path=robocop.wires/bin
-junction robocop self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction robocop self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 junction robocop gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin

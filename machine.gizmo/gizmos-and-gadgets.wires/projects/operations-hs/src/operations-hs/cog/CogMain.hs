@@ -4,6 +4,7 @@ module Main where
 import Data.List
 import System.Exit
 import qualified OperationsHost
+import qualified ReadWriteAndType as RW
 
 main :: IO ()
 main = do
@@ -24,5 +25,5 @@ runCase option args predicate = do
   if predicate value
     then return ()
     else do
-      putStrLn ("cog failed for " ++ option ++ ": " ++ value)
+      RW.putStrLn ("cog failed for " ++ option ++ ": " ++ value)
       exitFailure

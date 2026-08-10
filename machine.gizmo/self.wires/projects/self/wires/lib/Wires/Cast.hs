@@ -43,6 +43,7 @@ import qualified Gofur.Codegen as Gofur
 import System.Directory
 import System.FilePath
 import Wires.Object
+import qualified ReadWriteAndType as RW
 
 -- | Compile stage for the whole wires root.
 --
@@ -137,7 +138,7 @@ writeCabalProject object = do
   -- the cast operation bijective with the wire.project canonicalisation
   -- behaviour. Caller should ensure backups if needed.
   createDirectoryIfMissing True (takeDirectory path)
-  writeFile path body
+  RW.writeFileTextAs path body
 
 -- | Write the `.cabal` file for a single package. Before writing the
 -- manifest we remove previously-generated `.cabal` files so that the
@@ -153,9 +154,9 @@ writeCabalPackage object package = do
   let cabalCandidates = filter ((== ".cabal") . takeExtension) entries
   if null cabalCandidates
     then do
-      writeFile (dir </> cabalPackageName name <.> "cabal") (renderCabalPackage package [] [])
+      RW.writeFileTextAs (dir </> cabalPackageName name <.> "cabal") (renderCabalPackage package [] [])
     else do
-      eres <- mapM (\c -> try (readFileStrict (dir </> c)) :: IO (Either SomeException String)) cabalCandidates
+      eres <- mapM (\c -> try (RW.readFileStrict (dir </> c)) :: IO (Either SomeException String)) cabalCandidates
       let paired = zip cabalCandidates eres
           nonGenerated = [c | (c, Right contents) <- paired, not ("generated-by: wires cast" `isInfixOf` contents)]
           unreadable = [c | (c, Left _) <- paired]
@@ -170,7 +171,7 @@ writeCabalPackage object package = do
               finalExeDeps = nub (executableDepends package ++ extraExeDeps)
               finalCogDeps = nub (cogSuiteDepends package ++ extraCogDeps)
           removeGeneratedCabalFiles dir
-          writeFile (dir </> cabalPackageName name <.> "cabal") (renderCabalPackage package finalExeDeps finalCogDeps)
+          RW.writeFileTextAs (dir </> cabalPackageName name <.> "cabal") (renderCabalPackage package finalExeDeps finalCogDeps)
 
 -- | Generate the small runtime sources for a package: the executable
 -- `Main.hs` (which dispatches into the package `go` module) and the
@@ -180,8 +181,8 @@ writeGeneratedPackageSources :: WiresObject -> WiresPackage -> IO ()
 writeGeneratedPackageSources object package = do
   let dir = packageDirectory object package
   prepareGeneratedSourceDirs package dir
-  writeFile (dir </> "exe" </> "Main.hs") (renderMainModule package)
-  writeFile (dir </> cogMainPath package) (renderCogMain object package)
+  RW.writeFileTextAs (dir </> "exe" </> "Main.hs") (renderMainModule package)
+  RW.writeFileTextAs (dir </> cogMainPath package) (renderCogMain object package)
 
 -- | Ensure generated source directories are clean and present. The
 -- function removes stale generated directories and recreates the
@@ -211,16 +212,12 @@ removeGeneratedCabalFiles dir = do
   let cabals = filter ((== ".cabal") . takeExtension) entries
   forM_ cabals $ \entry -> do
     let path = dir </> entry
-    eres <- try (readFileStrict path) :: IO (Either SomeException String)
+    eres <- try (RW.readFileStrict path) :: IO (Either SomeException String)
     case eres of
       Left _ -> return () -- if we can't read it, be conservative and do not remove
       Right contents ->
         when ("generated-by: wires cast" `isInfixOf` contents) (removeFile path)
 
-readFileStrict :: FilePath -> IO String
-readFileStrict path = do
-  contents <- readFile path
-  length contents `seq` return contents
 
 -- | Render a complete Cabal package manifest for `WiresPackage`.
 --

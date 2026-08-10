@@ -5,7 +5,9 @@ import Data.List
 import System.Directory
 import System.Exit
 import System.FilePath
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 main :: IO ()
 main = do
@@ -25,12 +27,12 @@ runCase :: FilePath -> FilePath -> String -> [String] -> (String -> Bool) -> IO 
 runCase _root project option extraArgs predicate = do
   let exe = project </> "bin" </> "googlecloudconsole.exe"
       args = option : extraArgs
-  output <- readProcess exe args ""
+  output <- Cmd.readProcess exe args ""
   let value = read output :: String
   if predicate value
     then return ()
     else do
-      putStrLn ("cog failed for " ++ option ++ ": " ++ value)
+      RW.putStrLn ("cog failed for " ++ option ++ ": " ++ value)
       exitFailure
 
 rootArgument :: String -> FilePath -> [String]

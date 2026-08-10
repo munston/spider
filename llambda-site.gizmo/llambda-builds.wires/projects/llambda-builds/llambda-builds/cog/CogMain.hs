@@ -7,21 +7,22 @@ module Main where
 import Data.List
 import LlambdaBuilds
 import System.Exit
+import qualified ReadWriteAndType as RW
 
 main :: IO ()
 main = do
   mapM_ runVerified verifiedRoutes
-  putStrLn "llambda-builds-cog: ok"
+  RW.putStrLn "llambda-builds-cog: ok"
 
 runVerified :: VerifiedRoute -> IO ()
 runVerified route = do
   value <- go (routeOption route) (routeArgs route)
   let ok = all (`isInfixOf` value) (requiredSnippets (routeOption route))
   if ok
-    then putStrLn ("cog pass: " ++ routeOption route)
+    then RW.putStrLn ("cog pass: " ++ routeOption route)
     else do
-      putStrLn ("cog failed for " ++ routeOption route ++ ":")
-      putStrLn value
+      RW.putStrLn ("cog failed for " ++ routeOption route ++ ":")
+      RW.putStrLn value
       exitFailure
 
 requiredSnippets :: String -> [String]

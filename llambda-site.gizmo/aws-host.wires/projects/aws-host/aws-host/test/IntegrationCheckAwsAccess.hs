@@ -5,12 +5,13 @@ import Control.Exception
 import System.Directory
 import System.Environment
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 main :: IO ()
 main = do
   maybeConfigPath <- lookupEnv "AWS_HOST_CONFIG"
   configPath <- resolveConfigPath maybeConfigPath
-  putStrLn ("AWS shim config path: " ++ configPath)
+  RW.putStrLn ("AWS shim config path: " ++ configPath)
   env <- loadAwsEnv configPath
   maybeImageId <- lookupEnv "AWS_HOST_AMI"
   instanceType <- maybe "t3.nano" id <$> lookupEnv "AWS_HOST_INSTANCE_TYPE"
@@ -19,28 +20,28 @@ main = do
   hostName <- maybe "aws-host-proof" id <$> lookupEnv "AWS_HOST_NAME"
   keepRunning <- maybe False isTruthy <$> lookupEnv "AWS_HOST_KEEP_RUNNING"
   imageId <- maybe (resolveDefaultAmi env) pure maybeImageId
-  putStrLn ("launch AMI: " ++ imageId)
+  RW.putStrLn ("launch AMI: " ++ imageId)
   securityGroup <- ensureSecurityGroup env securityGroupName
   _ <- allowTcp env securityGroup (tcpPort 22)
   _ <- ensureKey env keyName
   if keepRunning
     then do
       host <- createHost env (mkHostSpec hostName imageId instanceType securityGroupName keyName)
-      putStrLn ("created host: " ++ show host)
+      RW.putStrLn ("created host: " ++ show host)
       status <- describeHost env host
-      putStrLn ("host status: " ++ show status)
+      RW.putStrLn ("host status: " ++ show status)
       address <- hostPublicAddress env host
-      putStrLn ("host address: " ++ address)
-      putStrLn "keeping instance running"
+      RW.putStrLn ("host address: " ++ address)
+      RW.putStrLn "keeping instance running"
     else bracket
       (createHost env (mkHostSpec hostName imageId instanceType securityGroupName keyName))
       (terminateHost env)
       (\host -> do
-        putStrLn ("created host: " ++ show host)
+        RW.putStrLn ("created host: " ++ show host)
         status <- describeHost env host
-        putStrLn ("host status: " ++ show status)
+        RW.putStrLn ("host status: " ++ show status)
         address <- hostPublicAddress env host
-        putStrLn ("host address: " ++ address)
+        RW.putStrLn ("host address: " ++ address)
       )
 
 resolveConfigPath :: Maybe FilePath -> IO FilePath
@@ -69,7 +70,7 @@ writeFallbackConfig = do
         , "  \"region\": " ++ show regionName
         , "}"
         ]
-  writeFile configPath configText
+  RW.writeFileTextAs configPath configText
   pure configPath
 
 isTruthy :: String -> Bool

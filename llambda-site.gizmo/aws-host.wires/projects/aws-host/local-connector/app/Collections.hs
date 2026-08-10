@@ -20,6 +20,7 @@ import Data.Char
 import Data.List
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data Collection = Collection
   { collectionId :: String,
@@ -95,7 +96,7 @@ readCollections = do
   if not present
     then pure []
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` pure ()
       pure [c | line <- lines text, Just c <- [decodeLine line]]
 
@@ -108,7 +109,7 @@ writeCollections :: [Collection] -> IO ()
 writeCollections entries = do
   path <- collectionsPath
   createDirectoryIfMissing True (takeDirectory path)
-  writeFile path (unlines [BL.unpack (encode c) | c <- entries])
+  RW.writeFileTextAs path (unlines [BL.unpack (encode c) | c <- entries])
 
 renderCollections :: [Collection] -> String
 renderCollections [] = "No collections registered.\n"

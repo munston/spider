@@ -6,6 +6,7 @@ import System.FilePath
 import System.IO
 import System.Info
 import Garrage.Verification
+import qualified ReadWriteAndType as RW
 
 -- | Path to the stage install stamp under the root `.wires-verification`.
 wiresStageStampFile :: FilePath -> FilePath -> FilePath -> FilePath
@@ -19,7 +20,7 @@ wiresTestStampFile :: FilePath -> FilePath -> FilePath
 wiresTestStampFile root packageRelative = wiresStageStampFile root packageRelative "test.stamp"
 
 readWiresStampLine :: FilePath -> IO String
-readWiresStampLine path = withFile path ReadMode hGetLine
+readWiresStampLine path = RW.readFileFirstLine path
 
 -- | Determine whether the recorded Wires install-stage stamp matches the
 -- current project fingerprint. This mirrors the idempotency check used by
@@ -51,7 +52,7 @@ recordWiresStage root packageRelative stampName = do
   fingerprint <- computeProjectStageFingerprint root packageRelative stampName
   let stampFile = wiresStageStampFile root packageRelative stampName
   createDirectoryIfMissing True (takeDirectory stampFile)
-  writeFile stampFile (fingerprint ++ "\n")
+  RW.writeFileTextAs stampFile (fingerprint ++ "\n")
   return
     ( stageLine
         "gofur"

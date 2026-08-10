@@ -11,6 +11,7 @@ import Robocop.ModuleTransfer.Build
 import System.Directory
 import System.FilePath
 import System.IO
+import qualified ReadWriteAndType as RW
 
 elliotReadHs :: FilePath -> FilePath -> IO String
 elliotReadHs repoRoot rel = do
@@ -168,16 +169,13 @@ findSubstring needle haystack = go 0
       | otherwise = go (idx + 1)
 
 submitJson :: (FilePath -> IO String) -> String -> IO String
-submitJson submitFn json = do
-  tempDir <- getTemporaryDirectory
-  (path, handle) <- openTempFile tempDir "elliot-hs-submit-"
-  hPutStr handle json
-  hClose handle
-  attempt <- try (submitFn path) :: IO (Either SomeException String)
-  removeFile path
-  case attempt of
-    Left err -> pure ("hs-submit failed: " ++ show err)
-    Right out -> pure ("hs-submit: ok\n" ++ out)
+submitJson submitFn json =
+  RW.withTempFilePath "elliot-hs-submit-" $ \path -> do
+    RW.writeFileTextAs path json
+    attempt <- try (submitFn path) :: IO (Either SomeException String)
+    case attempt of
+      Left err -> pure ("hs-submit failed: " ++ show err)
+      Right out -> pure ("hs-submit: ok\n" ++ out)
 
 renderReadReport :: FilePath -> String -> String
 renderReadReport rel text =

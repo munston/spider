@@ -8,8 +8,8 @@ import System.Directory
 import System.Exit
 import System.FilePath
 import System.Info
-import System.Process
-
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 -- A gadget's onepush is a built-in operation derived from the gadget's identity
 -- as a .wires root, not an exposed program borrowed across a junction. It lives
 -- at the gadget root as onepush.bat / onepush.cmd / onepush.sh. This module only
@@ -130,14 +130,14 @@ runGadgetScript script workdir args = do
   -- Both paths must be absolute before the process starts. cwd is switched to
   -- the gadget root, so a script path that was resolved relative to the caller's
   -- directory stops resolving the moment the switch happens, and Windows reports
-  -- only "The system cannot find the path specified." That made every endpoint
+  -- only "The Cmd.system cannot find the path specified." That made every endpoint
   -- unreachable whenever the authority was passed as a relative path.
   absScript <- makeAbsolute script
   absWorkdir <- makeAbsolute workdir
   let spec = case map toLower (takeExtension absScript) of
-        ".bat" -> proc "cmd" (["/c", absScript] ++ args)
-        ".cmd" -> proc "cmd" (["/c", absScript] ++ args)
-        ".sh" -> proc "sh" (absScript : args)
-        _ -> proc absScript args
-  (_, _, _, ph) <- createProcess spec {cwd = Just absWorkdir}
-  waitForProcess ph
+        ".bat" -> Cmd.proc "cmd" (["/c", absScript] ++ args)
+        ".cmd" -> Cmd.proc "cmd" (["/c", absScript] ++ args)
+        ".sh" -> Cmd.proc "sh" (absScript : args)
+        _ -> Cmd.proc absScript args
+  (_, _, _, ph) <- Cmd.createProcess (Cmd.inDirectory absWorkdir spec)
+  Cmd.waitForProcess ph

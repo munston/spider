@@ -4,6 +4,7 @@ import Control.Monad
 import Data.List
 import Folders.Routes
 import Folders.StageLine
+import qualified ReadWriteAndType as RW
 import System.Directory
 import System.FilePath
 import System.IO
@@ -104,7 +105,7 @@ isDocumentationCurrent root packageRelative = do
   if not exists
     then return False
     else do
-      recorded <- withFile stampFile ReadMode hGetLine
+      recorded <- RW.readFileFirstLine stampFile
       return (recorded == current)
 
 removeDocumentSkips :: FilePath -> IO ()

@@ -26,7 +26,9 @@ import System.Environment
 import System.Exit
 import System.FilePath
 import System.IO
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 port :: ServiceName
 port = "48731"
@@ -78,7 +80,7 @@ dispatch ["interaction-key", "set", interaction, seed] = setInteractionKey inter
 dispatch ["interaction-key", "show", interaction] = showInteractionKey interaction
 dispatch ["signed-messages"] = SignedMessages.readPendingMessages >>= BL.putStr . encode
 dispatch ["inbox"] = printInbox
-dispatch ["inbox", "clear"] = Inbox.clearMessages >> putStrLn "inbox cleared"
+dispatch ["inbox", "clear"] = Inbox.clearMessages >> RW.putStrLn "inbox cleared"
 -- Registering a collection is a local act at the console. A downloaded envelope
 -- names a collection symbolically and can only ever reach a root that someone
 -- sitting at this machine put on the allowlist first.
@@ -91,7 +93,7 @@ dispatch ["collection", "resolve", theId] = resolveCollectionId theId
 -- llambda interaction; the connector itself never talks to llambda.
 dispatch ["land", theId, gizmo, gadget, agent, patch] = landHere theId gizmo gadget agent patch
 dispatch ["results"] = printResults
-dispatch ["results", "clear"] = Landing.clearResults >> putStrLn "results cleared"
+dispatch ["results", "clear"] = Landing.clearResults >> RW.putStrLn "results cleared"
 dispatch _ = fail usage
 
 usage :: String
@@ -129,13 +131,13 @@ landHere theId gizmo gadget agent patch = do
     Right root -> do
       absolutePatch <- makeAbsolute patch
       entry <- Landing.landPatch theId root gizmo gadget agent absolutePatch
-      putStrLn (Landing.renderResult entry)
+      RW.putStrLn (Landing.renderResult entry)
 
 printResults :: IO ()
-printResults = Landing.readResults >>= putStr . Landing.renderResults
+printResults = Landing.readResults >>= RW.putStr . Landing.renderResults
 
 printCollections :: IO ()
-printCollections = Collections.readCollections >>= putStr . Collections.renderCollections
+printCollections = Collections.readCollections >>= RW.putStr . Collections.renderCollections
 
 addCollection :: String -> FilePath -> IO ()
 addCollection theId path = do
@@ -143,12 +145,12 @@ addCollection theId path = do
   case outcome of
     Left problem -> fail problem
     Right entry ->
-      putStrLn ("registered " ++ Collections.collectionId entry ++ " -> " ++ Collections.collectionRoot entry)
+      RW.putStrLn ("registered " ++ Collections.collectionId entry ++ " -> " ++ Collections.collectionRoot entry)
 
 removeCollection :: String -> IO ()
 removeCollection theId = do
   removed <- Collections.forgetCollection theId
-  putStrLn (if removed then "removed " ++ theId else "no collection registered as: " ++ theId)
+  RW.putStrLn (if removed then "removed " ++ theId else "no collection registered as: " ++ theId)
 
 -- | Resolve a symbolic id the way a landing would, and show the result.
 resolveCollectionId :: String -> IO ()
@@ -156,7 +158,7 @@ resolveCollectionId theId = do
   outcome <- Collections.resolveCollection theId
   case outcome of
     Left problem -> fail problem
-    Right root -> putStrLn root
+    Right root -> RW.putStrLn root
 
 -- | Leave a message and confirm what was stored.
 leaveLocalMessage :: String -> IO ()
@@ -164,7 +166,7 @@ leaveLocalMessage text = do
   outcome <- SignedMessages.leaveActiveMessage "local-message" text
   case outcome of
     Left problem -> fail problem
-    Right entry -> putStrLn ("left signed message " ++ show (SignedMessages.signedMessageId entry) ++ " for interaction " ++ SignedMessages.signedMessageInteraction entry)
+    Right entry -> RW.putStrLn ("left signed message " ++ show (SignedMessages.signedMessageId entry) ++ " for interaction " ++ SignedMessages.signedMessageInteraction entry)
 
 -- | Publish one document to the mirror as a single signed message.
 --
@@ -181,14 +183,14 @@ leaveInstructional :: FilePath -> IO ()
 leaveInstructional file = do
   present <- doesFileExist file
   unless present (fail ("no such instructional: " ++ file))
-  text <- readFile file
+  text <- RW.readFileStrict file
   length text `seq` pure ()
   when (null (trim text)) (fail ("instructional is empty: " ++ file))
   outcome <- SignedMessages.leaveActiveMessage (instructionalKind file) text
   case outcome of
     Left problem -> fail problem
     Right entry ->
-      putStrLn
+      RW.putStrLn
         ( "left instructional "
             ++ show (SignedMessages.signedMessageId entry)
             ++ " as "
@@ -215,13 +217,13 @@ showInteractionKey interaction = ConnectorIdentity.identityFor interaction >>= p
 printIdentityOutcome :: Either String ConnectorIdentity.Identity -> IO ()
 printIdentityOutcome (Left problem) = fail problem
 printIdentityOutcome (Right identity) = do
-  putStrLn ("interaction_id=" ++ ConnectorIdentity.identityInteraction identity)
-  putStrLn ("public_key=" ++ ConnectorIdentity.publicKeyText identity)
+  RW.putStrLn ("interaction_id=" ++ ConnectorIdentity.identityInteraction identity)
+  RW.putStrLn ("public_key=" ++ ConnectorIdentity.publicKeyText identity)
 
 printInbox :: IO ()
 printInbox = do
   messages <- Inbox.readMessages
-  putStr (InboxMcp.renderMessages messages)
+  RW.putStr (InboxMcp.renderMessages messages)
 
 replCommands :: [String]
 replCommands = ["help", "providers", "status", "serve", "collections", "collection", "results", "interaction-key", "message", "instructional", "inbox", "discover", "await", "clean", "nemotron", "openai", "anthropic", "gemini", "mistral", "groq", "cohere", "deepseek", "xai", "grok", "cerebras", "github", "openrouter", "cloudflare", "workers-ai", "ollama", "quit", "exit"]
@@ -231,14 +233,14 @@ replCommands = ["help", "providers", "status", "serve", "collections", "collecti
 -- invisible to chat.html's GET /health check.
 serveWithConsole :: DownloadWatcher.DownloadManager -> IO ()
 serveWithConsole manager = do
-  putStrLn "llambda local connector"
-  putStrLn ("Starting HTTP listener on http://127.0.0.1:" ++ port ++ " ...")
+  RW.putStrLn "llambda local connector"
+  RW.putStrLn ("Starting HTTP listener on http://127.0.0.1:" ++ port ++ " ...")
   listener <- forkIO (serveGuarded manager)
   -- Give the bind a moment so a port conflict is printed before the prompt.
   threadDelay 200000
-  putStrLn "If the site still cannot connect: keep this window open, then click Check again."
-  putStrLn "Type await to wait for a downloaded patch, discover to process JSON already in Downloads, or message TEXT to talk directly to the GPT inbox."
-  putStrLn "Configure keys with a provider name (e.g. nemotron). Type help or quit."
+  RW.putStrLn "If the site still cannot connect: keep this window open, then click Check again."
+  RW.putStrLn "Type await to wait for a downloaded patch, discover to process JSON already in Downloads, or message TEXT to talk directly to the GPT inbox."
+  RW.putStrLn "Configure keys with a provider name (e.g. nemotron). Type help or quit."
   repl manager
   killThread listener
 
@@ -248,22 +250,22 @@ serveGuarded manager = do
   case outcome of
     Left err -> do
       let msg = "LISTENER FAILED: " ++ show err
-      putStrLn msg
-      hPutStrLn stderr msg
-      putStrLn "Is another connector already using port 48731? Close it or reboot, then retry."
+      RW.putStrLn msg
+      RW.putStrLnErr msg
+      RW.putStrLn "Is another connector already using port 48731? Close it or reboot, then retry."
     Right () -> pure ()
 
 repl :: DownloadWatcher.DownloadManager -> IO ()
 repl manager = do
-  oldInput <- hGetBuffering stdin
-  oldOutput <- hGetBuffering stdout
-  hSetBuffering stdin NoBuffering
-  hSetBuffering stdout NoBuffering
-  putStrLn ("Website probes: http://127.0.0.1:" ++ port ++ "/health")
-  putStrLn "Type await, discover, message TEXT, providers, status, help, or quit."
+  oldInput <- RW.hGetBuffering RW.stdin
+  oldOutput <- RW.hGetBuffering RW.stdout
+  RW.hSetBuffering RW.stdin RW.NoBuffering
+  RW.hSetBuffering RW.stdout RW.NoBuffering
+  RW.putStrLn ("Website probes: http://127.0.0.1:" ++ port ++ "/health")
+  RW.putStrLn "Type await, discover, message TEXT, providers, status, help, or quit."
   replLoop manager
-  hSetBuffering stdin oldInput
-  hSetBuffering stdout oldOutput
+  RW.hSetBuffering RW.stdin oldInput
+  RW.hSetBuffering RW.stdout oldOutput
 
 replLoop :: DownloadWatcher.DownloadManager -> IO ()
 replLoop manager = do
@@ -273,17 +275,17 @@ replLoop manager = do
     ["help"] -> replHelp >> replLoop manager
     ["providers"] -> listProviders >> replLoop manager
     ["status"] -> printStatus >> replLoop manager
-    ["serve"] -> putStrLn ("already listening on http://127.0.0.1:" ++ port) >> replLoop manager
+    ["serve"] -> RW.putStrLn ("already listening on http://127.0.0.1:" ++ port) >> replLoop manager
     ["inbox"] -> printInbox >> replLoop manager
-    ["inbox", "clear"] -> Inbox.clearMessages >> putStrLn "inbox cleared" >> replLoop manager
+    ["inbox", "clear"] -> Inbox.clearMessages >> RW.putStrLn "inbox cleared" >> replLoop manager
     ["collections"] -> printCollections >> replLoop manager
     ["collection", "add", theId, path] -> addCollection theId path >> replLoop manager
     ["collection", "remove", theId] -> removeCollection theId >> replLoop manager
     ["collection", "resolve", theId] -> resolveCollectionId theId >> replLoop manager
     ["results"] -> printResults >> replLoop manager
-    ["results", "clear"] -> Landing.clearResults >> putStrLn "results cleared" >> replLoop manager
+    ["results", "clear"] -> Landing.clearResults >> RW.putStrLn "results cleared" >> replLoop manager
     ["discover"] -> DownloadWatcher.discoverDownloads manager >>= printDownloadAction "discovered and handled" >> replLoop manager
-    ["await"] -> putStrLn "Waiting for a new or changed .json patch in Downloads..." >> DownloadWatcher.awaitDownloads manager >>= printDownloadAction "received and handled" >> replLoop manager
+    ["await"] -> RW.putStrLn "Waiting for a new or changed .json patch in Downloads..." >> DownloadWatcher.awaitDownloads manager >>= printDownloadAction "received and handled" >> replLoop manager
     ["clean"] -> DownloadWatcher.cleanDownloads manager >>= printDownloadAction "removed" >> replLoop manager
     ["interaction-key", "generate", interaction] -> generateInteractionKey interaction >> replLoop manager
     ["interaction-key", "set", interaction] -> do
@@ -294,16 +296,16 @@ replLoop manager = do
     -- Take the message from the raw line, not from `words`, so spacing inside
     -- the text survives the round trip to the agent that reads it.
     ("message" : _ : _) -> leaveLocalMessage (dropCommandWord line) >> replLoop manager
-    ["quit"] -> putStrLn "bye"
-    ["exit"] -> putStrLn "bye"
+    ["quit"] -> RW.putStrLn "bye"
+    ["exit"] -> RW.putStrLn "bye"
     [provider] | isProviderName provider -> configureProviderInteractive provider >> replLoop manager
-    cmd : _ -> putStrLn ("unknown command: " ++ cmd) >> replLoop manager
+    cmd : _ -> RW.putStrLn ("unknown command: " ++ cmd) >> replLoop manager
 
 printDownloadAction :: String -> [FilePath] -> IO ()
 printDownloadAction action paths =
   if null paths
-    then putStrLn "No .json patch files found in Downloads."
-    else putStrLn (action ++ " " ++ show (length paths) ++ " file(s): " ++ intercalate ", " (map takeFileName paths))
+    then RW.putStrLn "No .json patch files found in Downloads."
+    else RW.putStrLn (action ++ " " ++ show (length paths) ++ " file(s): " ++ intercalate ", " (map takeFileName paths))
 
 -- | Everything after the first word of a REPL line, with its spacing intact.
 dropCommandWord :: String -> String
@@ -311,50 +313,50 @@ dropCommandWord = dropWhile (== ' ') . dropWhile (/= ' ') . dropWhile (== ' ')
 
 replHelp :: IO ()
 replHelp = do
-  putStrLn "providers  list BYOK providers"
-  putStrLn "<provider> set a provider key, for example nemotron or openai"
-  putStrLn "status     show connector status"
-  putStrLn "collections list registered local collections"
-  putStrLn "collection add ID PATH / remove ID / resolve ID"
-  putStrLn "interaction-key generate ID / set ID / show ID"
-  putStrLn "message TEXT  send a signed message directly to the active GPT interaction inbox"
-  putStrLn "discover   process .json patch envelopes already in Downloads"
-  putStrLn "await      wait for the next new or changed .json patch in Downloads"
-  putStrLn "clean      remove only .json files directly inside Downloads"
-  putStrLn "results    show landing and compilation reports"
-  putStrLn "quit       close the launcher"
+  RW.putStrLn "providers  list BYOK providers"
+  RW.putStrLn "<provider> set a provider key, for example nemotron or openai"
+  RW.putStrLn "status     show connector status"
+  RW.putStrLn "collections list registered local collections"
+  RW.putStrLn "collection add ID PATH / remove ID / resolve ID"
+  RW.putStrLn "interaction-key generate ID / set ID / show ID"
+  RW.putStrLn "message TEXT  send a signed message directly to the active GPT interaction inbox"
+  RW.putStrLn "discover   process .json patch envelopes already in Downloads"
+  RW.putStrLn "await      wait for the next new or changed .json patch in Downloads"
+  RW.putStrLn "clean      remove only .json files directly inside Downloads"
+  RW.putStrLn "results    show landing and compilation reports"
+  RW.putStrLn "quit       close the launcher"
 
 listProviders :: IO ()
 listProviders = do
   active <- activeProvider
   configured <- configuredProviders
-  mapM_ (putStrLn . renderProvider active configured) (knownProviders configured)
+  mapM_ (RW.putStrLn . renderProvider active configured) (knownProviders configured)
 
 printStatus :: IO ()
 printStatus = do
   healthValue >>= BL.putStr . encode
-  putStrLn ""
+  RW.putStrLn ""
 
 configureProviderInteractive :: String -> IO ()
 configureProviderInteractive provider = do
   if normaliseProvider provider == "ollama"
-    then activateProvider provider >> putStrLn "ollama selected for llambda local connector"
+    then activateProvider provider >> RW.putStrLn "ollama selected for llambda local connector"
     else do
       key <- readSecretLine (provider ++ " API key: ")
       if null (trim key)
-        then putStrLn (provider ++ " key unchanged.")
+        then RW.putStrLn (provider ++ " key unchanged.")
         else do
           configureProvider provider key
           configureProviderExtras provider
 
 readReplLine :: String -> IO String
 readReplLine prompt = do
-  putStr prompt
-  hFlush stdout
+  RW.putStr prompt
+  RW.hFlushStdout
   go []
   where
     go chars = do
-      input <- try getChar :: IO (Either SomeException Char)
+      input <- try RW.getChar :: IO (Either SomeException Char)
       case input of
         Left _ -> end (reverse "quit")
         Right c -> case c of
@@ -364,11 +366,11 @@ readReplLine prompt = do
           '\b' -> backspace chars >>= go
           '\DEL' -> backspace chars >>= go
           _ -> do
-            putChar c
-            hFlush stdout
+            RW.putChar c
+            RW.hFlushStdout
             go (c : chars)
     end chars = do
-      putStrLn ""
+      RW.putStrLn ""
       pure (reverse chars)
 
 complete :: String -> IO String
@@ -378,34 +380,34 @@ complete reversed = do
   case matches of
     [match] | length match > length current -> do
       let suffix = drop (length current) match
-      putStr suffix
-      hFlush stdout
+      RW.putStr suffix
+      RW.hFlushStdout
       pure (reverse match)
     [] -> pure reversed
     _ -> do
-      putStrLn ""
-      putStrLn (unwords matches)
-      putStr "llambda> "
-      putStr current
-      hFlush stdout
+      RW.putStrLn ""
+      RW.putStrLn (unwords matches)
+      RW.putStr "llambda> "
+      RW.putStr current
+      RW.hFlushStdout
       pure reversed
 
 backspace :: String -> IO String
 backspace [] = pure []
 backspace (_ : rest) = do
-  putStr "\b \b"
-  hFlush stdout
+  RW.putStr "\b \b"
+  RW.hFlushStdout
   pure rest
 
 readSecretLine :: String -> IO String
 readSecretLine prompt = do
   oldEcho <- hGetEcho stdin
-  putStr prompt
-  hFlush stdout
+  RW.putStr prompt
+  RW.hFlushStdout
   hSetEcho stdin False
-  line <- getLine
+  line <- RW.getLine
   hSetEcho stdin oldEcho
-  putStrLn ""
+  RW.putStrLn ""
   pure line
 
 configureArgs :: [String] -> Maybe (String, String)
@@ -431,19 +433,19 @@ configureProvider rawProvider key = do
   providerDir <- providerDirectory
   createDirectoryIfMissing True dir
   createDirectoryIfMissing True providerDir
-  writeFile (providerKeyPath providerDir provider) (key ++ "\n")
-  writeFile (activeProviderPath dir) (provider ++ "\n")
+  RW.writeFileTextAs (providerKeyPath providerDir provider) (key ++ "\n")
+  RW.writeFileTextAs (activeProviderPath dir) (provider ++ "\n")
   if provider == "nemotron"
-    then writeFile (dir </> "nvidia-api-key.local.txt") (key ++ "\n")
+    then RW.writeFileTextAs (dir </> "nvidia-api-key.local.txt") (key ++ "\n")
     else pure ()
-  putStrLn (provider ++ " API key configured for llambda local connector")
+  RW.putStrLn (provider ++ " API key configured for llambda local connector")
 
 activateProvider :: String -> IO ()
 activateProvider rawProvider = do
   let provider = canonicalProviderName rawProvider
   dir <- configDirectory
   createDirectoryIfMissing True dir
-  writeFile (activeProviderPath dir) (provider ++ "\n")
+  RW.writeFileTextAs (activeProviderPath dir) (provider ++ "\n")
 
 configureProviderExtras :: String -> IO ()
 configureProviderExtras rawProvider =
@@ -460,27 +462,27 @@ promptProviderSetting provider setting prompt = do
 
 readSettingLine :: String -> IO String
 readSettingLine prompt = do
-  putStr prompt
-  hFlush stdout
-  getLine
+  RW.putStr prompt
+  RW.hFlushStdout
+  RW.getLine
 
 writeProviderSetting :: String -> String -> String -> IO ()
 writeProviderSetting rawProvider setting value = do
   providerDir <- providerDirectory
   createDirectoryIfMissing True providerDir
-  writeFile (providerDir </> normaliseProvider rawProvider ++ "." ++ setting) (value ++ "\n")
+  RW.writeFileTextAs (providerDir </> normaliseProvider rawProvider ++ "." ++ setting) (value ++ "\n")
 
 serve :: DownloadWatcher.DownloadManager -> IO ()
 serve manager = withSocketsDo $ do
   void (forkIO (DownloadWatcher.watchDownloads manager))
   addr <- resolve
   bracketSocket addr $ \sock -> do
-    putStrLn "llambda local connector HTTP server"
-    putStrLn "listening on http://127.0.0.1:48731"
-    putStrLn "Keep this window open while using chat/monitor on llambda.net."
-    putStrLn "The site checks GET /health on this port."
-    putStrLn "For interactive API key setup: llambda-local-connector repl"
-    putStrLn "Press Ctrl+C to stop."
+    RW.putStrLn "llambda local connector HTTP server"
+    RW.putStrLn "listening on http://127.0.0.1:48731"
+    RW.putStrLn "Keep this window open while using chat/monitor on llambda.net."
+    RW.putStrLn "The site checks GET /health on this port."
+    RW.putStrLn "For interactive API key setup: llambda-local-connector repl"
+    RW.putStrLn "Press Ctrl+C to stop."
     forever $ do
       (conn, _) <- accept sock
       void $ forkFinally (handleConnection conn) (const (close conn))
@@ -731,8 +733,8 @@ runAtlasCommand args = do
     Just atlasExe -> do
       outcome <-
         try
-          ( readCreateProcessWithExitCode
-              ((proc atlasExe args) {cwd = Just (takeDirectory atlasExe)})
+          ( Cmd.readCreateProcessWithExitCode
+              (Cmd.inDirectory (takeDirectory atlasExe) (Cmd.proc atlasExe args))
               ""
           ) ::
           IO (Either SomeException (ExitCode, String, String))
@@ -858,7 +860,7 @@ activeProvider = do
   exists <- doesFileExist path
   if exists
     then do
-      raw <- readFile path
+      raw <- RW.readFileStrict path
       pure (canonicalProviderName (trim raw))
     else pure "nemotron"
 

@@ -4,6 +4,7 @@ import System.Directory
 import System.FilePath
 import qualified Garrage.Descriptor as Descriptor
 import Wires.Object
+import qualified ReadWriteAndType as RW
 
 compactRootToGofur :: FilePath -> IO String
 compactRootToGofur root = do
@@ -46,7 +47,7 @@ writeRootStageFile metadata extension = do
       target = root </> wireName metadata <.> dropWhile (== '.') extension
   existing <- fmap concat (mapM (listExtension root) rootMetadataExtensions)
   mapM_ removeFile existing
-  writeFile target (renderRootMetadata metadata)
+  RW.writeFileTextAs target (renderRootMetadata metadata)
 
 renderRootMetadata :: WireMetadata -> String
 renderRootMetadata metadata =

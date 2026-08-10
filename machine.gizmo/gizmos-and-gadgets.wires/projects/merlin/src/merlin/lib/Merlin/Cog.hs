@@ -12,8 +12,8 @@ import Merlin.Types
 import System.Directory
 import System.Exit
 import System.FilePath
-import System.Process
-
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 cogMerlinSelfTest :: IO String
 cogMerlinSelfTest = do
   let text = renderReport (Report "." 0 [])
@@ -110,7 +110,7 @@ cogShieldingContractLive = do
             "wires: missing"
           ]
     Just wiresExe -> do
-      (code, out, err) <- readProcessWithExitCode wiresExe ["--shielding-contract"] ""
+      (code, out, err) <- Cmd.readProcessWithExitCode wiresExe ["--shielding-contract"] ""
       let trimmed = trim (out ++ err)
           ok = code == ExitSuccess && all isSpace trimmed
       pure $
@@ -141,7 +141,7 @@ cogShieldingScanGizmos = do
             "wires: missing"
           ]
     (Just root, Just wiresExe) -> do
-      (code, out, err) <- readProcessWithExitCode wiresExe ["--shielding-scan", root] ""
+      (code, out, err) <- Cmd.readProcessWithExitCode wiresExe ["--shielding-scan", root] ""
       let trimmed = trim (out ++ err)
           ok = code == ExitSuccess && all isSpace trimmed
       pure $

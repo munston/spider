@@ -28,7 +28,9 @@ import qualified GizmoRuntime
 import System.Directory
 import System.Exit
 import System.FilePath
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
+import qualified ReadWriteAndType as RW
 
 -- | Repository state that is not source and must not reach the archive.
 --
@@ -95,7 +97,7 @@ ship extraStrip root maybeOut = do
 
 shipStaged :: [FilePath] -> FilePath -> String -> FilePath -> FilePath -> FilePath -> FilePath -> IO ()
 shipStaged extraStrip absoluteRoot name copy stage archive part = do
-  putStrLn "ship: copy source tree"
+  RW.putStrLn "ship: copy source tree"
   copyTree [name ++ ".tar.gz", name ++ ".tar.gz.part"] copyExcludedDirs absoluteRoot copy
 
   cleanStagedGizmos copy
@@ -110,7 +112,7 @@ shipStaged extraStrip absoluteRoot name copy stage archive part = do
 
   safeRemoveFile part
 
-  putStrLn "ship: create archive"
+  RW.putStrLn "ship: create archive"
   runTool "tar" ["-C", stage, "-czf", part, name]
   renameFile part archive
 
@@ -141,7 +143,7 @@ copyTree excludedFiles excludedDirs source destination = do
 -- | Clean every gadget declared by every authority in the staged copy.
 cleanStagedGizmos :: FilePath -> IO ()
 cleanStagedGizmos copy = do
-  putStrLn "ship: clean staged gizmos"
+  RW.putStrLn "ship: clean staged gizmos"
   entries <- listDirectory copy
   forM_ (sort entries) $ \entry ->
     when (takeExtension entry == ".gizmo") $ do
@@ -150,14 +152,14 @@ cleanStagedGizmos copy = do
       when present $ do
         gadgets <- declaredGadgets authority
         forM_ gadgets $ \gadget -> do
-          putStrLn ("  clean: " ++ entry ++ " gadget " ++ gadget)
+          RW.putStrLn ("  clean: " ++ entry ++ " gadget " ++ gadget)
           report <- GizmoRuntime.cleanGadget authority gadget
-          putStr (indentReport report)
+          RW.putStr (indentReport report)
 
 -- | The gadget names an authority declares, in declaration order.
 declaredGadgets :: FilePath -> IO [String]
 declaredGadgets authority = do
-  text <- readFile authority
+  text <- RW.readFileStrict authority
   length text `seq` pure ()
   pure [gadget | line <- lines text, Just gadget <- [gadgetOnLine line]]
 
@@ -168,7 +170,7 @@ gadgetOnLine line = case words line of
 
 restoreBootstrapTools :: FilePath -> FilePath -> IO ()
 restoreBootstrapTools absoluteRoot copy = do
-  putStrLn "ship: restore portable bootstrap tools"
+  RW.putStrLn "ship: restore portable bootstrap tools"
   forM_ bootstrapFiles $ \relative -> do
     requireFile ("missing bootstrap tool " ++ relative) (absoluteRoot </> relative)
     createDirectoryIfMissing True (takeDirectory (copy </> relative))
@@ -190,7 +192,7 @@ removeStaged :: FilePath -> FilePath -> IO ()
 removeStaged copy path = do
   present <- doesDirectoryExist path
   when present $ do
-    putStrLn ("ship: remove directory " ++ makeRelative copy path)
+    RW.putStrLn ("ship: remove directory " ++ makeRelative copy path)
     removeDirectoryRecursive path
 
 requireFile :: String -> FilePath -> IO ()
@@ -223,7 +225,7 @@ indentReport = unlines . map ("    " ++) . lines
 
 runTool :: FilePath -> [String] -> IO ()
 runTool program args = do
-  code <- withCreateProcess (proc program args) (\_ _ _ handle -> waitForProcess handle)
+  code <- Cmd.withCreateProcess (Cmd.proc program args) (\_ _ _ handle -> Cmd.waitForProcess handle)
   case code of
     ExitSuccess -> pure ()
     ExitFailure rc -> fail (takeFileName program ++ " failed with exit code " ++ show rc)

@@ -1,8 +1,8 @@
 module SshAccessInterface where
 
 import System.Exit
-import System.Process
-
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 data SshSession =
   SshSession
     { sshHostAddress :: String
@@ -59,7 +59,7 @@ remoteTarget session remotePath = remoteLogin session ++ ":" ++ remotePath
 
 runChecked :: FilePath -> [String] -> IO String
 runChecked command args = do
-  (exitCode, stdoutText, stderrText) <- readProcessWithExitCode command args ""
+  (exitCode, stdoutText, stderrText) <- Cmd.readProcessWithExitCode command args ""
   case exitCode of
     ExitSuccess -> pure stdoutText
     ExitFailure code ->

@@ -4,6 +4,7 @@ import Robocop.FileEdit.Path
 import Elliot.HsContract
 import Robocop.ModuleTransfer.Build
 import Elliot.UnifiedDiff
+import qualified ReadWriteAndType as RW
 
 -- Isolated academy copies are not Forks branches. Elliot still owns the
 -- guarded effect: parse the Dexter JSON diff, re-read, apply, and write.
@@ -29,7 +30,7 @@ elliotJsonDiffApply repoRoot diffPath = do
                       case validateRepairContent target proposed of
                         Left err -> pure (failure ("shielding rejected\n" ++ err))
                         Right () -> do
-                          writeFile absoluteTarget proposed
+                          RW.writeFileTextAs absoluteTarget proposed
                           pure ("hs-json-diff-apply: ok\npath: " ++ target)
 
 failure :: String -> String

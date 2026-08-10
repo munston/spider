@@ -11,7 +11,7 @@ expose-lib aws-host daemon-transport-verification path=aws-host.wires/projects/a
 expose-bin aws-host aws-host path=aws-host.wires/bin
 expose-bin aws-host daemon-transport-verification path=aws-host.wires/bin
 expose-bin aws-host llambda-local-connector path=aws-host.wires/bin
-junction aws-host machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction aws-host machine:self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 junction aws-host machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
 
 # llambda-micron is the minimal frontend the Windows connector ships. Elliot is
@@ -27,7 +27,7 @@ expose-bin llambda-micron llambda-micron path=llambda-micron.wires/bin
 # the connector alone and still have micron's commands work.
 junction llambda-micron machine:elliot libs=elliot,elliot-repl
 junction llambda-micron machine:robocop libs=robocop
-junction llambda-micron machine:self libs=folders,wires,garrage,gofur bins=buttons,wires,garrage,gofur,codfish
+junction llambda-micron machine:self libs=folders,wires,garrage,gofur,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 # accelerator comes with operations-hs: landing consults the parallel plan to
 # report when a patch crosses another agent's owned paths, so any junction
 # taking libs=operations-hs must grant accelerator too or the solver reports it
@@ -43,7 +43,7 @@ gadget llambda-builds root=llambda-builds.wires cabal=llambda-builds.wires/proje
 expose-bin llambda-builds llambda-builds path=llambda-builds.wires/bin
 junction llambda-builds machine:elliot libs=elliot,elliot-repl
 junction llambda-builds machine:robocop libs=robocop
-junction llambda-builds machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction llambda-builds machine:self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 # libs=gizmo-runtime because Elliot's library depends on it: Elliot.Ship cleans a
 # staged tree by calling the runtime in process rather than spawning it. Any
 # junction taking libs=elliot must therefore also grant gizmo-runtime, or the
@@ -64,6 +64,6 @@ junction cloudflare machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,
 gadget google-cloud-console root=google-cloud-console.wires cabal=google-cloud-console.wires/projects/cabal.project
 expose-lib google-cloud-console googlecloudconsole path=google-cloud-console.wires/projects/google-cloud-console/src/googlecloudconsole
 expose-bin google-cloud-console googlecloudconsole path=google-cloud-console.wires/bin
-junction google-cloud-console machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish
+junction google-cloud-console machine:self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 junction google-cloud-console machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
 

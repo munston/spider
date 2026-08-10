@@ -2,7 +2,7 @@ module Garrage.Buttons where
 
 import System.FilePath
 import System.Directory
-import System.IO
+import qualified ReadWriteAndType as RW
 
 writeButton :: FilePath -> FilePath -> String -> String -> IO ()
 writeButton dir fileName endpoint argument =
@@ -18,14 +18,9 @@ writeGeneratedFile path body = do
   exists <- doesFileExist path
   if exists
     then do
-      current <- readFileStrict path
+      current <- RW.readFileStrict path
       if current == body
         then return ()
-        else writeFile path body
-    else writeFile path body
+        else RW.writeFileTextAs path body
+    else RW.writeFileTextAs path body
 
-readFileStrict :: FilePath -> IO String
-readFileStrict path =
-  withFile path ReadMode $ \fileHandle -> do
-    text <- hGetContents fileHandle
-    length text `seq` return text

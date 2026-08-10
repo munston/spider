@@ -5,11 +5,12 @@ import Cloudflare.Result
 import Cloudflare.Site
 import Cloudflare.WranglerArgs
 import System.Directory
+import qualified ReadWriteAndType as RW
 
 runCloudflare :: [String] -> IO Bool
 runCloudflare args = do
   result <- runCloudflareResult args
-  putStrLn (renderResult result)
+  RW.putStrLn (renderResult result)
   pure (isOk result)
 
 runCloudflareText :: [String] -> IO String

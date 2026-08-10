@@ -1,9 +1,9 @@
 module Robocop.ModuleTransfer.Apply where
 
 import Data.List
-import Robocop.HsText
 import Robocop.ModuleTransfer.Build
 import Robocop.ModuleTransfer.Types
+import qualified ReadWriteAndType as RW
 
 data AppliedTransfer = AppliedTransfer
   { appliedSourcePath :: FilePath,
@@ -38,7 +38,7 @@ rewriteConsumerImport sourceModule targetModule body =
   unlines (map redirect (lines body))
   where
     redirect line
-      | isImportLine line, importedModule (trimLine line) == sourceModule =
+      | isImportLine line, importedModule (RW.trimLine line) == sourceModule =
           replaceModuleName sourceModule targetModule line
       | otherwise = line
 
@@ -61,7 +61,7 @@ breakOnText needle haystack = go [] haystack
   where
     go _ [] = Nothing
     go seen rest@(c : cs)
-      | needle `prefixOf` rest = Just (reverse seen, drop (length needle) rest)
+      | needle `RW.prefixOf` rest = Just (reverse seen, drop (length needle) rest)
       | otherwise = go (c : seen) cs
 
 removeActions :: [String] -> [TransferAction] -> String
@@ -78,7 +78,7 @@ appendActions :: TransferPlan -> String -> String
 appendActions plan targetText =
   let chunks = map actionText (planActions plan)
       imports = planTargetImports plan
-   in if null (trimBlock targetText)
+   in if null (RW.trimBlock targetText)
         then unlines (newModuleLines plan imports chunks)
         else unlines (injectIntoExisting (lines targetText) imports chunks)
 
@@ -132,10 +132,10 @@ findWhere index (line : rest)
   | otherwise = findWhere (index + 1) rest
 
 isModuleLine :: String -> Bool
-isModuleLine line = "module " `prefixOf` trimLine line
+isModuleLine line = "module " `RW.prefixOf` RW.trimLine line
 
 hasWhere :: String -> Bool
-hasWhere line = "where" `elem` words (trimBlock line)
+hasWhere line = "where" `elem` words (RW.trimBlock line)
 
 insertAfter :: Int -> [String] -> [String] -> [String]
 insertAfter index inserted body =
@@ -155,15 +155,15 @@ chunkLines chunks =
     addGap chunk = lines chunk ++ [""]
 
 blankLine :: String -> Bool
-blankLine = null . trimBlock
+blankLine = null . RW.trimBlock
 
 normalizedImport :: String -> String
-normalizedImport = trimBlock . trimLine
+normalizedImport = RW.trimBlock . RW.trimLine
 
 importLine :: String -> String
 importLine line
-  | "import " `prefixOf` trimLine line = normalizedImport line
-  | otherwise = "import " ++ trimBlock line
+  | "import " `RW.prefixOf` RW.trimLine line = normalizedImport line
+  | otherwise = "import " ++ RW.trimBlock line
 
 isImportLine :: String -> Bool
-isImportLine line = "import " `prefixOf` trimLine line
+isImportLine line = "import " `RW.prefixOf` RW.trimLine line

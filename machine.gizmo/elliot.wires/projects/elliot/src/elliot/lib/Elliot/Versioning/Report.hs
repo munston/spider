@@ -12,9 +12,9 @@ Purpose:
 module Elliot.Versioning.Report where
 
 import Data.List
-import Robocop.HsText
 import Elliot.Versioning
 import Elliot.Versioning.Manifest
+import qualified ReadWriteAndType as RW
 
 -- | The plan doubles as a template for the notes file.
 renderPlan :: [Deviation] -> String
@@ -79,7 +79,7 @@ parseNotes text = go (dropWhile (/= '"') text)
               case readQuoted valueStart of
                 Nothing -> [(key, "")]
                 Just (value, afterValue) ->
-                  (key, trimBlock value) : go (dropWhile (/= '"') afterValue)
+                  (key, RW.trimBlock value) : go (dropWhile (/= '"') afterValue)
 
 readQuoted :: String -> Maybe (String, String)
 readQuoted ('"' : rest) = collect rest ""

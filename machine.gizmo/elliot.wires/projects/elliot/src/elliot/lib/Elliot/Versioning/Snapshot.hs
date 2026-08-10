@@ -19,6 +19,7 @@ import Control.Monad
 import Data.List
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 -- | Directories that never contribute to a fingerprint: build state, vendored
 -- binaries, generated lifecycle, and the manifest itself.
@@ -68,13 +69,9 @@ snapshotFingerprint root = do
 
 snapshotChunk :: FilePath -> FilePath -> IO String
 snapshotChunk root path = do
-  text <- readFileStrict path
+  text <- RW.readFileStrict path
   pure (normalise (makeRelative root path) ++ "\n" ++ text ++ "\n")
 
-readFileStrict :: FilePath -> IO String
-readFileStrict path = do
-  text <- readFile path
-  length text `seq` pure text
 
 hashText :: String -> Integer
 hashText = foldl' hashStep 2166136261

@@ -23,8 +23,7 @@ import System.Directory
 import System.Environment
 import System.Exit
 import System.FilePath
-import System.Process
-
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 data VerifiedRoute = VerifiedRoute
   { routeOption :: String,
     routeArgs :: [String],
@@ -182,9 +181,9 @@ deploySite _ = do
 killConnector :: IO String
 killConnector = do
   code <-
-    withCreateProcess
-      (proc "powershell" ["-NoProfile", "-NonInteractive", "-Command", stopCommand])
-      (\_ _ _ handle -> waitForProcess handle)
+    Cmd.withCreateProcess
+      (Cmd.proc "powershell" ["-NoProfile", "-NonInteractive", "-Command", stopCommand])
+      (\_ _ _ handle -> Cmd.waitForProcess handle)
   pure $ case code of
     ExitSuccess -> "kill-connector: stopped\n"
     ExitFailure _ -> "kill-connector: not running\n"
@@ -212,7 +211,7 @@ listToMaybe (x : _) = Just x
 
 runTool :: FilePath -> [String] -> IO ()
 runTool program args = do
-  code <- withCreateProcess (proc program args) (\_ _ _ handle -> waitForProcess handle)
+  code <- Cmd.withCreateProcess (Cmd.proc program args) (\_ _ _ handle -> Cmd.waitForProcess handle)
   case code of
     ExitSuccess -> pure ()
     ExitFailure rc -> fail (takeFileName program ++ " failed with exit code " ++ show rc)

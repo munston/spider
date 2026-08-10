@@ -13,6 +13,7 @@ import Data.Time.Clock
 import Data.Time.Format
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data SignedMessage = SignedMessage
   { signedMessageId :: Int,
@@ -93,7 +94,7 @@ readMessages = do
   path <- messagesPath
   present <- doesFileExist path
   if not present then pure [] else do
-    contents <- readFile path
+    contents <- RW.readFileStrict path
     length contents `seq` pure [message | line <- lines contents, Just message <- [decode (BL.pack line)]]
 
 readPendingMessages :: IO [SignedMessage]
@@ -148,7 +149,7 @@ readAcknowledged = do
   createDirectoryIfMissing True (takeDirectory path)
   present <- doesFileExist path
   if not present then pure [] else do
-    contents <- readFile path
+    contents <- RW.readFileStrict path
     pure [value | line <- lines contents, [(value, "")] <- [reads line]]
 
 -- | Issue a message id never used before on this machine.
@@ -163,7 +164,7 @@ issueMessageId existing = do
   createDirectoryIfMissing True (takeDirectory path)
   recorded <- readSequence path
   let issued = nextMessageId recorded existing
-  writeFile path (show issued ++ "\n")
+  RW.writeFileTextAs path (show issued ++ "\n")
   pure issued
 
 nextMessageId :: Int -> [SignedMessage] -> Int
@@ -175,7 +176,7 @@ readSequence path = do
   if not present
     then pure 0
     else do
-      contents <- readFile path
+      contents <- RW.readFileStrict path
       length contents `seq` pure ()
       pure (case reads (takeWhile (/= '\n') contents) of [(value, _)] -> value; _ -> 0)
 

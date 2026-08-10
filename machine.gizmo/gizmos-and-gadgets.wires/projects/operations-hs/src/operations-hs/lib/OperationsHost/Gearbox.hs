@@ -4,6 +4,7 @@ import Data.List
 import qualified OperationsHost.DecisionLedger as Ledger
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data Gear = Gear
   { gearName :: String,
@@ -45,7 +46,7 @@ inspectGovernanceGearbox = do
 
 loadGear :: FilePath -> Gear -> IO (Gear, String)
 loadGear root gear = do
-  text <- readFile (root </> gearRelativePath gear)
+  text <- RW.readFileStrict (root </> gearRelativePath gear)
   length text `seq` pure (gear, text)
 
 coherenceFailures :: [(Gear, String)] -> [String]

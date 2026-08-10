@@ -10,6 +10,7 @@ module LlambdaBuilds.Gearbox where
 import Data.List
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data GearLink = GearLink
   { linkName :: String,
@@ -191,7 +192,7 @@ tryLoadGear (label, path) = do
   if not exists
     then pure (label, Nothing)
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` pure (label, Just text)
 
 gearboxCoherenceFailures :: [(String, String)] -> [String]

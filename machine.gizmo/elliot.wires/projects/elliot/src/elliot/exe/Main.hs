@@ -3,6 +3,7 @@ module Main where
 
 import System.Environment
 import qualified Elliot
+import qualified ReadWriteAndType as RW
 
 main :: IO ()
 main = getArgs >>= dispatch . normalizeArgs
@@ -12,5 +13,5 @@ normalizeArgs [single] = words single
 normalizeArgs args = args
 
 dispatch :: [String] -> IO ()
-dispatch (option : args) = Elliot.go option args >>= putStr
+dispatch (option : args) = Elliot.go option args >>= RW.putStr
 dispatch [] = fail "missing gofur option"

@@ -4,6 +4,7 @@ import System.Directory
 import System.FilePath
 import Control.Monad
 import Wires.Cast
+import qualified ReadWriteAndType as RW
 
 -- Conservative helpers
 findImmediateFilesByExtension :: FilePath -> String -> IO [FilePath]
@@ -48,7 +49,7 @@ cabalToWiresProject root packageRelative = do
       then return ("cabal->wires skipped (already wires form): " ++ packageRelative)
       else do
         createDirectoryIfMissing True pkgDir
-        writeFile nutFile ("# generated-by: wires cabal->nut 0.1\nname: " ++ takeFileName packageRelative ++ "\n")
+        RW.writeFileTextAs nutFile ("# generated-by: wires cabal->nut 0.1\nname: " ++ takeFileName packageRelative ++ "\n")
         return ("cabal->wires created package.nut: " ++ packageRelative)
 
 -- wires-first composition (used when starting format is wires)

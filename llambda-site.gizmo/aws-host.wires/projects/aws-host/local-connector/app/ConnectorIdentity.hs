@@ -14,6 +14,7 @@ import qualified Data.ByteString.Lazy as BL
 import Data.Char
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data StoredIdentity = StoredIdentity String String
 
@@ -57,9 +58,9 @@ storeIdentity interaction seed =
     Right identity -> do
       path <- identityPath interaction
       createDirectoryIfMissing True (takeDirectory path)
-      BL.writeFile path (encode (StoredIdentity interaction (base64Url seed)))
+      RW.writeFileLazyBytes path (encode (StoredIdentity interaction (base64Url seed)))
       active <- activePath
-      writeFile active (interaction ++ "\n")
+      RW.writeFileTextAs active (interaction ++ "\n")
       pure (Right identity)
 
 -- | Bind the connector to the interaction the browser is authorizing.
@@ -89,7 +90,7 @@ adoptInteraction interaction
             Left problem -> pure (Left problem)
             Right identity -> do
               active <- activePath
-              writeFile active (interaction ++ "\n")
+              RW.writeFileTextAs active (interaction ++ "\n")
               pure (Right identity)
 
 identityFor :: String -> IO (Either String Identity)
@@ -112,7 +113,7 @@ activeIdentity = do
   present <- doesFileExist path
   if not present
     then pure (Left "no active interaction identity; run interaction-key generate or set")
-    else trim <$> readFile path >>= identityFor
+    else (trim <$> RW.readFileStrict path) >>= identityFor
 
 publicKeyText :: Identity -> String
 publicKeyText = base64Url . BA.convert . identityPublic

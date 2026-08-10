@@ -1,8 +1,8 @@
 module Robocop.ModuleTransfer.Diff
 where
 
-import Robocop.HsText
 import Robocop.ModuleTransfer.Types
+import qualified ReadWriteAndType as RW
 
 renderSemanticPlan :: TransferPlan -> String
 renderSemanticPlan plan =

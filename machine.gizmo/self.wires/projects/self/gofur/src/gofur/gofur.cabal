@@ -21,7 +21,8 @@ library
       folders,
       filepath,
       garrage,
-      process
+      process,
+      read-write-and-type
   default-language: Haskell2010
   default-extensions: TypeFamilies, DeriveGeneric, StandaloneDeriving
   ghc-options: -Wall
@@ -31,6 +32,7 @@ executable gofur
     hs-source-dirs: exe
     build-depends:
             base >=4.14 && <5,
+            read-write-and-type,
             gofur,
             garrage,
             filepath,

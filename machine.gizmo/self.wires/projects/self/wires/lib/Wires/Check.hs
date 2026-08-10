@@ -28,6 +28,7 @@ import System.Directory
 import System.FilePath
 import qualified Wires.HsParse as HsParse
 import qualified Wires.Object as Object
+import qualified ReadWriteAndType as RW
 
 data CheckReport =
   CheckReport
@@ -146,7 +147,7 @@ readWireProjectPackages path = do
   if not exists
     then return []
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       return (parseIndentedList "packages:" text)
 
 checkPackage :: FilePath -> FilePath -> IO (Either [String] PackageCheck)
@@ -163,9 +164,9 @@ checkPackage root relativePath = do
 
 checkPackageFiles :: FilePath -> PackageFiles -> IO (Either [String] PackageCheck)
 checkPackageFiles relativePath packageFiles = do
-  nutText <- readFile (nutPath packageFiles)
-  boltText <- readFile (boltPath packageFiles)
-  cogText <- readFile (cogPath packageFiles)
+  nutText <- RW.readFileStrict (nutPath packageFiles)
+  boltText <- RW.readFileStrict (boltPath packageFiles)
+  cogText <- RW.readFileStrict (cogPath packageFiles)
   sourceDirs <- libraryHsSourceDirs packageFiles
   hsFiles <- fmap concat (mapM (findHsFiles . (packageDir packageFiles </>)) sourceDirs)
   headerResults <- mapM readHsHeader hsFiles
@@ -258,7 +259,7 @@ libraryHsSourceDirs packageFiles = do
   case cabalFiles of
     [] -> return ["lib"]
     cabalFile:_ -> do
-      text <- readFile cabalFile
+      text <- RW.readFileStrict cabalFile
       let dirs = parseLibraryHsSourceDirs text
       return (if null dirs then ["lib"] else dirs)
 
@@ -304,7 +305,7 @@ parseCabalListValues values =
 
 readHsHeader :: FilePath -> IO (Either [String] HsHeader)
 readHsHeader path = do
-  text <- readFile path
+  text <- RW.readFileStrict path
   let parsed = HsParse.parseHsHeader path text
   if null (HsParse.headerShieldingErrors parsed)
     then
@@ -326,7 +327,7 @@ readExternalModuleNames root = do
   packagePaths <-
     if cabalExists
       then do
-        text <- readFile cabalProject
+        text <- RW.readFileStrict cabalProject
         pure (parseCabalProjectPackages text)
       else readWireProjectPackages (root </> "projects" </> "wire.project")
   moduleLists <- mapM (moduleNamesInPackage root) packagePaths
@@ -354,7 +355,7 @@ moduleNamesInPackage root relativePath = do
 
 moduleNameFromFile :: FilePath -> IO String
 moduleNameFromFile path = do
-  text <- readFile path
+  text <- RW.readFileStrict path
   pure (HsParse.headerModuleName (HsParse.parseHsHeader path text))
 
 checkLocalImports :: [String] -> [HsHeader] -> [String]

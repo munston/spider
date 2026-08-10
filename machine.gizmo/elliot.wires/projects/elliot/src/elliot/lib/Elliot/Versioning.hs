@@ -22,11 +22,11 @@ module Elliot.Versioning where
 
 import Control.Monad
 import Data.List
-import Robocop.HsText
 import Elliot.Versioning.Manifest
 import Elliot.Versioning.Snapshot
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data Target = Target
   { targetKey :: String,
@@ -57,7 +57,7 @@ gizmoTargets gizmoRootPath = do
       if not hasAuthority
         then pure []
         else do
-          authorityText <- readFileStrict authority
+          authorityText <- RW.readFileStrict authority
           let gizmo = Target name GizmoLevel name gizmoRootPath manifest
           gadgets <- mapM (gadgetTarget gizmoRootPath manifest name) (gadgetEntries authorityText)
           packages <- fmap concat (mapM (packageTargets manifest name) gadgets)
@@ -68,7 +68,7 @@ gadgetEntries :: String -> [(String, FilePath)]
 gadgetEntries authorityText =
   [ (name, root)
   | row <- lines authorityText,
-    ("gadget" : name : rest) <- [words (trimBlock row)],
+    ("gadget" : name : rest) <- [words (RW.trimBlock row)],
     Just root <- [findRootField rest]
   ]
 
@@ -148,7 +148,7 @@ deviationFor target = do
 readManifest :: FilePath -> IO [VersionRecord]
 readManifest path = do
   exists <- doesFileExist path
-  if not exists then pure [] else parseManifest <$> readFileStrict path
+  if not exists then pure [] else parseManifest <$> RW.readFileStrict path
 
 -- | Apply a publication, writing each affected manifest once.
 applyPublication :: [Deviation] -> [(String, String)] -> IO [String]
@@ -158,7 +158,7 @@ applyPublication deviations notes = do
     existing <- readManifest manifest
     let mine = [d | d <- deviations, targetManifest (deviationTarget d) == manifest]
         updated = foldl (applyDeviation notes) existing mine
-    writeFile manifest (renderManifest updated)
+    RW.writeFileTextAs manifest (renderManifest updated)
     pure (manifest ++ ": " ++ show (length mine) ++ " record(s) updated")
 
 applyDeviation :: [(String, String)] -> [VersionRecord] -> Deviation -> [VersionRecord]
@@ -173,5 +173,5 @@ applyDeviation notes records deviation =
           recordName = targetName target,
           recordVersion = deviationNewVersion deviation,
           recordFingerprint = deviationFingerprint deviation,
-          recordNotes = [n | Just n <- [note], not (null (trimBlock n))]
+          recordNotes = [n | Just n <- [note], not (null (RW.trimBlock n))]
         }

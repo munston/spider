@@ -22,6 +22,7 @@ library
     , directory
     , filepath
     , time
+    , read-write-and-type
 
 executable accelerator
   main-is:          Main.hs
@@ -29,6 +30,7 @@ executable accelerator
   default-language: Haskell2010
   build-depends:
       base >=4.14 && <5
+      , read-write-and-type
     , accelerator
 
 test-suite accelerator-cog
@@ -39,3 +41,4 @@ test-suite accelerator-cog
   build-depends:
       base >=4.14 && <5
     , accelerator
+    , read-write-and-type

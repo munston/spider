@@ -2,6 +2,7 @@ name: gofur
 depends:
   folders
   garrage
+  read-write-and-type
 exposes:
   Gofur
   Gofur.Alive

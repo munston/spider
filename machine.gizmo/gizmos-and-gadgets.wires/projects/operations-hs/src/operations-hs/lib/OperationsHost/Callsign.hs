@@ -25,6 +25,7 @@ import Data.Time.Format
 import OperationsHost.Base
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 -- | Where the channel lives in the governed layout.
 callsignChatRel :: FilePath
@@ -50,7 +51,7 @@ readHandles root = do
   if not present
     then pure []
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` pure ()
       pure [pair | line <- lines text, Just pair <- [parseHandle line]]
 
@@ -70,8 +71,7 @@ setHandle root agent handle = do
   let kept = [(a, h) | (a, h) <- existing, a /= agent]
       path = root </> handlesRel
   createDirectoryIfMissing True (takeDirectory path)
-  writeFile
-    path
+  RW.writeFileTextAs path
     ( unlines
         ( "# Callsign handles. One agent=handle per line."
             : [a ++ "=" ++ h | (a, h) <- kept ++ [(agent, handle)]]
@@ -103,7 +103,7 @@ post root agent kind text
           name = now ++ "-" ++ safeToken handle ++ "-" ++ safeToken (sanitiseKind kind) ++ ".txt"
           dir = root </> callsignChatRel </> "messages"
       createDirectoryIfMissing True dir
-      writeFile (dir </> name) (render message)
+      RW.writeFileTextAs (dir </> name) (render message)
       pure message
 
 -- | Plain text on purpose: the channel is meant to be readable by a person
@@ -139,7 +139,7 @@ readChannel root = do
       names <- listDirectory dir
       let ordered = sort [name | name <- names, takeExtension name == ".txt"]
       forM ordered $ \name -> do
-        text <- readFile (dir </> name)
+        text <- RW.readFileStrict (dir </> name)
         length text `seq` pure (name, text)
 
 -- | What a landing announces to the other agents.

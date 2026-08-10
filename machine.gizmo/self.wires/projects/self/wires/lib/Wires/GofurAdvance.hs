@@ -10,6 +10,7 @@ import qualified Garrage.Descriptor as Descriptor
 import qualified Gofur.Install as GofurInstall
 import qualified Gofur.Codegen as Codegen
 import qualified Wires.Object as Object
+import qualified ReadWriteAndType as RW
 
 -- | Cog drift detection: cogs are generated artifacts and must match the
 -- render of their go-is verifiedRoutes exactly. Returns (hard, advisory)
@@ -33,7 +34,7 @@ cogDriftForPackage root packageRelative = do
   if not cogExists
     then pure ([], [])
     else do
-      text <- readFileStrict cogMain
+      text <- RW.readFileStrict cogMain
       let marked = case lines text of
             (firstLine : _) -> "generated-by: gofur codegen" `isInfixOf` firstLine
             [] -> False
@@ -42,7 +43,7 @@ cogDriftForPackage root packageRelative = do
         if not nutExists
           then pure Nothing
           else do
-            nutText <- readFileStrict nutPath
+            nutText <- RW.readFileStrict nutPath
             pure (Descriptor.parseField "go-is:" nutText)
       case goTarget of
         Nothing ->
@@ -64,7 +65,7 @@ readWireProjectPackagesLocal path = do
   if not exists
     then pure []
     else do
-      text <- readFileStrict path
+      text <- RW.readFileStrict path
       let rest = drop 1 (dropWhile ((/= "packages:") . trimLocal) (lines text))
           body = takeWhile (\l -> null (trimLocal l) || isSpace (head (l ++ " "))) rest
       pure [trimLocal l | l <- body, not (null (trimLocal l))]
@@ -89,19 +90,15 @@ readOrCreateNut :: FilePath -> FilePath -> IO String
 readOrCreateNut garragePath nutPath = do
   nutExists <- doesFileExist nutPath
   if nutExists
-    then readFileStrict nutPath
+    then RW.readFileStrict nutPath
     else do
       garrageExists <- doesFileExist garragePath
       if not garrageExists
         then fail ("missing package.nut and package.garrage beside " ++ nutPath)
         else do
-          garrageText <- readFileStrict garragePath
+          garrageText <- RW.readFileStrict garragePath
           return (Garrage.garrageToNut garrageText)
 
-readFileStrict :: FilePath -> IO String
-readFileStrict path = do
-  text <- readFile path
-  length text `seq` return text
 
 renderCog :: String -> String
 renderCog packageName =
@@ -133,7 +130,7 @@ ensureBoltFromNut root packageRelative = do
       if not nutExists
         then return ("wires skipped bolt: no package.nut for " ++ packageRelative)
         else do
-          nutText <- readFileStrict nutPath
+          nutText <- RW.readFileStrict nutPath
           case Descriptor.parseField "go-is:" nutText of
             Nothing ->
               return ("wires skipped bolt: no go-is in package.nut for " ++ packageRelative)
@@ -141,8 +138,8 @@ ensureBoltFromNut root packageRelative = do
               let target = Descriptor.splitGoTarget goTarget
                   moduleName = Descriptor.goTargetModule target
               createDirectoryIfMissing True exeDir
-              writeFile (exeDir </> "Main.hs") (Codegen.renderGoMain moduleName False)
-              writeFile boltPath (renderBolt [packageName])
+              RW.writeFileTextAs (exeDir </> "Main.hs") (Codegen.renderGoMain moduleName False)
+              RW.writeFileTextAs boltPath (renderBolt [packageName])
               return ("wires wrote package.bolt and exe/Main.hs for " ++ packageRelative)
 
 advanceToCog :: FilePath -> FilePath -> IO String
@@ -162,8 +159,8 @@ advanceToCog root packageRelative = do
       routes <- readCogRoutes packageDir nutPath
       createDirectoryIfMissing True cogDir
       backup <- quarantineManualCog cogMain
-      writeFile cogMain (Codegen.renderCogMain goModule [] routes)
-      writeFile cogPath (renderCog packageName)
+      RW.writeFileTextAs cogMain (Codegen.renderCogMain goModule [] routes)
+      RW.writeFileTextAs cogPath (renderCog packageName)
       return (unlines (["nut/built to cog for: " ++ packageRelative, "cog: " ++ takeFileName cogPath, "cogMain: " ++ takeFileName cogMain] ++ backup))
 
 quarantineManualCog :: FilePath -> IO [String]
@@ -172,14 +169,14 @@ quarantineManualCog cogMain = do
   if not exists
     then return []
     else do
-      text <- readFileStrict cogMain
+      text <- RW.readFileStrict cogMain
       case lines text of
         firstLine : _
           | "generated-by: gofur codegen" `isInfixOf` firstLine ->
               return []
         _ -> do
           let backup = cogMain ++ ".temp-cog.txt"
-          writeFile backup text
+          RW.writeFileTextAs backup text
           return ["cog was manually implemented, removing the implementation to " ++ takeFileName backup ++ " and autogenerating the cog from the correct go-is routes now"]
 
 readGoModuleName :: FilePath -> FilePath -> String -> IO String
@@ -188,7 +185,7 @@ readGoModuleName _packageDir nutPath fallback = do
   if not nutExists
     then return fallback
     else do
-      nutText <- readFileStrict nutPath
+      nutText <- RW.readFileStrict nutPath
       case Descriptor.parseField "go-is:" nutText of
         Nothing -> return fallback
         Just goTarget ->
@@ -204,7 +201,7 @@ readCogRoutes packageDir nutPath = do
   if not nutExists
     then return []
     else do
-      nutText <- readFileStrict nutPath
+      nutText <- RW.readFileStrict nutPath
       case Descriptor.parseField "go-is:" nutText of
         Nothing -> return []
         Just goTarget -> do

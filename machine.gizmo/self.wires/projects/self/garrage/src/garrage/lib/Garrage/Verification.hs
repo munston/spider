@@ -6,6 +6,7 @@ import Folders.StageLine
 import System.Directory
 import System.FilePath
 import System.IO
+import qualified ReadWriteAndType as RW
 
 -- | Location for per-project verification stamps for garrage.
 verificationProjectStampFile :: FilePath -> FilePath -> FilePath
@@ -57,7 +58,7 @@ isStageCurrent root packageRelative stampName = do
       return (recorded == current)
 
 readStampLine :: FilePath -> IO String
-readStampLine path = withFile path ReadMode hGetLine
+readStampLine path = RW.readFileFirstLine path
 
 -- | Record the current fingerprint into the stamp file.
 recordVerificationSingleProject :: FilePath -> FilePath -> IO String
@@ -65,7 +66,7 @@ recordVerificationSingleProject root packageRelative = do
   fingerprint <- computeProjectVerificationFingerprint root packageRelative
   let stampFile = verificationProjectStampFile root packageRelative
   createDirectoryIfMissing True (takeDirectory stampFile)
-  writeFile stampFile (fingerprint ++ "\n")
+  RW.writeFileTextAs stampFile (fingerprint ++ "\n")
   return
     ( stageLine
         "garrage"
@@ -102,7 +103,7 @@ recordStage root packageRelative stampName = do
   fingerprint <- computeProjectStageFingerprint root packageRelative stampName
   let stampFile = stageProjectStampFile root packageRelative stampName
   createDirectoryIfMissing True (takeDirectory stampFile)
-  writeFile stampFile (fingerprint ++ "\n")
+  RW.writeFileTextAs stampFile (fingerprint ++ "\n")
   return
     ( stageLine
         "garrage"
@@ -176,7 +177,7 @@ findFilesByExtension dir extension = do
 -- | Read a file and yield a normalized chunk for hashing.
 fingerprintChunk :: FilePath -> FilePath -> IO String
 fingerprintChunk root path = do
-  text <- readFile path
+  text <- RW.readFileStrict path
   return (normalise (makeRelative root path) ++ "\n" ++ text ++ "\n")
 
 -- | Simple deterministic text hash (small FNV-like)

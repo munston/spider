@@ -15,8 +15,10 @@ import qualified Data.Text as T
 import System.Directory
 import System.Exit
 import System.FilePath
-import System.Process
+import ReadWriteAndType.CommandProcessor
 import qualified SignedMessages
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 newtype NvidiaResponse = NvidiaResponse T.Text
 
@@ -94,17 +96,17 @@ callNemotron tag prompt = do
           ]
       cleanup = mapM_ removeIfPresent [requestPath, responsePath, curlConfigPath]
   createDirectoryIfMissing True work
-  BL.writeFile requestPath body
-  writeFile curlConfigPath curlConfig
+  RW.writeFileLazyBytes requestPath body
+  RW.writeFileTextAs curlConfigPath curlConfig
   flip finally cleanup $ do
-    outcome <- readCreateProcessWithExitCode (proc "curl.exe" ["--config", curlConfigPath, "--write-out", "%{http_code}", "https://integrate.api.nvidia.com/v1/chat/completions"]) ""
+    outcome <- Cmd.readCreateProcessWithExitCode (Cmd.proc "curl.exe" ["--config", curlConfigPath, "--write-out", "%{http_code}", "https://integrate.api.nvidia.com/v1/chat/completions"]) ""
     responsePresent <- doesFileExist responsePath
-    -- Read strictly. BL.readFile is lazy, and the result below is returned
+    -- Read strictly. RW.readFileLazyBytes is lazy, and the result below is returned
     -- inside pure, so nothing forced the contents before the cleanup in finally
     -- ran. Cleanup then tried to delete a file whose handle was still open,
     -- threw permission denied, and that exception replaced the model's answer --
     -- so a turn that had actually succeeded was mirrored as a failure.
-    responseBytes <- if responsePresent then BL.fromStrict <$> BS.readFile responsePath else pure BL.empty
+    responseBytes <- if responsePresent then BL.fromStrict <$> RW.readFileBytes responsePath else pure BL.empty
     let (exitCode, statusText, errorText) = outcome
         httpCode = take 3 (trim statusText)
     if exitCode /= ExitSuccess
@@ -136,7 +138,7 @@ readFirstKey (path : rest) = do
   if not present
     then readFirstKey rest
     else do
-      value <- trim <$> readFile path
+      value <- trim <$> RW.readFileStrict path
       if null value then readFirstKey rest else pure value
 
 compilePrompt :: String -> [String] -> String

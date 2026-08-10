@@ -7,6 +7,7 @@ import Data.Unique
 import System.Directory
 import System.Environment
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data AliveEvent a =
   AliveActionDone a
@@ -27,7 +28,7 @@ withAliveRuntime option action = do
 withAlive :: FilePath -> FilePath -> Int -> IO a -> IO a
 withAlive aliveDir aliveFile delay action = do
   createDirectoryIfMissing True aliveDir
-  writeFile aliveFile "alive"
+  RW.writeFileTextAs aliveFile "alive"
   event <- newEmptyMVar
   worker <- forkIO (runWorker event action)
   watcher <- forkIO (runWatcher event aliveFile delay)

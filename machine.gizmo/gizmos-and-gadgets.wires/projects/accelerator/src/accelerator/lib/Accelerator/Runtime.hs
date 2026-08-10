@@ -10,6 +10,7 @@ import Accelerator.DexterPlan
 import Data.List
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 -- | Build durable accelerator state from a linear plan (1-based slots).
 linearStateFromSpec :: LinearPlanSpec -> String -> State
@@ -107,7 +108,7 @@ readStateFile path = do
   exists <- doesFileExist path
   if not exists
     then pure (Left ("missing accelerator state: " ++ path))
-    else parseStateText <$> readFile path
+    else parseStateText <$> RW.readFileStrict path
 
 renderStateStatus :: State -> String
 renderStateStatus st =

@@ -10,7 +10,9 @@ import System.Exit
 import System.FilePath
 import System.IO
 import System.Info
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 data Button =
   Button
@@ -29,11 +31,11 @@ main = do
     [target, destination] ->
       case validateButtonArgument destination of
         Left message -> do
-          putStrLn message
+          RW.putStrLn message
           exitWith (ExitFailure 2)
         Right value -> runPathOrSequence target (Just value)
     _ -> do
-      putStrLn usageText
+      RW.putStrLn usageText
       exitWith (ExitFailure 2)
 
 runPathOrSequence :: FilePath -> Maybe FilePath -> IO ()
@@ -47,7 +49,7 @@ runPathOrSequence target destination = do
       exitWith code
     else if not isFile
       then do
-        putStrLn ("Path not found: " ++ target)
+        RW.putStrLn ("Path not found: " ++ target)
         exitWith (ExitFailure 1)
       else
         case lowerExtension target of
@@ -64,7 +66,7 @@ runPathOrSequence target destination = do
             code <- runEndpoint target (maybe [] (:[]) destination)
             exitWith code
           other -> do
-            putStrLn ("Unsupported entry type (must be .bat, .exe, .button or .buttons): " ++ other)
+            RW.putStrLn ("Unsupported entry type (must be .bat, .exe, .button or .buttons): " ++ other)
             exitWith (ExitFailure 2)
 
 cleanPathOrSequence :: FilePath -> IO ()
@@ -77,21 +79,21 @@ cleanPathOrSequence target = do
       cleanSequence sequencePath
     else if not isFile
       then do
-        putStrLn ("Path not found: " ++ target)
+        RW.putStrLn ("Path not found: " ++ target)
         exitWith (ExitFailure 1)
       else
         case lowerExtension target of
           ".buttons" -> cleanSequence target
           ".button" -> cleanButtonSkip target
           other -> do
-            putStrLn ("Unsupported entry type (must be .button or .buttons): " ++ other)
+            RW.putStrLn ("Unsupported entry type (must be .button or .buttons): " ++ other)
             exitWith (ExitFailure 2)
 
 listButtons :: IO ()
 listButtons = do
   buttons <- discoverButtons
   case buttons of
-    [] -> putStrLn "No buttons found."
+    [] -> RW.putStrLn "No buttons found."
     _ -> mapM_ printButton buttons
 
 runNamedButton :: String -> IO ()
@@ -103,8 +105,8 @@ runNamedButton target = do
       buttons <- discoverButtons
       case filter (\button -> buttonName button == target || takeFileName (buttonPath button) == target) buttons of
         [] -> do
-          putStrLn ("Button not found: " ++ target)
-          putStrLn ""
+          RW.putStrLn ("Button not found: " ++ target)
+          RW.putStrLn ""
           listButtons
           exitWith (ExitFailure 1)
         button:_ -> exitWith =<< runButtonPath (buttonPath button)
@@ -120,7 +122,7 @@ runButtonPathResult path destination =
     ".bat" -> runEndpoint path []
     ".exe" -> runEndpoint path []
     other -> do
-      putStrLn ("Unsupported button endpoint extension: " ++ other)
+      RW.putStrLn ("Unsupported button endpoint extension: " ++ other)
       return (ExitFailure 2)
 
 runButtonFile :: FilePath -> IO ()
@@ -130,13 +132,13 @@ runButtonFile path = do
 
 runButtonFileResult :: FilePath -> Maybe FilePath -> IO ExitCode
 runButtonFileResult path destination = do
-  contents <- readFile path
+  contents <- RW.readFileStrict path
   case reads contents of
     [((endpoint, argument), rest)] | all (`elem` " \r\n\t") rest -> do
       let finalArgument = applyDestination destination argument
       if null finalArgument
         then do
-          putStrLn (".button files must include a non-empty single-argument string.\nUse a .buttons sequence with a direct .bat/.exe line for no-arg entries.")
+          RW.putStrLn (".button files must include a non-empty single-argument string.\nUse a .buttons sequence with a direct .bat/.exe line for no-arg entries.")
           return (ExitFailure 1)
         else do
           let dir = takeDirectory path
@@ -144,7 +146,7 @@ runButtonFileResult path destination = do
           exists <- doesFileExist candidate
           if not exists
             then do
-              putStrLn ("Button endpoint does not exist: " ++ candidate)
+              RW.putStrLn ("Button endpoint does not exist: " ++ candidate)
               return (ExitFailure 1)
             else
               case lowerExtension candidate of
@@ -152,10 +154,10 @@ runButtonFileResult path destination = do
                 ".exe" -> runEndpoint candidate (argumentList finalArgument)
                 "" -> runEndpoint candidate (argumentList finalArgument)
                 other -> do
-                  putStrLn (".button file must name a .bat, .exe, or extensionless executable endpoint, got: " ++ other)
+                  RW.putStrLn (".button file must name a .bat, .exe, or extensionless executable endpoint, got: " ++ other)
                   return (ExitFailure 2)
     _ -> do
-      putStrLn ("Unable to parse .button file as Haskell (String, String): " ++ path)
+      RW.putStrLn ("Unable to parse .button file as Haskell (String, String): " ++ path)
       return (ExitFailure 1)
 
 ensureDirectoryButtons :: FilePath -> IO FilePath
@@ -166,9 +168,9 @@ ensureDirectoryButtons dir = do
   sequencePath <- makeAbsolute (dir </> "buttons.buttons")
   let generatedSequence = normalise sequencePath
       buttonNames = map snd numbered
-  writeFile generatedSequence (unlines buttonNames)
-  writeFile (normalise (dir </> "run.bat")) (runBatText buttonsExe generatedSequence)
-  writeFile (normalise (dir </> "clean.bat")) (cleanBatText buttonsExe generatedSequence)
+  RW.writeFileTextAs generatedSequence (unlines buttonNames)
+  RW.writeFileTextAs (normalise (dir </> "run.bat")) (runBatText buttonsExe generatedSequence)
+  RW.writeFileTextAs (normalise (dir </> "clean.bat")) (cleanBatText buttonsExe generatedSequence)
   return generatedSequence
 
 validateNumberedButtons :: FilePath -> [FilePath] -> IO [(Int, FilePath)]
@@ -200,8 +202,8 @@ parseNumberedButton name =
 
 failDirectoryButtons :: FilePath -> String -> IO a
 failDirectoryButtons dir message = do
-  putStrLn ("Invalid buttons directory: " ++ normalise dir)
-  putStrLn message
+  RW.putStrLn ("Invalid buttons directory: " ++ normalise dir)
+  RW.putStrLn message
   exitWith (ExitFailure 2)
 
 runBatText :: FilePath -> FilePath -> String
@@ -258,12 +260,12 @@ compactSeqRef :: FilePath -> String
 compactSeqRef = takeFileName
 
 emitSeqError :: String -> IO ()
-emitSeqError msg = putStrLn msg >> hFlush stdout
+emitSeqError msg = RW.putStrLn msg >> RW.hFlushStdout
 
 runSequence :: FilePath -> Maybe FilePath -> IO ExitCode
 runSequence path destination = do
   prepareStageSequence path destination
-  contents <- readFile path
+  contents <- RW.readFileStrict path
   let ls = filter (not . ignoredSequenceLine) $ map trim (lines contents)
       dir = takeDirectory path
   code <- runLines ls dir destination
@@ -321,7 +323,7 @@ runInlineEndpoint candidate argument =
     ".exe" -> runEndpoint candidate (argumentList argument)
     "" -> runEndpoint candidate (argumentList argument)
     other -> do
-      putStrLn ("Unsupported inline endpoint extension: " ++ other)
+      RW.putStrLn ("Unsupported inline endpoint extension: " ++ other)
       return (ExitFailure 2)
 
 argumentDestination :: String -> Maybe FilePath
@@ -456,10 +458,10 @@ provisionBootstrapTools root = do
       if exists
         then do
           copyFile source target
-          putStrLn ("provisioned: " ++ normalise target)
-          hFlush stdout
+          RW.putStrLn ("provisioned: " ++ normalise target)
+          RW.hFlushStdout
         else do
-          putStrLn ("missing bootstrap tool: " ++ normalise source)
+          RW.putStrLn ("missing bootstrap tool: " ++ normalise source)
           exitWith (ExitFailure 1)
 
 skipPath :: FilePath -> FilePath
@@ -549,7 +551,7 @@ markSkip path =
   case lowerExtension path of
     ".button" -> do
       currentPrint <- packageFingerprint (buttonPackageRoot path)
-      writeFile (skipPath path) (fingerprintMarkerPrefix ++ currentPrint ++ "\n")
+      RW.writeFileTextAs (skipPath path) (fingerprintMarkerPrefix ++ currentPrint ++ "\n")
       return True
     _ -> return False
 
@@ -559,10 +561,9 @@ fingerprintMarkerPrefix = "fingerprint "
 -- | Read the fingerprint a marker recorded, or Nothing for a legacy marker.
 readMarkerFingerprint :: FilePath -> IO (Maybe String)
 readMarkerFingerprint marker = do
-  text <- readFile marker
-  -- readFile is lazy; the handle stays open until the contents are forced, and
-  -- markSkip writes this same path immediately afterwards. Force it here or the
-  -- write fails with "resource busy (file is locked)".
+  text <- RW.readFileStrict marker
+  -- readFileStrict already forces the body closed; length is belt-and-braces
+  -- before markSkip rewrites the same path on Windows.
   length text `seq` return ()
   let firstLine = takeWhile (/= '\n') text
   return $
@@ -603,7 +604,7 @@ collectFingerprintFiles root = do
 
 fingerprintChunk :: FilePath -> FilePath -> IO String
 fingerprintChunk root path = do
-  text <- readFile path
+  text <- RW.readFileStrict path
   length text `seq` return ()
   return (normalise (makeRelative root path) ++ "\n" ++ text ++ "\n")
 
@@ -615,9 +616,9 @@ hashStep value char = ((value * 16777619) + toInteger (fromEnum char)) `mod` 100
 
 cleanSequence :: FilePath -> IO ()
 cleanSequence path = do
-  putStrLn ("clean-sequence: " ++ normalise path)
-  hFlush stdout
-  contents <- readFile path
+  RW.putStrLn ("clean-sequence: " ++ normalise path)
+  RW.hFlushStdout
+  contents <- RW.readFileStrict path
   let ls = filter (not . ignoredSequenceLine) $ map trim (lines contents)
       dir = takeDirectory path
   mapM_ (cleanSequenceEntry dir) ls
@@ -639,11 +640,11 @@ cleanButtonSkip path = do
   if exists
     then do
       removeFile marker
-      putStrLn ("removed-skip: " ++ marker)
-      hFlush stdout
+      RW.putStrLn ("removed-skip: " ++ marker)
+      RW.hFlushStdout
     else do
-      putStrLn ("missing-skip: " ++ marker)
-      hFlush stdout
+      RW.putStrLn ("missing-skip: " ++ marker)
+      RW.hFlushStdout
 
 ignoredSequenceLine :: String -> Bool
 ignoredSequenceLine value =
@@ -651,7 +652,7 @@ ignoredSequenceLine value =
 
 printButton :: Button -> IO ()
 printButton button =
-  putStrLn (buttonName button ++ " [" ++ buttonKind button ++ "] " ++ buttonPath button)
+  RW.putStrLn (buttonName button ++ " [" ++ buttonKind button ++ "] " ++ buttonPath button)
 
 lowerExtension :: FilePath -> String
 lowerExtension path = map lowerAscii (takeExtension path)
@@ -664,8 +665,8 @@ lowerAscii char
 runEndpoint :: FilePath -> [String] -> IO ExitCode
 runEndpoint endpoint args = do
   absoluteEndpoint <- makeAbsolute endpoint
-  withCreateProcess (proc absoluteEndpoint args) { cwd = Just (takeDirectory absoluteEndpoint) } $ \_ _ _ processHandle ->
-    waitForProcess processHandle
+  Cmd.withCreateProcess (Cmd.inDirectory (takeDirectory absoluteEndpoint) (Cmd.proc absoluteEndpoint args)) $ \_ _ _ processHandle ->
+    Cmd.waitForProcess processHandle
 
 usageText :: String
 usageText =

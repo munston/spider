@@ -9,6 +9,7 @@ import System.Directory
 import System.FilePath
 import Text.ParserCombinators.ReadP
 import Numeric
+import qualified ReadWriteAndType as RW
 
 data VerifiedRoute = VerifiedRoute
   { routeOption :: String,
@@ -363,7 +364,7 @@ updateNamed gizmo gadget name f = do
   if not exists
     then pure ("missing accelerator state: " ++ path)
     else do
-      loaded <- parseStateText <$> readFile path
+      loaded <- parseStateText <$> RW.readFileStrict path
       case loaded of
         Left err -> pure err
         Right st -> do
@@ -379,7 +380,7 @@ loadNamed gizmo gadget name = do
   exists <- doesFileExist path
   if not exists
     then pure (Left ("missing accelerator state: " ++ path))
-    else parseStateText <$> readFile path
+    else parseStateText <$> RW.readFileStrict path
 
 makeState :: String -> String -> String -> String -> [String] -> Int -> String -> State
 makeState now gizmo gadget name agents slots objective =
@@ -665,7 +666,7 @@ cellToJson cell =
 saveState :: FilePath -> State -> IO ()
 saveState path st = do
   createDirectoryIfMissing True (takeDirectory path)
-  writeFile path (renderJson (stateToJson st) ++ "\n")
+  RW.writeFileTextAs path (renderJson (stateToJson st) ++ "\n")
 
 renderJson :: Json -> String
 renderJson = renderJsonIndent 0
@@ -931,7 +932,7 @@ optionTextIO key opts =
     Just value -> pure value
     Nothing ->
       case optionValue (key ++ "-file") opts of
-        Just path -> trim <$> readFile path
+        Just path -> trim <$> RW.readFileStrict path
         Nothing -> pure ""
 
 optionMaybeTextIO :: String -> Options -> IO (Maybe String)
@@ -940,7 +941,7 @@ optionMaybeTextIO key opts =
     Just value -> pure (Just value)
     Nothing ->
       case optionValue (key ++ "-file") opts of
-        Just path -> Just . trim <$> readFile path
+        Just path -> Just . trim <$> RW.readFileStrict path
         Nothing -> pure Nothing
 
 optionTextDefault :: String -> String -> Options -> String
@@ -993,7 +994,9 @@ statePath root gizmo gadget name =
   root </> "forks" </> "accelerators" </> gizmo </> gadget </> name ++ ".json"
 
 readData :: FilePath -> IO String
-readData rel = getDataFileName rel >>= readFile
+readData rel = do
+  path <- getDataFileName rel
+  RW.readFileStrict path
 
 doesDataFileExist :: FilePath -> IO Bool
 doesDataFileExist rel = getDataFileName rel >>= doesFileExist

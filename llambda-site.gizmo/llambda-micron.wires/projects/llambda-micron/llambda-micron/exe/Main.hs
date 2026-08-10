@@ -3,6 +3,7 @@ module Main where
 
 import System.Environment
 import qualified LlambdaMicron
+import qualified ReadWriteAndType as RW
 
 main :: IO ()
 main = getArgs >>= dispatch . normalizeArgs
@@ -12,5 +13,5 @@ normalizeArgs [single] = words single
 normalizeArgs args = args
 
 dispatch :: [String] -> IO ()
-dispatch (option : args) = LlambdaMicron.go option args >>= putStrLn >> return ()
+dispatch (option : args) = LlambdaMicron.go option args >>= RW.putStrLn >> return ()
 dispatch [] = fail "missing gofur option"

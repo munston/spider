@@ -2,12 +2,12 @@ module Elliot.Creation where
 
 import Control.Exception
 import Data.Char
-import Robocop.HsText
 import Data.List
 import Robocop.ModuleTransfer.Patch
 import System.Directory
 import System.FilePath
 import System.IO
+import qualified ReadWriteAndType as RW
 
 createPackagePatch :: String -> FilePath -> FilePath -> FilePath -> String -> String -> IO String
 createPackagePatch agent repoRoot wiresRoot packagePath packageName moduleName =
@@ -25,7 +25,7 @@ createPackagePatch agent repoRoot wiresRoot packagePath packageName moduleName =
         else if packageExists
           then pure ("package-create: package already exists: " ++ packageRoot)
           else do
-            wireText <- readStrict wireProject
+            wireText <- RW.readFileStrict wireProject
             case mapM (repoPath repoRoot) (creationPaths wireProject packageRoot moduleName) of
               Left err -> pure err
               Right paths ->
@@ -51,7 +51,7 @@ createModulePatch agent repoRoot packageRoot moduleName =
         else if sourceExists
           then pure ("module-create: module already exists: " ++ source)
           else do
-            nutText <- readStrict nut
+            nutText <- RW.readFileStrict nut
             case mapM (repoPath repoRoot) [nut, source] of
               Left err -> pure err
               Right paths ->
@@ -64,25 +64,17 @@ createModulePatch agent repoRoot packageRoot moduleName =
 
 cogPackageModuleCreation :: IO String
 cogPackageModuleCreation = do
-  temp <- getTemporaryDirectory
-  bracket (createFixture temp) removePathForcibly verifyFixture
-
-createFixture :: FilePath -> IO FilePath
-createFixture temp = do
-  (root, handle) <- openTempFile temp "elliot-create-"
-  hClose handle
-  removeFile root
-  createDirectory root
-  createDirectoryIfMissing True (root </> "sample.wires" </> "projects")
-  writeFile (root </> "sample.wires" </> "projects" </> "wire.project") "packages:\n"
-  pure root
+  RW.withTempDirectory "elliot-create-" $ \root -> do
+    createDirectoryIfMissing True (root </> "sample.wires" </> "projects")
+    RW.writeFileTextAs (root </> "sample.wires" </> "projects" </> "wire.project") "packages:\n"
+    verifyFixture root
 
 verifyFixture :: FilePath -> IO String
 verifyFixture root = do
   packagePatch <- createPackagePatch "cog" root "sample.wires" "sample" "sample" "Sample"
   let packageRoot = root </> "sample.wires" </> "projects" </> "sample"
   createDirectoryIfMissing True packageRoot
-  writeFile (packageRoot </> "package.nut") (packageNut "sample" "Sample")
+  RW.writeFileTextAs (packageRoot </> "package.nut") (packageNut "sample" "Sample")
   modulePatch <- createModulePatch "cog" root (makeRelative root packageRoot) "Sample.More"
   if packagePatchValid packagePatch && modulePatchValid modulePatch
     then pure "cog-package-module-creation: ok"
@@ -170,21 +162,21 @@ moduleSource moduleName =
 
 addSectionEntry :: String -> String -> String -> String
 addSectionEntry section entry text
-  | normalized `elem` map trimBlock (sectionValues section rows) = text
+  | normalized `elem` map RW.trimBlock (sectionValues section rows) = text
   | otherwise = unlines (insertEntry section ("  " ++ entry) rows)
   where
-    normalized = trimBlock entry
+    normalized = RW.trimBlock entry
     rows = lines text
 
 insertEntry :: String -> String -> [String] -> [String]
 insertEntry section entry rows =
-  case break ((== section) . trimBlock) rows of
+  case break ((== section) . RW.trimBlock) rows of
     (_, []) -> rows ++ [section, entry]
     (before, heading : after) -> before ++ heading : entry : after
 
 sectionValues :: String -> [String] -> [String]
 sectionValues section rows =
-  case dropWhile ((/= section) . trimBlock) rows of
+  case dropWhile ((/= section) . RW.trimBlock) rows of
     [] -> []
     _ : after -> takeWhile indented after
 
@@ -276,8 +268,8 @@ deleteModulePatch agent repoRoot packageRoot moduleName =
           if not sourceExists
             then pure ("module-delete: module not found: " ++ source)
             else do
-              nutText <- readStrict nut
-              body <- readStrict source
+              nutText <- RW.readFileStrict nut
+              body <- RW.readFileStrict source
               let remaining = definedBindingNames body
               if not (null remaining)
                 then
@@ -308,11 +300,11 @@ definedBindingNames body =
   nub
     [ name
     | row <- lines body,
-      isTopLevelLine row,
-      not (isSkippableTopLine row),
-      let trimmed = trimLine row,
-      not ("module " `prefixOf` trimmed),
-      not ("import " `prefixOf` trimmed),
+      RW.isTopLevelLine row,
+      not (RW.isSkippableTopLine row),
+      let trimmed = RW.trimLine row,
+      not ("module " `RW.prefixOf` trimmed),
+      not ("import " `RW.prefixOf` trimmed),
       trimmed /= "where",
       name <- take 1 (words trimmed)
     ]
@@ -323,15 +315,15 @@ dropSectionEntry section entry text =
   where
     go [] = []
     go (row : rest)
-      | trimBlock row == section = row : dropMatching rest
+      | RW.trimBlock row == section = row : dropMatching rest
       | otherwise = row : go rest
     dropMatching [] = []
     dropMatching (row : rest)
-      | trimBlock row == trimBlock entry = dropMatching rest
+      | RW.trimBlock row == RW.trimBlock entry = dropMatching rest
       | isSectionHeading row = row : go rest
       | otherwise = row : dropMatching rest
     isSectionHeading row =
-      not (null (trimBlock row)) && last (trimBlock row) == ':'
+      not (null (RW.trimBlock row)) && last (RW.trimBlock row) == ':'
 
 renderPatchWithDeletes :: String -> String -> [(FilePath, String)] -> [FilePath] -> String
 renderPatchWithDeletes agent title upserts deletes =
@@ -373,8 +365,4 @@ renderFile (path, content) =
     ++ jsonString content
     ++ "}"
 
-readStrict :: FilePath -> IO String
-readStrict path = do
-  content <- readFile path
-  length content `seq` pure content
 

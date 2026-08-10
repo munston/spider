@@ -11,7 +11,9 @@ import System.Environment
 import System.Exit
 import System.FilePath
 import System.Info
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 data AwsEnv =
   AwsEnv
@@ -311,7 +313,7 @@ ensureKey env keyName = do
           , keyName
           ]
       createDirectoryIfMissing True (keyDirectory keyPath)
-      writeFile keyPath keyMaterial
+      RW.writeFileTextAs keyPath keyMaterial
       restrictPrivateKeyFile keyPath
       pure
         Key
@@ -323,7 +325,7 @@ restrictPrivateKeyFile :: FilePath -> IO ()
 restrictPrivateKeyFile path
   | os == "mingw32" = pure ()
   | otherwise = do
-      (code, _stdoutText, stderrText) <- readProcessWithExitCode "chmod" ["600", path] ""
+      (code, _stdoutText, stderrText) <- Cmd.readProcessWithExitCode "chmod" ["600", path] ""
       case code of
         ExitSuccess -> pure ()
         ExitFailure _ -> fail ("Unable to restrict private key permissions: " ++ stderrText)
@@ -452,7 +454,7 @@ ensureAwsCli = do
 awsCliVersion :: IO String
 awsCliVersion = do
   awsPath <- ensureAwsCli
-  (exitCode, stdoutText, stderrText) <- readProcessWithExitCode awsPath ["--version"] ""
+  (exitCode, stdoutText, stderrText) <- Cmd.readProcessWithExitCode awsPath ["--version"] ""
   case exitCode of
     ExitSuccess -> pure (firstLine stdoutText)
     ExitFailure code ->
@@ -645,7 +647,7 @@ awsNoJsonEither env args = do
             , "Or set AWS_HOST_AWS_CLI to the full path of aws.exe."
             ]))
     Just awsPath -> do
-      (exitCode, stdoutText, stderrText) <- readProcessWithExitCode awsPath fullArgs ""
+      (exitCode, stdoutText, stderrText) <- Cmd.readProcessWithExitCode awsPath fullArgs ""
       pure
         (case exitCode of
           ExitSuccess -> Right stdoutText
@@ -717,7 +719,7 @@ installAwsCliWithWinget = do
     Nothing -> pure (Left "winget.exe was not found.")
     Just wingetPath -> do
       (exitCode, stdoutText, stderrText) <-
-        readProcessWithExitCode
+        Cmd.readProcessWithExitCode
           wingetPath
           [ "install"
           , "--id"
@@ -739,7 +741,7 @@ installAwsCliWithMsi = do
         "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest -Uri 'https://awscli.amazonaws.com/AWSCLIV2.msi' -OutFile "
           ++ quotePowerShell msiPath
   downloadResult <-
-    readProcessWithExitCode
+    Cmd.readProcessWithExitCode
       "powershell"
       [ "-NoProfile"
       , "-ExecutionPolicy"
@@ -752,7 +754,7 @@ installAwsCliWithMsi = do
     Left message -> pure (Left ("download failed:\n" ++ message))
     Right _ -> do
       installResult <-
-        readProcessWithExitCode
+        Cmd.readProcessWithExitCode
           "msiexec.exe"
           [ "/i"
           , msiPath
@@ -796,12 +798,7 @@ isDuplicatePermissionError :: String -> Bool
 isDuplicatePermissionError message = "InvalidPermission.Duplicate" `contains` message
 
 contains :: String -> String -> Bool
-contains needle haystack = any (needle `prefixOf`) (tails haystack)
-
-prefixOf :: String -> String -> Bool
-prefixOf [] _ = True
-prefixOf _ [] = False
-prefixOf (left:restLeft) (right:restRight) = left == right && prefixOf restLeft restRight
+contains needle haystack = any (needle `RW.prefixOf`) (tails haystack)
 
 tails :: [a] -> [[a]]
 tails [] = [[]]

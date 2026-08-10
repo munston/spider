@@ -20,9 +20,9 @@ library
       base >=4.14 && <5
     , containers
     , directory
-    , read-write-and-type
     , filepath
     , process
+    , read-write-and-type
     , time
 
 executable gizmo-runtime
@@ -32,6 +32,7 @@ executable gizmo-runtime
   build-depends:
       base >=4.14 && <5
     , gizmo-runtime
+    , read-write-and-type
 
 test-suite gizmo-runtime-contract
   type:             exitcode-stdio-1.0
@@ -40,7 +41,10 @@ test-suite gizmo-runtime-contract
   default-language: Haskell2010
   build-depends:
       base >=4.14 && <5
+    , bytestring
     , containers
     , directory
     , filepath
     , gizmo-runtime
+    , read-write-and-type
+    , time

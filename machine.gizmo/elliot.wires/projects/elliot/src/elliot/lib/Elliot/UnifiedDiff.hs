@@ -14,6 +14,7 @@ import Robocop.ModuleTransfer.Build
 import System.Directory
 import System.FilePath
 import System.IO
+import qualified ReadWriteAndType as RW
 
 data Hunk = Hunk Int [String]
 
@@ -176,17 +177,13 @@ submitJson :: (FilePath -> IO String) -> String -> IO String
 submitJson submitFn json =
   case (Aeson.eitherDecode (Bytes.pack json) :: Either String Aeson.Value) of
     Left err -> pure ("hs-json-diff-submit: generated invalid Forks JSON: " ++ err)
-    Right value -> do
-      tempDir <- getTemporaryDirectory
-      (jsonPath, handle) <- openTempFile tempDir "elliot-unified-diff-"
-      hSetBinaryMode handle True
-      Bytes.hPutStr handle (Aeson.encode value)
-      hClose handle
-      attempt <- try (submitFn jsonPath) :: IO (Either SomeException String)
-      removeFile jsonPath
-      case attempt of
-        Left err -> pure ("hs-json-diff-submit failed: " ++ show err)
-        Right out -> pure ("hs-json-diff-submit: ok\n" ++ out)
+    Right value ->
+      RW.withTempFilePath "elliot-unified-diff-" $ \jsonPath -> do
+        RW.writeFileLazyBytes jsonPath (Aeson.encode value)
+        attempt <- try (submitFn jsonPath) :: IO (Either SomeException String)
+        case attempt of
+          Left err -> pure ("hs-json-diff-submit failed: " ++ show err)
+          Right out -> pure ("hs-json-diff-submit: ok\n" ++ out)
 
 patchTitle :: Maybe String -> FilePath -> String
 patchTitle (Just title) _ = title

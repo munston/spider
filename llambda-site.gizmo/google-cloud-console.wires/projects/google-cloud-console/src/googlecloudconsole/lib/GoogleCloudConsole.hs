@@ -1,12 +1,13 @@
 module GoogleCloudConsole where
 
 import qualified Data.Text as T
-import qualified Data.Text.IO as T
 import System.Directory
 import System.Environment
 import System.Exit
 import System.FilePath
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 data VerifiedRoute = VerifiedRoute
   { routeOption :: String
@@ -72,9 +73,9 @@ generateSite = do
   currentDir <- getCurrentDirectory
   let dist = currentDir </> "dist"
   createDirectoryIfMissing True (dist </> "static")
-  T.writeFile (dist </> "index.html") indexHtml
-  T.writeFile (dist </> "login.html") loginHtml
-  T.writeFile (dist </> "account.html") accountHtml
+  RW.writeFileTextAs (dist </> "index.html") (T.unpack indexHtml)
+  RW.writeFileTextAs (dist </> "login.html") (T.unpack loginHtml)
+  RW.writeFileTextAs (dist </> "account.html") (T.unpack accountHtml)
   copyFile (currentDir </> "static" </> "auth.js") (dist </> "static" </> "auth.js")
   pure ("Generated static site at: " ++ dist)
 
@@ -85,14 +86,14 @@ deployBucket = do
     Nothing -> pure "Missing GCLOUD_BUCKET environment variable"
     Just bucket -> do
       let cmd = "gsutil -m rsync -r dist gs://" ++ bucket
-      ec <- system cmd
+      ec <- Cmd.system cmd
       if ec == ExitSuccess
         then pure "Deploy complete"
         else pure ("Deploy failed: " ++ show ec)
 
 listInstances :: IO String
 listInstances = do
-  ec <- system "gcloud compute instances list"
+  ec <- Cmd.system "gcloud compute instances list"
   if ec == ExitSuccess
     then pure "gcloud compute instances list complete"
     else pure ("gcloud returned: " ++ show ec)
@@ -101,7 +102,7 @@ sshInstance :: String -> [String] -> IO String
 sshInstance name rest = do
   let argStr = unwords rest
       cmd = "gcloud compute ssh " ++ name ++ (if null argStr then "" else (" -- " ++ argStr))
-  ec <- system cmd
+  ec <- Cmd.system cmd
   if ec == ExitSuccess
     then pure "gcloud ssh complete"
     else pure ("ssh failed: " ++ show ec)

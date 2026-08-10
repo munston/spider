@@ -7,8 +7,8 @@ import System.Directory
 import System.Environment
 import System.Exit
 import System.FilePath
-import System.Process
-
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 shieldingContractRoute :: IO String
 shieldingContractRoute = do
   resolved <- resolveWiresExecutable
@@ -21,7 +21,7 @@ shieldingContractRoute = do
             ]
         )
     Just wiresExe -> do
-      (code, out, err) <- readProcessWithExitCode wiresExe ["--shielding-contract"] ""
+      (code, out, err) <- Cmd.readProcessWithExitCode wiresExe ["--shielding-contract"] ""
       let trimmed = shieldingTrim (out ++ err)
       if code == ExitSuccess && all isSpace trimmed
         then

@@ -55,35 +55,15 @@
   async function renderInteraction(value) {
     interaction = value || interaction;
     if (!interaction) { return; }
-    interactionState.textContent = interaction.id + ' - revision ' + interaction.revision;
+    interactionState.textContent = interaction.id + ' ú revision ' + interaction.revision;
     shareButton.disabled = false;
     const messages = Array.isArray(interaction.messages) ? interaction.messages.slice(-10).reverse() : [];
-    const encryptedResults = Array.isArray(interaction.results) ? interaction.results.slice(-10).reverse() : [];
-    const results = [];
-    for (const entry of encryptedResults) {
-      try {
-        const report = await window.LLambdaInteractionCrypto.decryptResult(interactionKey, entry.result_id, entry.result);
-        if (report && report.interaction_id === interaction.id) { results.push({ entry: entry, report: report }); }
-      } catch (_error) {}
-    }
+    const results = Array.isArray(interaction.results) ? interaction.results.slice(-10).reverse() : [];
     resultInbox.replaceChildren();
     if (!messages.length && !results.length) {
-      const awaiting = document.createElement('article');
-      const heading = document.createElement('strong');
-      heading.textContent = 'Waiting for a patch';
-      awaiting.appendChild(heading);
-      const introduction = document.createElement('p');
-      introduction.textContent = 'The connector is ready. Give the interaction link to your GPT so it can guide you through preparing and landing a patch.';
-      awaiting.appendChild(introduction);
-      const steps = document.createElement('ol');
-      for (const instruction of [
-        'Select Enable ChatGPT access.',
-        'Copy the interaction link into your GPT conversation.',
-        'Tell the GPT what you want changed and ask it to use the llambda interaction to prepare and land the patch.',
-        'Keep this page and the Windows connector open. Landing and compilation results will appear here.'
-      ]) { const item = document.createElement('li'); item.textContent = instruction; steps.appendChild(item); }
-      awaiting.appendChild(steps);
-      resultInbox.appendChild(awaiting);
+      const empty = document.createElement('p');
+      empty.textContent = 'No local compilation reports uploaded yet.';
+      resultInbox.appendChild(empty);
       return;
     }
     for (const message of messages) {
@@ -91,19 +71,20 @@
       try { report = message.kind === 'landing-result' ? JSON.parse(message.text) : null; } catch (_error) {}
       const article = document.createElement('article');
       const heading = document.createElement('strong');
-      heading.textContent = report ? ((report.ok === false ? 'Failed' : 'Completed') + ' - ' + (report.summary || message.kind)) : ('Verified connector message - ' + message.kind);
+      heading.textContent = report ? ((report.ok === false ? 'Failed' : 'Completed') + ' ú ' + (report.summary || message.kind)) : ('Verified connector message ú ' + message.kind);
       article.appendChild(heading);
       const diagnostics = report && Array.isArray(report.diagnostics) ? report.diagnostics : [];
       diagnostics.forEach(function (diagnostic) { const line = document.createElement('pre'); line.textContent = typeof diagnostic === 'string' ? diagnostic : JSON.stringify(diagnostic, null, 2); article.appendChild(line); });
       if (!report) { const line = document.createElement('pre'); line.textContent = message.text; article.appendChild(line); }
       resultInbox.appendChild(article);
     }
-    for (const item of results) {
-      const entry = item.entry;
-      const report = item.report;
+    for (const entry of results) {
+      let report;
+      try { report = await window.LLambdaInteractionCrypto.decryptResult(interactionKey, entry.result_id, entry.result); }
+      catch (_error) { continue; }
       const article = document.createElement('article');
       const heading = document.createElement('strong');
-      heading.textContent = (report.ok === false ? 'Failed' : 'Completed') + ' - ' + (report.summary || report.state || entry.result_id);
+      heading.textContent = (report.ok === false ? 'Failed' : 'Completed') + ' ú ' + (report.summary || report.state || entry.result_id);
       article.appendChild(heading);
       const diagnostics = Array.isArray(report.diagnostics) ? report.diagnostics : [];
       diagnostics.forEach(function (diagnostic) { const line = document.createElement('pre'); line.textContent = typeof diagnostic === 'string' ? diagnostic : JSON.stringify(diagnostic, null, 2); article.appendChild(line); });
@@ -148,9 +129,7 @@
       const response = await fetch(connector.origin + '/results', { cache: 'no-store', mode: 'cors' });
       if (!response.ok) { return; }
       const payload = await response.json();
-      const results = Array.isArray(payload.results)
-        ? payload.results.filter(function (result) { return result && result.interaction_id === interaction.id; })
-        : [];
+      const results = Array.isArray(payload.results) ? payload.results : [];
       for (const result of results) {
         const resultId = 'local-' + String(result.id) + '-' + String(result.at || result.completed_at || 'undated');
         const encrypted = await window.LLambdaInteractionCrypto.encryptResult(interactionKey, resultId, result);

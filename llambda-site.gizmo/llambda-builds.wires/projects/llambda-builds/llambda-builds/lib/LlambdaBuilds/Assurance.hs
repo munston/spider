@@ -4,13 +4,12 @@ import System.Directory
 import System.Environment
 import System.Exit
 import System.FilePath
-import System.Process
-
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 runAssurance :: String -> IO String
 runAssurance scope = do
   script <- discoverScript
   let args = if scope == "global" then [script] else [script, "--scope", scope]
-  (code, out, err) <- readProcessWithExitCode "node" args ""
+  (code, out, err) <- Cmd.readProcessWithExitCode "node" args ""
   case code of
     ExitSuccess -> pure (out ++ err)
     ExitFailure value -> fail ("assurance ledger failed with exit " ++ show value ++ "\n" ++ out ++ err)

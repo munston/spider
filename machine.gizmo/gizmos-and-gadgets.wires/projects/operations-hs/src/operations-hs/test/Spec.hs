@@ -11,10 +11,13 @@ import System.Directory
 import System.Exit
 import System.FilePath
 import System.IO
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified Data.ByteString as BS
 import qualified OperationsHost
 import qualified OperationsHost.Parallel as Parallel
 import qualified Accelerator
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 data Sandbox = Sandbox
   { sbBase :: FilePath,
@@ -27,7 +30,7 @@ data Result = Result ExitCode String String
 main :: IO ()
 main = do
   gitAvailable >>= \case
-    False -> putStrLn "operations-hs-contract skipped: git not available"
+    False -> RW.putStrLn "operations-hs-contract skipped: git not available"
     True -> do
       scenario "gadget lifecycle: init, land, replay-plan, amalgamate, promote" gadgetLifecycle
       scenario "acceptance lock: amalgamate blocked until agent accepts most recent amalgamation" acceptanceLock
@@ -49,16 +52,16 @@ main = do
       scenario "misspelled ownership option is refused" misspelledOwnershipOption
       scenario "second scratchpad open is rejected without changing first content" scratchpadExclusiveOpen
       {- scenario "gadget-sync-all refuses dirty uncaptured lane" dirtySyncRefused -}
-      putStrLn "operations-hs native contract passed"
+      RW.putStrLn "operations-hs native contract passed"
 
 scenario :: String -> IO () -> IO ()
 scenario title body = do
-  putStr ("Scenario: " ++ title ++ " ... ")
+  RW.putStr ("Scenario: " ++ title ++ " ... ")
   body `catch` \(e :: SomeException) -> do
-    putStrLn "FAIL"
-    hPutStrLn stderr (show e)
+    RW.putStrLn "FAIL"
+    RW.putStrLnErr (show e)
     exitFailure
-  putStrLn "PASS"
+  RW.putStrLn "PASS"
 
 withSandbox :: String -> [(FilePath, String)] -> (Sandbox -> IO a) -> IO a
 withSandbox name seed body = bracket (createSandbox name seed) cleanup body
@@ -111,7 +114,7 @@ gadgetLifecycle = withSandbox "gadget" [] $ \sb -> do
     assertEqual ("lane starts even: " ++ agent) "true" =<< sameRef sb "origin/gadgets/sbx/core/main" ("origin/gadget-agents/sbx/core/" ++ agent)
 
   let patch = sbBase sb </> "ed-patch.json"
-  writeFile patch "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"native ad hoc\",\"files\":[{\"op\":\"upsert\",\"path\":\"accepted/ed.txt\",\"content\":\"accepted-ed\\n\"}]}\n"
+  RW.writeFileTextAs patch "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"native ad hoc\",\"files\":[{\"op\":\"upsert\",\"path\":\"accepted/ed.txt\",\"content\":\"accepted-ed\\n\"}]}\n"
   ops_ sb ["forks", "gadget-land-json-file", "sbx", "core", "ed", patch, "--profile", "quick"]
   -- A JSON landing reaches the agent's lane, not integration. Integration moves
   -- only through amalgamation, which is what makes a landing reviewable rather
@@ -196,7 +199,7 @@ recoverableConflict = withSandbox "conflict" [("shared.txt", "value=base\n")] $ 
     Result ExitSuccess _ _ -> fail "expected conflict"
     Result _ out err -> assertContains "manual replay message" "requires manual edit before replay" (out ++ err)
   assertEqual "first edit stays accepted" "value=ed\n" =<< showFile sb "origin/gadgets/sbx/core/main" "shared.txt"
-  patch <- readFile (sbClone sb </> ".forks" </> "gadget-submissions" </> "sbx_core_edd.patch")
+  patch <- RW.readFileStrict (sbClone sb </> ".forks" </> "gadget-submissions" </> "sbx_core_edd.patch")
   assertContains "captured conflicting patch remains editable" "value=edd" patch
 
 {- PROVENANCE ? agent insult (July 2026), preserved, not active.
@@ -226,8 +229,7 @@ payloadBinaryWrite :: IO ()
 payloadBinaryWrite = withSandbox "payload-binary" [] $ \sb -> do
   ops_ sb ["forks", "gadget-init", "sbx", "core"]
   let patch = sbBase sb </> "binary-payload.json"
-  writeFile
-    patch
+  RW.writeFileTextAs patch
     "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"binary payload\",\"files\":[{\"op\":\"upsert\",\"path\":\"bytes/crlf.txt\",\"content\":\"first\\r\\nsecond\\r\\n\"}]}\n"
   ops_ sb ["forks", "gadget-land-json-file", "sbx", "core", "ed", patch, "--profile", "quick"]
   -- The landing reaches the agent's lane; integration moves on amalgamation.
@@ -246,21 +248,16 @@ showFileBytes sb ref path = do
   -- Send the process's own stdout into a binary handle: that is the only way to
   -- see the stored bytes without a text-mode handle rewriting them, which for a
   -- test about byte preservation would defeat the entire point.
-  sink <- openBinaryFile output WriteMode
+  sink <- RW.openBinaryWriteHandle output
   (_, _, _, ph) <-
-    createProcess
-      (proc "git" ["cat-file", "blob", ref ++ ":" ++ toGitPath path])
-        { cwd = Just (sbClone sb),
-          std_out = UseHandle sink
-        }
-  code <- waitForProcess ph
+    Cmd.createProcess
+      (Cmd.useStdoutHandle sink (Cmd.inDirectory (sbClone sb) (Cmd.proc "git" ["cat-file", "blob", ref ++ ":" ++ toGitPath path])))
+  code <- Cmd.waitForProcess ph
+  RW.hClose sink
   unless (code == ExitSuccess) (fail ("git cat-file blob failed for " ++ ref ++ ":" ++ path))
-  bytes <-
-    withBinaryFile output ReadMode $ \handle -> do
-      content <- hGetContents handle
-      length content `seq` pure (map fromEnum content)
+  raw <- RW.readFileBytes output
   removeFile output
-  pure bytes
+  pure (map fromIntegral (BS.unpack raw))
 
 repositoryReplay :: IO ()
 repositoryReplay = withSandbox "repo-replay" [("history/obsolete.txt", "obsolete\n")] $ \sb -> do
@@ -547,7 +544,7 @@ scratchpadExclusiveOpen = withSandbox "scratchpad-exclusive" [] $ \sb -> do
   case second of
     Result ExitSuccess out err -> fail ("second scratchpad open was accepted\n" ++ out ++ err)
     Result (ExitFailure _) out err -> assertContains "second open names existing scratchpad" "scratchpad already open" (out ++ err)
-  after <- readFile marker
+  after <- RW.readFileStrict marker
   assertEqual "second scratchpad open leaves first content unchanged" "first process bytes\n" after
 
 ops :: Sandbox -> [String] -> IO Result
@@ -562,7 +559,7 @@ ops_ sb args = ops sb args >> pure ()
 
 opsAllowFailure :: Sandbox -> [String] -> IO Result
 opsAllowFailure sb args = do
-  (code, out, err) <- readCreateProcessWithExitCode ((proc "operations-hs" args) {cwd = Just (sbClone sb)}) ""
+  (code, out, err) <- Cmd.captureIn (Just (sbClone sb)) "operations-hs" args
   pure (Result code out err)
 
 stdoutOf :: Result -> String
@@ -570,12 +567,12 @@ stdoutOf (Result _ out _) = out
 
 gitAvailable :: IO Bool
 gitAvailable = do
-  (code, _, _) <- readCreateProcessWithExitCode (proc "git" ["--version"]) ""
+  (code, _, _) <- Cmd.capture "git" ["--version"]
   pure (code == ExitSuccess)
 
 git :: FilePath -> [String] -> IO String
 git root args = do
-  (code, out, err) <- readCreateProcessWithExitCode ((proc "git" args) {cwd = Just root}) ""
+  (code, out, err) <- Cmd.captureIn (Just root) "git" args
   case code of
     ExitSuccess -> pure (trim out)
     ExitFailure _ -> fail ("git " ++ unwords args ++ " failed in " ++ root ++ "\n" ++ out ++ err)
@@ -597,14 +594,14 @@ sameRef sb left right = do
 showFile :: Sandbox -> String -> FilePath -> IO String
 showFile sb ref p = do
   git_ (sbClone sb) ["fetch", "-q", "origin"]
-  (code, out, _) <- readCreateProcessWithExitCode ((proc "git" ["show", ref ++ ":" ++ toGitPath p]) {cwd = Just (sbClone sb)}) ""
+  (code, out, _) <- Cmd.captureIn (Just (sbClone sb)) "git" ["show", ref ++ ":" ++ toGitPath p]
   pure $ case code of
     ExitSuccess -> normalizeLf out
     ExitFailure _ -> ""
 
 -- | Write a fixture with exactly the bytes given.
 --
--- writeFile is text mode on Windows and rewrites every LF as CRLF. The product
+-- RW.writeFileTextAs is text mode on Windows and rewrites every LF as CRLF. The product
 -- writes payload content as bytes, so a fixture written through the conversion
 -- disagrees with the replayed copy of the same file by its line endings alone,
 -- and the amalgamation's three-way apply reports a conflict that exists only
@@ -614,7 +611,7 @@ writeText :: FilePath -> FilePath -> String -> IO ()
 writeText root p text = do
   let target = root </> p
   createDirectoryIfMissing True (takeDirectory target)
-  withBinaryFile target WriteMode (\handle -> hPutStr handle text)
+  RW.writeFileTextAs target text
 
 assertEqual :: String -> String -> String -> IO ()
 assertEqual label expected actual =
@@ -636,14 +633,14 @@ githubConnector = withSandbox "github" [("remote-marker.txt", "before-push\n")] 
   ops_ sb ["forks", "github-push"]
   git_ (sbBase sb) ["clone", "-q", "-b", "main", originUrl, "mirror"]
   let mirror = sbBase sb </> "mirror"
-  content <- readFile (mirror </> "remote-marker.txt")
+  content <- RW.readFileStrict (mirror </> "remote-marker.txt")
   assertEqual "github push propagated marker" "after-push\n" content
   writeText mirror "remote-marker.txt" "after-pull\n"
   git_ mirror ["add", "remote-marker.txt"]
   git_ mirror ["commit", "-q", "-m", "mirror update"]
   ops_ (Sandbox (sbBase sb) (sbOrigin sb) mirror) ["forks", "github-push"]
   ops_ sb ["forks", "github-pull"]
-  pulled <- readFile (sbClone sb </> "remote-marker.txt")
+  pulled <- RW.readFileStrict (sbClone sb </> "remote-marker.txt")
   assertEqual "github pull refreshed clone" "after-pull\n" pulled
 
 -- | A scratchpad must not inherit a lane's staleness.
@@ -685,10 +682,8 @@ scratchpadReplayBytes = withSandbox "scratchpad-replay-bytes" [] $ \sb -> do
   writeText (scratchpadIn sb "ed") "replay/probe.txt" "alpha\nbeta\ngamma\n"
   ops_ sb ["forks", "scratchpad-renew", "sbx", "core", "ed"]
   let patch = sbClone sb </> ".forks" </> "scratchpad-replays" </> "sbx_core_ed.patch"
-  bytes <-
-    withBinaryFile patch ReadMode $ \handle -> do
-      content <- hGetContents handle
-      length content `seq` pure (map fromEnum content)
+  raw <- RW.readFileBytes patch
+  let bytes = map fromIntegral (BS.unpack raw) :: [Int]
   assertEqual "preserved replay carries no carriage returns" "0" (show (length (filter (== 13) bytes)))
   assertEqual "preserved replay is not empty" "True" (show (not (null bytes)))
 

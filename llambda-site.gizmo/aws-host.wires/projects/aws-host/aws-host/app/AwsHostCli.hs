@@ -13,7 +13,9 @@ import System.Directory
 import System.Environment
 import System.Exit
 import System.FilePath
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 type Key = AwsSimpleInstanceManager.Key
 
@@ -198,14 +200,14 @@ dispatchArgs args =
     ["start", instanceId] -> runStart instanceId
     ["stop", instanceId] -> runStop instanceId
     ["terminate", instanceId] -> runTerminate instanceId
-    _ -> putStrLn usageText
+    _ -> RW.putStrLn usageText
 
 runSetupEnv :: IO ()
 runSetupEnv = do
   awsPath <- ensureAwsCli
   versionText <- awsCliVersion
-  putStrLn ("AWS CLI path: " ++ awsPath)
-  putStrLn ("AWS CLI version: " ++ versionText)
+  RW.putStrLn ("AWS CLI path: " ++ awsPath)
+  RW.putStrLn ("AWS CLI version: " ++ versionText)
 
 runCheckEnv :: IO ()
 runCheckEnv = do
@@ -213,29 +215,29 @@ runCheckEnv = do
   versionText <- awsCliVersion
   env <- loadConfiguredEnv
   imageId <- resolveDefaultAmi env
-  putStrLn ("AWS CLI path: " ++ awsPath)
-  putStrLn ("AWS CLI version: " ++ versionText)
-  putStrLn ("default AMI: " ++ imageId)
+  RW.putStrLn ("AWS CLI path: " ++ awsPath)
+  RW.putStrLn ("AWS CLI version: " ++ versionText)
+  RW.putStrLn ("default AMI: " ++ imageId)
 
 runCurrentHost :: IO ()
 runCurrentHost = do
   maybeState <- loadManagedHostState
   case maybeState of
-    Nothing -> putStrLn "No current host recorded."
+    Nothing -> RW.putStrLn "No current host recorded."
     Just state -> do
-      putStrLn ("state file: " ++ managedHostStatePathLiteral)
-      putStrLn ("instance id: " ++ managedInstanceId state)
-      putStrLn ("host address: " ++ managedHostAddress state)
-      putStrLn ("region: " ++ managedRegion state)
-      putStrLn ("key name: " ++ managedKeyName state)
-      putStrLn ("security group: " ++ managedSecurityGroupName state)
+      RW.putStrLn ("state file: " ++ managedHostStatePathLiteral)
+      RW.putStrLn ("instance id: " ++ managedInstanceId state)
+      RW.putStrLn ("host address: " ++ managedHostAddress state)
+      RW.putStrLn ("region: " ++ managedRegion state)
+      RW.putStrLn ("key name: " ++ managedKeyName state)
+      RW.putStrLn ("security group: " ++ managedSecurityGroupName state)
 
 runNodes :: IO ()
 runNodes = do
   registry <- loadNodeRegistry
-  putStrLn ("nodes file: " ++ nodesRegistryPathLiteral)
+  RW.putStrLn ("nodes file: " ++ nodesRegistryPathLiteral)
   case registryNodes registry of
-    [] -> putStrLn "No nodes registered."
+    [] -> RW.putStrLn "No nodes registered."
     nodes0 -> mapM_ printNode nodes0
 
 runNodeAddCurrent :: String -> IO ()
@@ -255,7 +257,7 @@ runNodeAddCurrent name = do
           , nodeTrustedPeers = []
           }
   upsertNode node
-  putStrLn ("registered current host as node: " ++ name)
+  RW.putStrLn ("registered current host as node: " ++ name)
 
 runNodeAdd :: String -> String -> String -> IO ()
 runNodeAdd name instanceId hostAddress = do
@@ -274,7 +276,7 @@ runNodeAdd name instanceId hostAddress = do
           , nodeTrustedPeers = []
           }
   upsertNode node
-  putStrLn ("registered node: " ++ name)
+  RW.putStrLn ("registered node: " ++ name)
 
 runNodeRemove :: String -> IO ()
 runNodeRemove name = do
@@ -284,7 +286,7 @@ runNodeRemove name = do
       { registryNodes =
           map (removeTrustedPeer name) (filter (\node -> nodeName node /= name) (registryNodes registry))
       }
-  putStrLn ("removed node: " ++ name)
+  RW.putStrLn ("removed node: " ++ name)
 
 runNodePing :: String -> IO ()
 runNodePing name = do
@@ -296,7 +298,7 @@ runNodeSshCheck name = do
   node <- requireNode name
   session <- loadNodeSshSession node
   result <- runRemoteCommand session "whoami && uname -a"
-  putStr result
+  RW.putStr result
 
 runSetupNodeHaskell :: String -> IO ()
 runSetupNodeHaskell name = do
@@ -333,7 +335,7 @@ runStopNodeDaemon name = do
   node <- requireNode name
   session <- loadNodeSshSession node
   output <- stopRemoteDaemon session
-  putStr output
+  RW.putStr output
 
 runTrustNode :: String -> String -> IO ()
 runTrustNode fromName toName = do
@@ -351,21 +353,21 @@ runTrustNode fromName toName = do
                 (registryNodes registry)
           }
   saveNodeRegistry updated
-  putStrLn (fromName ++ " now trusts " ++ toName)
+  RW.putStrLn (fromName ++ " now trusts " ++ toName)
 
 runSyncNetworkConfig :: IO ()
 runSyncNetworkConfig = do
   registry <- loadNodeRegistry
   case registryNodes registry of
-    [] -> putStrLn "No nodes registered."
+    [] -> RW.putStrLn "No nodes registered."
     nodes0 -> mapM_ (syncNodeNetworkConfig registry) nodes0
 
 runServers :: IO ()
 runServers = do
   registry <- loadServerRegistry
-  putStrLn ("servers file: " ++ serversRegistryPathLiteral)
+  RW.putStrLn ("servers file: " ++ serversRegistryPathLiteral)
   case registryServers registry of
-    [] -> putStrLn "No servers registered."
+    [] -> RW.putStrLn "No servers registered."
     servers0 -> mapM_ printServer servers0
 
 runServerAdd :: String -> String -> String -> String -> IO ()
@@ -380,7 +382,7 @@ runServerAdd name nodeName0 portText command = do
           , serverCommand = command
           }
   upsertServer server
-  putStrLn ("registered server: " ++ name)
+  RW.putStrLn ("registered server: " ++ name)
 
 runServerPing :: String -> IO ()
 runServerPing name = do
@@ -420,21 +422,21 @@ runCreateWithName hostName = do
       , managedKeyName = keyName
       , managedSecurityGroupName = securityGroupName
       }
-  putStrLn ("instance id: " ++ hostInstanceId host)
-  putStrLn ("host address: " ++ address)
-  putStrLn ("launch AMI: " ++ imageId)
+  RW.putStrLn ("instance id: " ++ hostInstanceId host)
+  RW.putStrLn ("host address: " ++ address)
+  RW.putStrLn ("launch AMI: " ++ imageId)
 
 runStatus :: String -> IO ()
 runStatus instanceId = do
   env <- loadConfiguredEnv
   status <- describeHostId env instanceId
-  putStrLn (show status)
+  RW.putStrLn (show status)
 
 runSshCheck :: String -> IO ()
 runSshCheck instanceId = do
   session <- loadSshSession instanceId
   result <- runRemoteCommand session "whoami && uname -a"
-  putStr result
+  RW.putStr result
 
 runSetupRemoteHaskell :: String -> IO ()
 runSetupRemoteHaskell instanceId = do
@@ -444,7 +446,7 @@ runSetupRemoteHaskell instanceId = do
 runSetupRemoteHaskellSession :: SshSession -> IO ()
 runSetupRemoteHaskellSession session = do
   result <- runRemoteCommand session (remoteGhcupBootstrapCommand ++ "; " ++ remoteHaskellVersionCommand)
-  putStr result
+  RW.putStr result
 
 runOpenDaemonPort :: IO ()
 runOpenDaemonPort = do
@@ -453,7 +455,7 @@ runOpenDaemonPort = do
   securityGroupName <- maybe "aws-host-proof-sg" id <$> lookupEnv "AWS_HOST_SECURITY_GROUP"
   securityGroup <- ensureSecurityGroup env securityGroupName
   _ <- allowTcp env securityGroup (tcpPort port)
-  putStrLn ("opened daemon port: " ++ show port)
+  RW.putStrLn ("opened daemon port: " ++ show port)
 
 runDeploySource :: String -> IO ()
 runDeploySource instanceId = do
@@ -474,7 +476,7 @@ runDeploySourceSession session = do
   copyDirectoryIfMissing session projectRoot remoteLayer
   -- list the wrapper folder on the remote to confirm the project was copied
   listing <- runRemoteCommand session ("ls -la " ++ remoteLayer ++ " || true")
-  putStrLn ("remote deploy layer listing:\n" ++ listing)
+  RW.putStrLn ("remote deploy layer listing:\n" ++ listing)
   _ <- runRemoteCommand session remoteGhcupBootstrapCommand
   _ <-
     runRemoteCommand
@@ -487,8 +489,8 @@ runDeploySourceSession session = do
         ++ remoteBin
         ++ " --overwrite-policy=always")
   _ <- startRemoteDaemon session port remoteBin remoteLog
-  putStrLn ("deployed source build to " ++ remoteBin)
-  putStrLn ("daemon log: " ++ remoteLog)
+  RW.putStrLn ("deployed source build to " ++ remoteBin)
+  RW.putStrLn ("daemon log: " ++ remoteLog)
 
 runRefreshSourceSession :: SshSession -> IO ()
 runRefreshSourceSession session = do
@@ -497,7 +499,7 @@ runRefreshSourceSession session = do
       remoteLayer = remoteRoot ++ "/aws-host"
       remoteSource = remoteLayer ++ "/" ++ takeFileName projectRoot
   _ <- runRemoteCommand session ("rm -rf " ++ shellQuote remoteSource ++ " && mkdir -p " ++ shellQuote remoteLayer)
-  putStrLn ("remote source refresh uploading: " ++ projectRoot ++ " -> " ++ remoteLayer)
+  RW.putStrLn ("remote source refresh uploading: " ++ projectRoot ++ " -> " ++ remoteLayer)
   copySourceDirectory session projectRoot remoteLayer
 
 runDeployButtonsSession :: SshSession -> IO ()
@@ -509,7 +511,7 @@ runDeployButtonsSession session = do
       remoteButtonsBin = remoteRoot ++ "/buttons/bin"
   copyDirectoryIfMissing session buttonsRoot remoteButtonsSource
   listing <- runRemoteCommand session ("ls -la " ++ remoteButtonsSource ++ " || true")
-  putStrLn ("remote buttons source listing:\n" ++ listing)
+  RW.putStrLn ("remote buttons source listing:\n" ++ listing)
   _ <- runRemoteCommand session remoteGhcupBootstrapCommand
   output <-
     runRemoteCommand
@@ -521,8 +523,8 @@ runDeployButtonsSession session = do
         ++ " && cabal v2-install exe:buttons --install-method=copy --installdir="
         ++ remoteButtonsBin
         ++ " --overwrite-policy=always")
-  putStr output
-  putStrLn ("deployed remote buttons to " ++ remoteButtonsBin)
+  RW.putStr output
+  RW.putStrLn ("deployed remote buttons to " ++ remoteButtonsBin)
 
 runDeployControllerSession :: SshSession -> IO ()
 runDeployControllerSession session = do
@@ -543,8 +545,8 @@ runDeployControllerSession session = do
         ++ " && cabal v2-install exe:aws-host-cli --install-method=copy --installdir="
         ++ remoteBin
         ++ " --overwrite-policy=always")
-  putStr output
-  putStrLn ("deployed remote controller to " ++ remoteBin)
+  RW.putStr output
+  RW.putStrLn ("deployed remote controller to " ++ remoteBin)
 
 copyDirectoryIfMissing :: SshSession -> FilePath -> FilePath -> IO ()
 copyDirectoryIfMissing session localPath remoteParent = do
@@ -557,10 +559,10 @@ copyDirectoryIfMissing session localPath remoteParent = do
         ++ " ]; then echo present; else echo missing; fi")
   case lines existsText of
     "present":_ ->
-      putStrLn ("remote copy skipped, already present: " ++ remoteTarget)
+      RW.putStrLn ("remote copy skipped, already present: " ++ remoteTarget)
     _ -> do
       _ <- runRemoteCommand session ("mkdir -p " ++ shellQuote remoteParent)
-      putStrLn ("remote copy uploading: " ++ localPath ++ " -> " ++ remoteParent)
+      RW.putStrLn ("remote copy uploading: " ++ localPath ++ " -> " ++ remoteParent)
       copySourceDirectory session localPath remoteParent
 
 copySourceDirectory :: SshSession -> FilePath -> FilePath -> IO ()
@@ -640,7 +642,7 @@ runRemoteButtonsWith clean environment nodeName0 target = do
         ++ (if clean then " --clean " else " ")
         ++ " "
         ++ shellQuote target)
-  putStr output
+  RW.putStr output
 
 environmentPrefix :: [(String, String)] -> String
 environmentPrefix [] = ""
@@ -653,7 +655,7 @@ parseEnvAssignment :: String -> IO (String, String)
 parseEnvAssignment raw =
   case break (== '=') raw of
     (name, '=':value) | validEnvName name -> pure (name, value)
-    _ -> fail ("Environment assignment must be NAME=value with a shell-safe NAME: " ++ raw)
+    _ -> fail ("Environment assignment must be NAME=value with a Cmd.shell-safe NAME: " ++ raw)
 
 validEnvName :: String -> Bool
 validEnvName [] = False
@@ -672,7 +674,7 @@ runDeployNix instanceId = do
   storePath <- buildNixClosureWithWsl
   copyNixClosureWithWsl session storePath
   _ <- startRemoteDaemon session port (storePath ++ "/bin") (remoteHome session ++ "/aws-host-deploy/daemon.log")
-  putStrLn ("deployed Nix closure: " ++ storePath)
+  RW.putStrLn ("deployed Nix closure: " ++ storePath)
 
 runVerifyDaemon :: String -> IO ()
 runVerifyDaemon hostOrNode = do
@@ -694,7 +696,7 @@ runVerifyHost host port = do
         send client "ping"
         receive client)
   case response of
-    Just "pong" -> putStrLn "daemon verified: pong"
+    Just "pong" -> RW.putStrLn "daemon verified: pong"
     Just other -> fail ("daemon returned unexpected response: " ++ other)
     Nothing -> fail "daemon closed before responding"
 
@@ -702,19 +704,19 @@ runStart :: String -> IO ()
 runStart instanceId = do
   env <- loadConfiguredEnv
   status <- startHost env instanceId
-  putStrLn (show status)
+  RW.putStrLn (show status)
 
 runStop :: String -> IO ()
 runStop instanceId = do
   env <- loadConfiguredEnv
   status <- stopHost env instanceId
-  putStrLn (show status)
+  RW.putStrLn (show status)
 
 runTerminate :: String -> IO ()
 runTerminate instanceId = do
   env <- loadConfiguredEnv
   terminateHostId env instanceId
-  putStrLn ("terminated instance: " ++ instanceId)
+  RW.putStrLn ("terminated instance: " ++ instanceId)
 
 runTerminateNode :: String -> IO ()
 runTerminateNode name = do
@@ -761,8 +763,8 @@ saveManagedHostState :: ManagedHostState -> IO ()
 saveManagedHostState state = do
   path <- managedHostStatePath
   createDirectoryIfMissing True (takeDirectory path)
-  LBS.writeFile path (Aeson.encode state)
-  putStrLn ("saved current host: " ++ path)
+  RW.writeFileLazyBytes path (Aeson.encode state)
+  RW.putStrLn ("saved current host: " ++ path)
 
 managedHostStatePath :: IO FilePath
 managedHostStatePath = do
@@ -784,7 +786,7 @@ saveNodeRegistry :: NodeRegistry -> IO ()
 saveNodeRegistry registry = do
   path <- nodesRegistryPath
   createDirectoryIfMissing True (takeDirectory path)
-  LBS.writeFile path (Aeson.encode registry)
+  RW.writeFileLazyBytes path (Aeson.encode registry)
 
 nodesRegistryPath :: IO FilePath
 nodesRegistryPath = do
@@ -806,7 +808,7 @@ saveServerRegistry :: ServerRegistry -> IO ()
 saveServerRegistry registry = do
   path <- serversRegistryPath
   createDirectoryIfMissing True (takeDirectory path)
-  LBS.writeFile path (Aeson.encode registry)
+  RW.writeFileLazyBytes path (Aeson.encode registry)
 
 serversRegistryPath :: IO FilePath
 serversRegistryPath = do
@@ -866,7 +868,7 @@ addUnique value values
 
 printNode :: NodeRecord -> IO ()
 printNode node =
-  putStrLn
+  RW.putStrLn
     (nodeName node
       ++ "  instance="
       ++ nodeInstanceId node
@@ -879,7 +881,7 @@ printNode node =
 
 printServer :: ServerRecord -> IO ()
 printServer server =
-  putStrLn
+  RW.putStrLn
     (serverName server
       ++ "  node="
       ++ serverNodeName server
@@ -960,11 +962,11 @@ syncNodeNetworkConfig registry node = do
           ]
   tempDir <- getTemporaryDirectory
   let localPath = tempDir </> ("aws-host-network-" ++ nodeName node ++ ".json")
-  LBS.writeFile localPath (Aeson.encode payload)
+  RW.writeFileLazyBytes localPath (Aeson.encode payload)
   session <- loadNodeSshSession node
   _ <- runRemoteCommand session "mkdir -p ~/aws-host-deploy"
   copyFiles session localPath "~/aws-host-deploy/network.json"
-  putStrLn ("synced network config to " ++ nodeName node)
+  RW.putStrLn ("synced network config to " ++ nodeName node)
 
 nodePeerJson :: NodeRecord -> Aeson.Value
 nodePeerJson node =
@@ -1102,7 +1104,7 @@ copyNixClosureWithWsl session storePath = do
 
 runProcessChecked :: FilePath -> [String] -> IO String
 runProcessChecked command args = do
-  (exitCode, stdoutText, stderrText) <- readProcessWithExitCode command args ""
+  (exitCode, stdoutText, stderrText) <- Cmd.readProcessWithExitCode command args ""
   case exitCode of
     ExitSuccess -> pure stdoutText
     ExitFailure code ->
@@ -1160,7 +1162,7 @@ writeFallbackConfig = do
         , "  \"region\": " ++ show regionName
         , "}"
         ]
-  writeFile configPath configText
+  RW.writeFileTextAs configPath configText
   pure configPath
 
 usageText :: String

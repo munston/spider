@@ -27,6 +27,7 @@ import Merlin.Scan.Gearbox
 import Merlin.Types
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 -- | Generated lifecycle artefacts, which are the files that carry roots.
 --
@@ -95,9 +96,9 @@ findAfter marker lowered original =
 foreignRootLineIssues :: FilePath -> String -> FilePath -> Int -> String -> [Issue]
 foreignRootLineIssues root collection file n line
   | scratchpadReference line =
-      [Issue (makeRelative root file) n Error "foreign-root-scratchpad" (trimLine line)]
+      [Issue (makeRelative root file) n Error "foreign-root-scratchpad" (RW.trimLine line)]
   | otherwise =
-      [ Issue (makeRelative root file) n Error "foreign-root" (trimLine line)
+      [ Issue (makeRelative root file) n Error "foreign-root" (RW.trimLine line)
       | Just named <- [collectionNameIn line],
         not (null named),
         map toLower named /= map toLower collection
@@ -108,12 +109,10 @@ scratchpadReference line =
   let lowered = map toLower line
    in "scratchpads\\" `isInfixOf` lowered || "scratchpads/" `isInfixOf` lowered
 
-trimLine :: String -> String
-trimLine = take 200 . dropWhile isSpace
 
 scanForeignRootFile :: FilePath -> String -> FilePath -> IO [Issue]
 scanForeignRootFile root collection file = do
-  text <- readFile file
+  text <- RW.readFileStrict file
   length text `seq` pure ()
   pure (concat (zipWith (foreignRootLineIssues root collection file) [1 ..] (lines text)))
 
@@ -220,5 +219,5 @@ loadForeignRootGears root = do
       if not present
         then pure (label, Nothing)
         else do
-          text <- readFile path
+          text <- RW.readFileStrict path
           length text `seq` pure (label, Just text)

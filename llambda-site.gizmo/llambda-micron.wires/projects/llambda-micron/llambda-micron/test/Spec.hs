@@ -6,6 +6,7 @@ import Data.List
 import LlambdaMicron
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 main :: IO ()
 main = do
@@ -18,7 +19,7 @@ main = do
   createDirectoryIfMissing True (machineRoot </> "machine.gizmo")
   createDirectoryIfMissing True (micronRoot </> "bin")
   createDirectoryIfMissing True invalidRoot
-  writeFile (micronRoot </> "bin" </> "llambda-micron.exe") "micron"
+  RW.writeFileTextAs (micronRoot </> "bin" </> "llambda-micron.exe") "micron"
   expectedMachine <- canonicalizePath machineRoot
   expectedMicron <- canonicalizePath micronRoot
   actualMachine <- resolveCollection (Just machineRoot)
@@ -39,7 +40,7 @@ main = do
     Left _ -> pure ()
     Right output -> fail ("failed targeted build returned a success marker: " ++ output)
   ignoreFailure (removePathForcibly fixture)
-  putStrLn "llambda-micron collection contract passed"
+  RW.putStrLn "llambda-micron collection contract passed"
 
 ignoreFailure :: IO () -> IO ()
 ignoreFailure action = do

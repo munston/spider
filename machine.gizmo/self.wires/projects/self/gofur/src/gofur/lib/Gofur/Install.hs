@@ -9,13 +9,15 @@ import System.Exit
 import System.FilePath
 import System.IO
 import System.Info
-import System.Process
+import ReadWriteAndType.CommandProcessor
 import qualified Garrage
 import qualified Garrage.Buttons as Buttons
 import qualified Garrage.Descriptor as Descriptor
 import qualified Garrage.Verification as GarrageVerification
 import qualified Gofur.Codegen as Codegen
 import qualified Gofur.Verification as Verification
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 garrageToNutFile :: FilePath -> FilePath -> IO String
 garrageToNutFile root packageRelative = do
@@ -26,8 +28,8 @@ garrageToNutFile root packageRelative = do
   if not garrageExists
     then return ("gofur skipped " ++ packageRelative ++ ": no package.garrage")
     else do
-      garrageText <- readFileStrict garragePath
-      writeFile nutPath (Garrage.garrageToNut garrageText)
+      garrageText <- RW.readFileStrict garragePath
+      RW.writeFileTextAs nutPath (Garrage.garrageToNut garrageText)
       return ("gofur wrote package.nut for " ++ packageRelative)
 
 genExe :: FilePath -> FilePath -> FilePath -> IO String
@@ -67,7 +69,7 @@ genExe root packageRelative outSubdir = do
           if null moduleFile
             then return ("gofur failed: missing module " ++ moduleName)
             else do
-              srcText <- readFileStrict moduleFile
+              srcText <- RW.readFileStrict moduleFile
               if not (Descriptor.checkFunctionExists srcText fn)
                 then return ("gofur failed: go function missing: " ++ fn)
                 else do
@@ -75,13 +77,13 @@ genExe root packageRelative outSubdir = do
                       boltPath = packageDir </> "package.bolt"
                   boltExists <- doesFileExist boltPath
                   boltDepends <- if boltExists
-                    then fmap (Descriptor.parseIndentedList "depends:") (readFileStrict boltPath)
+                    then fmap (Descriptor.parseIndentedList "depends:") (RW.readFileStrict boltPath)
                     else return []
                   let mergedDepends = List.nub (depends ++ boltDepends)
                       exposes = case Descriptor.parseIndentedList "exposes:" nutText of
                         [] -> [moduleName]
                         values -> values
-                  writeFile (exeDir </> "Main.hs") (Codegen.renderGoMain moduleName False)
+                  RW.writeFileTextAs (exeDir </> "Main.hs") (Codegen.renderGoMain moduleName False)
                   -- Safety guard: do not write a .cabal into a package root that already
                   -- contains any .cabal file, or when outSubdir indicates the package root (".").
                   let packageRoot = packageDir
@@ -90,7 +92,7 @@ genExe root packageRelative outSubdir = do
                   if outSubdir == "." && not (null cabalCandidatesRoot)
                     then return ("gofur skipped cabal write for " ++ packageRelative ++ ": existing .cabal present")
                     else do
-                      writeFile (outDir </> cabalName <.> "cabal") (renderTwoStanzaCabal packageName exposes mergedDepends)
+                      RW.writeFileTextAs (outDir </> cabalName <.> "cabal") (renderTwoStanzaCabal packageName exposes mergedDepends)
                       return ("gofur generated exe and cabal for " ++ packageRelative ++ " -> " ++ outDir)
 
 -- Recursively search for a file with the given name under base directory.
@@ -186,18 +188,14 @@ runQuietInstall _ projectRoot packageName installDir =
 runCapturedProcess :: FilePath -> [String] -> Maybe FilePath -> IO ExitCode
 runCapturedProcess program args mcwd = do
   let prettyCabal = "cabal-exec" `elem` args
-      spec =
-        (proc program args)
-          { cwd = mcwd,
-            std_out = if prettyCabal then Inherit else CreatePipe,
-            std_err = if prettyCabal then Inherit else CreatePipe
-          }
+      base = Cmd.withCwd mcwd (Cmd.proc program args)
+      spec = if prettyCabal then Cmd.inheritOutput base else Cmd.pipeOutput base
   if prettyCabal
     then do
-      (_, _, _, processHandle) <- createProcess spec
-      waitForProcess processHandle
+      (_, _, _, processHandle) <- Cmd.createProcess spec
+      Cmd.waitForProcess processHandle
     else do
-      (code, _, _) <- readCreateProcessWithExitCode (proc program args) {cwd = mcwd} ""
+      (code, _, _) <- Cmd.readCreateProcessWithExitCode (Cmd.withCwd mcwd (Cmd.proc program args)) ""
       pure code
 
 renameTargetAside :: FilePath -> IO ()
@@ -226,7 +224,7 @@ resolveInstallPackageName root packageRelative = do
     -- executable. Prefer the stanza that matches the basename to preserve the
     -- established behaviour where the two agree, then any declared executable.
     (cabalFile : _) -> do
-      cabalText <- readFileStrict (pkgDir </> cabalFile)
+      cabalText <- RW.readFileStrict (pkgDir </> cabalFile)
       let base = takeBaseName cabalFile
           exeNames = cabalExecutableNames cabalText
       return
@@ -295,7 +293,7 @@ generateGofurButtonsFor selection root toolsBin = do
       if not exists
         then return False
         else do
-          txt <- readFileStrict path
+          txt <- RW.readFileStrict path
           return ("executable " `List.isInfixOf` txt)
 
     let entries = if hasExe then ["install-00-cabal-install.button"] else []
@@ -338,15 +336,15 @@ readOrCreateNut root packageRelative = do
       nutPath = packageDir </> "package.nut"
   nutExists <- doesFileExist nutPath
   if nutExists
-    then readFileStrict nutPath
+    then RW.readFileStrict nutPath
     else do
       -- try to locate any .nut file under the package directory (covers garrage src/<pkg>/package.nut)
       found <- findFirstNut packageDir
       case found of
-        Just p -> readFileStrict p
+        Just p -> RW.readFileStrict p
         Nothing -> do
           _ <- garrageToNutFile root packageRelative
-          readFileStrict nutPath
+          RW.readFileStrict nutPath
 
 readProjectPackages :: FilePath -> IO [FilePath]
 readProjectPackages =
@@ -362,7 +360,7 @@ readProjectPackagesWithSelection selection root = do
       -- 1) simple list: one package path per non-empty line
       -- 2) sectioned form mirroring `wire.project`:
       --    packages:\n    <space>path\n    bootstrap-packages:\n    <space>path
-      text <- readFileStrict projectsWires
+      text <- RW.readFileStrict projectsWires
       let raw = lines text
           stripComments s = takeWhile (/= '#') s
           trim s = let f = reverse . dropWhile isSpace in f (f s)
@@ -392,7 +390,7 @@ readProjectPackagesWithSelection selection root = do
       if not exists
         then readCabalProjectPackagesWithSelection selection root
         else do
-          text <- readFileStrict projectFile
+          text <- RW.readFileStrict projectFile
           let regularPackages = Descriptor.parseIndentedList "packages:" text
               bootstrapPackages = Descriptor.parseIndentedList "bootstrap-packages:" text
           return (selectPackages selection regularPackages bootstrapPackages)
@@ -404,7 +402,7 @@ readCabalProjectPackagesWithSelection selection root = do
   if not exists
     then return []
     else do
-      text <- readFileStrict cabalProject
+      text <- RW.readFileStrict cabalProject
       let regularPackages = Descriptor.parseIndentedList "packages:" text
           bootstrapPackages = Descriptor.parseIndentedList "bootstrap-packages:" text
       validatePackageEntries root (selectPackages selection regularPackages bootstrapPackages)
@@ -481,12 +479,8 @@ renderBolt depends =
 
 waitForCreatedProcess :: Maybe Handle -> Maybe Handle -> Maybe Handle -> ProcessHandle -> IO ExitCode
 waitForCreatedProcess _ _ _ processHandle =
-  waitForProcess processHandle
+  Cmd.waitForProcess processHandle
 
-readFileStrict :: FilePath -> IO String
-readFileStrict path = do
-  text <- readFile path
-  length text `seq` return text
 
 -- Validate that package entries correspond to existing buildable folders.
 -- A valid package directory is one that exists under `projects/` and
@@ -503,7 +497,7 @@ validatePackageEntries root entries = do
     existsDir <- doesDirectoryExist pkgDir
     if not existsDir
       then do
-        putStrLn ("gofur skipped " ++ e ++ ": missing directory")
+        RW.putStrLn ("gofur skipped " ++ e ++ ": missing directory")
         return []
       else do
         hasCabal <- doesFileExist cabalP
@@ -512,7 +506,7 @@ validatePackageEntries root entries = do
         if hasCabal || hasWire || hasButtons
           then return [e]
           else do
-            putStrLn ("gofur skipped " ++ e ++ ": no cabal.project, wire.project, or .buttons found")
+            RW.putStrLn ("gofur skipped " ++ e ++ ": no cabal.project, wire.project, or .buttons found")
             return []
 
 findFirstNut :: FilePath -> IO (Maybe FilePath)
@@ -554,15 +548,15 @@ advanceToBolt root packageRelative = do
   if not nutExists
     then return ("gofur advance skipped " ++ packageRelative ++ ": no package.nut")
     else do
-      nutText <- readFileStrict nutPath
+      nutText <- RW.readFileStrict nutPath
       case Descriptor.parseField "go-is:" nutText of
         Nothing -> return ("gofur advance skipped " ++ packageRelative ++ ": no go-is in nut")
         Just goTarget -> do
           let target = Descriptor.splitGoTarget goTarget
               moduleName = Descriptor.goTargetModule target
           createDirectoryIfMissing True exeDir
-          writeFile (exeDir </> "Main.hs") (Codegen.renderGoMain moduleName False)
-          writeFile boltPath (renderBolt [packageName])
+          RW.writeFileTextAs (exeDir </> "Main.hs") (Codegen.renderGoMain moduleName False)
+          RW.writeFileTextAs boltPath (renderBolt [packageName])
           return ("gofur advance wrote package.bolt and exe/Main.hs for " ++ packageRelative)
 
 removeStageSkips :: FilePath -> String -> IO ()

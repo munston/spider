@@ -5,6 +5,7 @@ import System.Directory
 import System.Exit
 import System.FilePath
 import Wires.CabalEmit
+import qualified ReadWriteAndType as RW
 
 main :: IO ()
 main = do
@@ -15,7 +16,7 @@ main = do
   testBuildExeGhcWarningFixture
   testBuildExeGhc9AmbiguousFixture
   testGenericFailureDiagnosticTail
-  putStrLn "wires cabal-emit contract passed"
+  RW.putStrLn "wires cabal-emit contract passed"
 
 fixtureRoot :: FilePath
 fixtureRoot = "cog" </> "fixtures" </> "cabal-emit"
@@ -46,8 +47,8 @@ testBuildExeErrorFixture :: IO ()
 testBuildExeErrorFixture = do
   inputPath <- fixturePath "build-exe-error.in"
   expectedPath <- fixturePath "build-exe-error.events"
-  input <- readFile inputPath
-  expected <- lines <$> readFile expectedPath
+  input <- RW.readFileStrict inputPath
+  expected <- lines <$> RW.readFileStrict expectedPath
   let tagged = parseTaggedFixture (lines input)
       (unclassified, events) = classifyBuildExeStreams tagged
   assert "error fixture preserves cabal warning payload" (any (== "wires:cabal:warning\tcabal|something: colon in warning text") events)
@@ -99,8 +100,8 @@ runFixture stem check = do
   if not inputExists || not expectedExists
     then fail ("missing fixture files for " ++ stem)
     else do
-      input <- readFile inputPath
-      expected <- lines <$> readFile expectedPath
+      input <- RW.readFileStrict inputPath
+      expected <- lines <$> RW.readFileStrict expectedPath
       check (lines input) expected
 
 fixturePath :: FilePath -> IO FilePath
@@ -119,4 +120,4 @@ eventColons s = ':' `elem` s
 
 assert :: String -> Bool -> IO ()
 assert name ok =
-  if ok then pure () else putStrLn ("FAIL: " ++ name) >> exitFailure
+  if ok then pure () else RW.putStrLn ("FAIL: " ++ name) >> exitFailure

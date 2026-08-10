@@ -9,6 +9,7 @@ depends:
   elliot-repl
   process
   text
+  read-write-and-type
 exposes:
   Elliot
   Elliot.Creation

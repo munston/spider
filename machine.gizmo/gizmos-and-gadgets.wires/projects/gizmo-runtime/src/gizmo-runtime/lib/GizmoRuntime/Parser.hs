@@ -5,6 +5,7 @@ import Data.List
 import qualified Data.Map.Strict as M
 import GizmoRuntime.Model
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data Acc = Acc
   { accName :: Maybe GizmoName,
@@ -15,7 +16,7 @@ data Acc = Acc
   }
 
 parseGizmoFile :: FilePath -> IO (Either String Gizmo)
-parseGizmoFile file = parseGizmoText file <$> readFile file
+parseGizmoFile file = parseGizmoText file <$> RW.readFileStrict file
 
 parseGizmoText :: FilePath -> String -> Either String Gizmo
 parseGizmoText file input = do
@@ -236,12 +237,7 @@ isInside :: FilePath -> FilePath -> Bool
 isInside root path =
   let r = normalise root
       p = normalise path
-   in p == r || (r ++ "\\") `prefixOf` p || (r ++ "/") `prefixOf` p
-
-prefixOf :: String -> String -> Bool
-prefixOf [] _ = True
-prefixOf _ [] = False
-prefixOf (x : xs) (y : ys) = x == y && prefixOf xs ys
+   in p == r || (r ++ "\\") `RW.prefixOf` p || (r ++ "/") `RW.prefixOf` p
 
 renderParseError :: String -> String
 renderParseError e = "gizmo parse error: " ++ e

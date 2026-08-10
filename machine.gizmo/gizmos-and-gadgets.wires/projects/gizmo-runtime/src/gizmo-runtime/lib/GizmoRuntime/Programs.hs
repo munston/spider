@@ -5,8 +5,8 @@ import GizmoRuntime.Model
 import System.Directory
 import System.Exit
 import System.FilePath
-import System.Process
-
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 -- gizmos-and-gadgets.exe provisions a program by resolving it directly to the bin
 -- of the gadget that owns it, then running it from there. The authority's junctions
 -- say which programs a consumer may reach; nothing is linked, copied, or placed on
@@ -75,5 +75,5 @@ renderProgramResolution r =
 -- set to the consumer gadget root so it operates on the consumer's tree.
 runProgram :: FilePath -> FilePath -> [String] -> IO ExitCode
 runProgram exe workdir args = do
-  (_, _, _, ph) <- createProcess (proc exe args) {cwd = Just workdir}
-  waitForProcess ph
+  (_, _, _, ph) <- Cmd.createProcess (Cmd.inDirectory workdir (Cmd.proc exe args))
+  Cmd.waitForProcess ph

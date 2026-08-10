@@ -7,6 +7,7 @@ import System.FilePath
 import Control.Monad
 import Data.Char
 import Control.Exception
+import qualified ReadWriteAndType as RW
 
 type Path = FilePath
 
@@ -61,7 +62,7 @@ buildRepoDump top = do
     let ext = map toLower (takeExtension absF)
     if ext `elem` textualExts
       then do
-        eres <- try (readFile absF) :: IO (Either SomeException String)
+        eres <- try (RW.readFileStrict absF) :: IO (Either SomeException String)
         case eres of
           Left _ -> return $ FileRep rel Nothing
           Right contents -> return $ FileRep rel (Just contents)

@@ -12,6 +12,7 @@ import Cloudflare.Site.Config
 import Cloudflare.Site.Generate
 import Cloudflare.Verify
 import Cloudflare.Wrangler
+import qualified ReadWriteAndType as RW
 
 checkCloudflare :: IO Result
 checkCloudflare = do
@@ -116,11 +117,11 @@ deployCogSite = do
 
 verifyLocalGeneratedSite :: FilePath -> SiteConfig -> IO Result
 verifyLocalGeneratedSite deployDir siteCfg = do
-  indexText <- readFile (deployDir </> "index.html")
-  downloadsText <- readFile (deployDir </> "downloads.html")
-  loginText <- readFile (deployDir </> "login.html")
-  authText <- readFile (deployDir </> "static" </> "auth.js")
-  chatText <- readFile (deployDir </> "static" </> "chat.js")
+  indexText <- RW.readFileStrict (deployDir </> "index.html")
+  downloadsText <- RW.readFileStrict (deployDir </> "downloads.html")
+  loginText <- RW.readFileStrict (deployDir </> "login.html")
+  authText <- RW.readFileStrict (deployDir </> "static" </> "auth.js")
+  chatText <- RW.readFileStrict (deployDir </> "static" </> "chat.js")
   accountExists <- doesFileExist (deployDir </> "account.html")
   authExists <- doesFileExist (deployDir </> "static" </> "auth.js")
   let checks =

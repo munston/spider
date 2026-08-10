@@ -28,9 +28,11 @@ import System.Directory
 import System.Environment
 import System.Exit
 import System.FilePath
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 import qualified Mog
 import qualified SignedMessages
+import qualified ReadWriteAndType as RW
 
 -- | What one landing produced.
 data LandingResult = LandingResult
@@ -115,7 +117,7 @@ landPatchFor interaction patchId collection root gizmo gadget agent patch = do
     then record interaction patchId collection (gizmo ++ "/" ++ gadget) agent False Nothing [] ("micron not found: " ++ micron)
     else do
       -- LLAMBDA-DESIGN:CONN-SPAWN-RESULT
-      outcome <- try (readCreateProcessWithExitCode (proc micron (micronArguments root gizmo gadget agent patch)) "") :: IO (Either SomeException (ExitCode, String, String))
+      outcome <- try (Cmd.readCreateProcessWithExitCode (Cmd.proc micron (micronArguments root gizmo gadget agent patch)) "") :: IO (Either SomeException (ExitCode, String, String))
       case outcome of
         Left problem -> let (details, summary) = spawnFailureDetails (show problem) in record interaction patchId collection (gizmo ++ "/" ++ gadget) agent False Nothing details summary
         Right (code, out, err) -> recordMicronOutcome interaction patchId collection gizmo gadget agent code (out ++ err)
@@ -267,7 +269,7 @@ readResults = do
   if not present
     then pure []
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` pure ()
       pure [r | line <- lines text, Just r <- [decodeLine line]]
 
@@ -305,7 +307,7 @@ readAcknowledged = do
   if not present
     then pure []
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` pure ()
       pure [value | line <- lines text, [(value, "")] <- [reads line]]
 
@@ -359,7 +361,7 @@ issueResultId existing = do
   createDirectoryIfMissing True (takeDirectory path)
   recorded <- readSequence path
   let issued = nextResultId recorded existing
-  writeFile path (show issued ++ "\n")
+  RW.writeFileTextAs path (show issued ++ "\n")
   pure issued
 
 nextResultId :: Int -> [LandingResult] -> Int
@@ -371,7 +373,7 @@ readSequence path = do
   if not present
     then pure 0
     else do
-      text <- readFile path
+      text <- RW.readFileStrict path
       length text `seq` pure ()
       pure (case reads (takeWhile (/= '\n') text) of [(value, _)] -> value; _ -> 0)
 

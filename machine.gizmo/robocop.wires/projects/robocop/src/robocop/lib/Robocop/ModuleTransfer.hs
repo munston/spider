@@ -1,7 +1,6 @@
 module Robocop.ModuleTransfer where
 
 import Data.List
-import Robocop.HsText
 import Robocop.ModuleTransfer.Apply
 import Robocop.ModuleTransfer.Audit
 import Robocop.ModuleTransfer.Build
@@ -13,6 +12,7 @@ import Robocop.ModuleTransfer.Types
 import System.Directory
 import System.FilePath
 import System.IO
+import qualified ReadWriteAndType as RW
 
 elliotModuleTransferList :: FilePath -> IO String
 elliotModuleTransferList path = do
@@ -111,13 +111,10 @@ elliotModuleTransferSubmit repoRoot agent apply submitFn source targetModule sym
     else
       if apply
         then do
-          tempDir <- getTemporaryDirectory
-          (path, handle) <- openTempFile tempDir "elliot-module-transfer-"
-          hPutStr handle json
-          hClose handle
-          out <- submitFn path
-          removeFile path
-          pure ("module-transfer-submit: ok\n" ++ out)
+          RW.withTempFilePath "elliot-module-transfer-" $ \path -> do
+            RW.writeFileTextAs path json
+            out <- submitFn path
+            pure ("module-transfer-submit: ok\n" ++ out)
         else pure ("module-transfer-submit: dry-run (apply=false in config)\n" ++ json)
 
 resolveWorkPath :: FilePath -> FilePath -> IO FilePath
@@ -137,9 +134,9 @@ listBindingsReport path text =
         ( [ "module-transfer-list:",
             "  file: " ++ path,
             "  module: " ++ header,
-            "  lines: " ++ show (lineCount text),
+            "  lines: " ++ show (RW.lineCount text),
             "  limit: " ++ show maxHsLines,
-            "  status: " ++ lineStatus (lineCount text),
+            "  status: " ++ lineStatus (RW.lineCount text),
             "  bindings: " ++ show (length spans),
             "  selectors: <symbol> | lines:START-END | @START-END"
           ]

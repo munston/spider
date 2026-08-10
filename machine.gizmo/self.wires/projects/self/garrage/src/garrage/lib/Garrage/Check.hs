@@ -5,6 +5,7 @@ import Data.List
 import Folders.Routes
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 -- | Check that a package contains a correctly formatted go-is module.
 -- Expects: root/projects/<packageRelative>
@@ -15,7 +16,7 @@ checkPackageGo root packageRelative = do
   garrageExists <- doesFileExist garragePath
   if garrageExists
     then do
-      garrageText <- readFile garragePath
+      garrageText <- RW.readFileStrict garragePath
       case parseField "garrage-is:" garrageText of
         Nothing -> return (Left [packageRelative ++ ": missing garrage-is in package.garrage"])
         Just goTarget -> checkModuleTarget pkgDir goTarget
@@ -27,7 +28,7 @@ checkPackageGo root packageRelative = do
       case cabalFiles of
         [] -> return (Left [packageRelative ++ ": missing package descriptor (.garrage or .cabal)"])
         (cabalFile:_) -> do
-          cabalText <- readFile (pkgDir </> cabalFile)
+          cabalText <- RW.readFileStrict (pkgDir </> cabalFile)
           let exposed = parseExposedModules cabalText
           case exposed of
             (m:_) -> checkModuleTarget pkgDir (m ++ ".go")
@@ -64,7 +65,7 @@ checkModuleTarget pkgDir goTarget =
       if not exists
         then return (Left ["go-is module missing from source: " ++ moduleName])
         else do
-          text <- readFile fullPath
+          text <- RW.readFileStrict fullPath
           -- only parse implementation routes and perform precog pairing
           -- if a package.nut exists (i.e., downstream stage produced a nut with go-is)
           let nutPath = pkgDir </> "package.nut"

@@ -15,16 +15,17 @@ import Data.Time.Format
 import System.Directory
 import System.Environment
 import System.Exit
-import qualified ReadWriteAndType
 import System.FilePath
 import System.IO
 import System.IO.Error
-import System.Process
+import ReadWriteAndType.CommandProcessor
 import OperationsHost.Base
 import qualified OperationsHost.Callsign as Callsign
 import qualified OperationsHost.DecisionLedger as DecisionLedger
 import qualified OperationsHost.Gearbox as Gearbox
 import qualified OperationsHost.Parallel as Parallel
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 data J
   = JObject (M.Map String J)
@@ -178,7 +179,7 @@ go option args =
     _ -> do
       dispatch (stripForks (option : args))
         `catch` \(e :: SomeException) -> do
-          hPutStrLn stderr (show e)
+          RW.putStrLnErr (show e)
           throwIO e
       pure ("operations-hs " ++ option ++ " ok")
 
@@ -187,7 +188,7 @@ cliMain =
   getArgs >>= \argv ->
     case argv of
       [] -> fail "missing operations-hs option"
-      (option : args) -> go option args >>= putStrLn
+      (option : args) -> go option args >>= RW.putStrLn
 
 stripForks :: [String] -> [String]
 stripForks ("forks" : rest) = rest
@@ -247,9 +248,7 @@ laneSafeToAlign root branch source = do
         then pure (Right ())
         else do
           (code, _, _) <-
-            readCreateProcessWithExitCode
-              ((proc "git" ["merge-base", "--is-ancestor", remote, src]) {cwd = Just root})
-              ""
+            Cmd.captureIn (Just root) "git" ["merge-base", "--is-ancestor", remote, src]
           if code == ExitSuccess
             then pure (Right ())
             else
@@ -332,13 +331,13 @@ announceLanding active agent gizmo gadget patch = do
   -- integration.
   outcome <- try (Callsign.post active agent kind body)
   case outcome :: Either SomeException Callsign.Message of
-    Left problem -> putStrLn ("  callsign announcement skipped: " ++ show problem)
-    Right _ -> putStrLn ("  callsign: " ++ kind ++ " recorded for " ++ agent)
+    Left problem -> RW.putStrLn ("  callsign announcement skipped: " ++ show problem)
+    Right _ -> RW.putStrLn ("  callsign: " ++ kind ++ " recorded for " ++ agent)
 
 -- | The paths a patch touches, for checking against the plan's ownership.
 patchPaths :: FilePath -> IO [String]
 patchPaths patch = do
-  outcome <- try (readFile patch) :: IO (Either SomeException String)
+  outcome <- try (RW.readFileStrict patch) :: IO (Either SomeException String)
   pure $ case outcome of
     Left _ -> []
     Right text -> length text `seq` map slashKey (extractStringFields "path" text)
@@ -346,7 +345,7 @@ patchPaths patch = do
 -- | The patch's title, for the announcement.
 patchDescriptor :: FilePath -> IO String
 patchDescriptor patch = do
-  outcome <- try (readFile patch) :: IO (Either SomeException String)
+  outcome <- try (RW.readFileStrict patch) :: IO (Either SomeException String)
   pure $ case outcome of
     Left _ -> "patch"
     Right text ->
@@ -364,22 +363,22 @@ callsignSay agent text = do
   root <- getCurrentDirectory
   message <- Callsign.post root agent "chat" text
   publishCallsign root ("callsign: " ++ Callsign.messageHandle message)
-  putStrLn (Callsign.messageHandle message ++ ": " ++ Callsign.messageText message)
+  RW.putStrLn (Callsign.messageHandle message ++ ": " ++ Callsign.messageText message)
 
 callsignRead :: IO ()
 callsignRead = do
   root <- getCurrentDirectory
   messages <- Callsign.readChannel root
   if null messages
-    then putStrLn "callsign channel is empty"
-    else mapM_ (\(name, text) -> putStrLn ("--- " ++ name) >> putStr text) messages
+    then RW.putStrLn "callsign channel is empty"
+    else mapM_ (\(name, text) -> RW.putStrLn ("--- " ++ name) >> RW.putStr text) messages
 
 callsignHandle :: String -> String -> IO ()
 callsignHandle agent handle = do
   root <- getCurrentDirectory
   Callsign.setHandle root (cleanName agent) (cleanName handle)
   publishCallsign root ("callsign: handle for " ++ agent)
-  putStrLn (agent ++ " speaks as " ++ handle)
+  RW.putStrLn (agent ++ " speaks as " ++ handle)
 
 -- | Commit and push just the channel folder.
 --
@@ -410,7 +409,7 @@ agentList :: IO ()
 agentList = do
   root <- getCurrentDirectory
   roster <- readRoster root
-  mapM_ putStrLn roster
+  mapM_ RW.putStrLn roster
 
 -- | Add agents to the roster.
 --
@@ -427,7 +426,7 @@ agentAdd names
       roster <- readRoster root
       let added = [name | name <- names, name `notElem` roster]
       writeRoster root (roster ++ added)
-      putStrLn ("agent-add: roster is now " ++ unwords (roster ++ added))
+      RW.putStrLn ("agent-add: roster is now " ++ unwords (roster ++ added))
 
 -- | Remove agents from the roster.
 --
@@ -444,7 +443,7 @@ agentRemove names
       let kept = [name | name <- roster, name `notElem` names]
       when (null kept) (fail "refusing to empty the roster: at least one agent must remain")
       writeRoster root kept
-      putStrLn ("agent-remove: roster is now " ++ unwords kept)
+      RW.putStrLn ("agent-remove: roster is now " ++ unwords kept)
 
 -- Create or force-align one disposable gadget agent lane to current integration.
 ensureAgentLane :: String -> String -> String -> IO ()
@@ -453,7 +452,7 @@ ensureAgentLane gizmo gadget agent = do
   git_ root ["fetch", "-q", "--prune", "origin"]
   let branch = gadgetAgentBranch gizmo gadget agent
   forceAlign root branch (targetRef gizmo gadget)
-  putStrLn ("ensure-agent-lane: ok " ++ branch)
+  RW.putStrLn ("ensure-agent-lane: ok " ++ branch)
 
 -- Delete a disposable gadget agent lane (remote and local refs).
 deleteAgentLane :: String -> String -> String -> IO ()
@@ -466,7 +465,7 @@ deleteAgentLane gizmo gadget agent = do
   when remoteExists $ git_ root ["push", "-q", "origin", "--delete", branch]
   localExists <- refExists root branch
   when localExists $ git_ root ["branch", "-D", branch]
-  putStrLn ("delete-agent-lane: ok " ++ branch)
+  RW.putStrLn ("delete-agent-lane: ok " ++ branch)
 
 laneAgentNames :: [String] -> [String]
 laneAgentNames argv =
@@ -534,7 +533,7 @@ gadgetLandJsonFile gizmo gadget agent file = do
   git_ w ["push", "-q", "origin", "HEAD:refs/heads/" ++ laneBranch]
   removeWorktree root w
   git_ root ["fetch", "-q", "--prune", "origin"]
-  putStrLn ("gadget-land-json-file: ok lane=" ++ laneBranch)
+  RW.putStrLn ("gadget-land-json-file: ok lane=" ++ laneBranch)
 
 gadgetAcceptEpoch :: String -> String -> String -> IO ()
 gadgetAcceptEpoch gizmo gadget agent = do
@@ -717,9 +716,9 @@ gadgetLand active gizmo gadget agent patch profile = do
   let work = temp </> ("machine-gizmos-land-worktree-" ++ cleanName agent)
       promotion = work </> forksDir </> "promotions" </> gizmo ++ "-" ++ gadget
   requireGovernedInputs patch origin
-  putStrLn ("landing " ++ gizmo ++ "/" ++ gadget ++ " agent " ++ agent ++ " profile " ++ profile)
+  RW.putStrLn ("landing " ++ gizmo ++ "/" ++ gadget ++ " agent " ++ agent ++ " profile " ++ profile)
 
-  putStrLn "[0/12] guard unlanded work"
+  RW.putStrLn "[0/12] guard unlanded work"
   withCurrentDirectory active $
     worktreeGuardCli
       [ "--patch", patch,
@@ -728,23 +727,23 @@ gadgetLand active gizmo gadget agent patch profile = do
         "--agent", agent
       ]
 
-  putStrLn "[1/12] prepare dedicated governed worktree"
+  RW.putStrLn "[1/12] prepare dedicated governed worktree"
   prepareGovernedClone origin work
 
-  putStrLn "[2/12] clear stale promotion worktrees"
+  RW.putStrLn "[2/12] clear stale promotion worktrees"
   git_ work ["worktree", "prune", "--expire", "now"]
   clearPromotionWorktree work promotion
 
-  putStrLn "[3/12] reset worktree to promoted main"
+  RW.putStrLn "[3/12] reset worktree to promoted main"
   resetToMain work
 
-  putStrLn "[4/12] ensure gadget integration branch"
+  RW.putStrLn "[4/12] ensure gadget integration branch"
   hasIntegration <- refExists work ("origin/" ++ gadgetBranch)
   unless hasIntegration $ do
     git_ work ["push", "origin", "origin/main:refs/heads/" ++ gadgetBranch]
     git_ work ["fetch", "-q", "--prune", "origin"]
 
-  putStrLn "[5/12] merge current main into gadget integration branch"
+  RW.putStrLn "[5/12] merge current main into gadget integration branch"
   git_ work ["checkout", "-q", "-B", tmpBranch, "origin/" ++ gadgetBranch]
   merged <- gitMaybe work ["merge", "--no-edit", "origin/main"]
   case merged of
@@ -757,7 +756,7 @@ gadgetLand active gizmo gadget agent patch profile = do
   git_ work ["fetch", "-q", "--prune", "origin"]
 
   withCurrentDirectory work $ do
-    putStrLn "[6/12] ensure agent lane"
+    RW.putStrLn "[6/12] ensure agent lane"
     ensureAgentLane gizmo gadget agent
 
     -- Accepting is tolerated to fail, because the first landing on a gadget has
@@ -765,12 +764,12 @@ gadgetLand active gizmo gadget agent patch profile = do
     -- genuinely out of sync is refused two steps later by the land itself, and
     -- swallowing the reason here turns a clear "sync the lane" into a confusing
     -- refusal with no cause attached.
-    putStrLn "[7/12] accept current epoch"
+    RW.putStrLn "[7/12] accept current epoch"
     gadgetAcceptEpoch gizmo gadget agent
       `catch` \problem ->
-        putStrLn ("  accept epoch skipped: " ++ show (problem :: SomeException))
+        RW.putStrLn ("  accept epoch skipped: " ++ show (problem :: SomeException))
 
-    putStrLn "[8/12] land JSON patch"
+    RW.putStrLn "[8/12] land JSON patch"
     gadgetLandJsonFile gizmo gadget agent patch
 
     -- Amalgamate every lane, not just the one that landed.
@@ -781,20 +780,20 @@ gadgetLand active gizmo gadget agent patch profile = do
     -- work. Omitting --agents makes parseAgents fall back to the whole roster,
     -- and lanes that do not exist are skipped, so whoever lands last reconciles
     -- everyone.
-    putStrLn "[9/12] amalgamate all lanes"
+    RW.putStrLn "[9/12] amalgamate all lanes"
     amalgamateCli
       [ "--gadget", gizmo, gadget,
         "--verify-command", "git diff --check",
         "--apply"
       ]
 
-  putStrLn "[10/12] clear stale promotion worktree again"
+  RW.putStrLn "[10/12] clear stale promotion worktree again"
   clearPromotionWorktree work promotion
 
-  putStrLn "[11/12] promote"
+  RW.putStrLn "[11/12] promote"
   withCurrentDirectory work (gadgetPromote gizmo gadget)
 
-  putStrLn "[12/12] refresh and synchronize promoted gizmo"
+  RW.putStrLn "[12/12] refresh and synchronize promoted gizmo"
   resetToMain work
   refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
   refreshPatchDeletions active gizmoDir patch
@@ -810,7 +809,7 @@ gadgetLand active gizmo gadget agent patch profile = do
   announceLanding work agent gizmo gadget patch
   refreshGovernedBookkeeping work active
 
-  putStrLn ("landed, promoted, and synchronized: " ++ gizmo ++ "/" ++ gadget ++ " agent " ++ agent)
+  RW.putStrLn ("landed, promoted, and synchronized: " ++ gizmo ++ "/" ++ gadget ++ " agent " ++ agent)
 
 -- | Land a JSON patch onto one persistent agent lane and stop there.
 --
@@ -825,10 +824,10 @@ gadgetCrash active gizmo gadget agent patch profile = do
   temp <- getTemporaryDirectory
   let work = temp </> ("machine-gizmos-crash-worktree-" ++ cleanName agent)
   requireGovernedInputs patch origin
-  putStrLn ("crashing " ++ gizmo ++ "/" ++ gadget ++ " onto lane " ++ laneBranch ++ " profile " ++ profile)
-  putStrLn "this does not amalgamate or promote"
+  RW.putStrLn ("crashing " ++ gizmo ++ "/" ++ gadget ++ " onto lane " ++ laneBranch ++ " profile " ++ profile)
+  RW.putStrLn "this does not amalgamate or promote"
 
-  putStrLn "[0/5] guard unlanded work"
+  RW.putStrLn "[0/5] guard unlanded work"
   withCurrentDirectory active $
     worktreeGuardCli
       [ "--patch", patch,
@@ -837,13 +836,13 @@ gadgetCrash active gizmo gadget agent patch profile = do
         "--agent", agent
       ]
 
-  putStrLn "[1/5] prepare local repository"
+  RW.putStrLn "[1/5] prepare local repository"
   prepareGovernedClone origin work
 
-  putStrLn "[2/5] initialize lane only when absent"
+  RW.putStrLn "[2/5] initialize lane only when absent"
   laneExists <- refExists work ("origin/" ++ laneBranch)
   if laneExists
-    then putStrLn "lane already exists; preserving its current head"
+    then RW.putStrLn "lane already exists; preserving its current head"
     else do
       hasIntegration <- refExists work ("origin/" ++ gadgetBranch)
       unless hasIntegration $
@@ -851,20 +850,20 @@ gadgetCrash active gizmo gadget agent patch profile = do
       git_ work ["push", "-q", "origin", "origin/" ++ gadgetBranch ++ ":refs/heads/" ++ laneBranch]
       git_ work ["fetch", "-q", "--prune", "origin"]
 
-  putStrLn "[3/5] land JSON patch onto lane"
+  RW.putStrLn "[3/5] land JSON patch onto lane"
   withCurrentDirectory work (gadgetLandJsonFile gizmo gadget agent patch)
 
-  putStrLn "[4/5] materialize lane head"
+  RW.putStrLn "[4/5] materialize lane head"
   git_ work ["fetch", "-q", "--prune", "origin"]
   git_ work ["checkout", "-q", "-B", "crash-local", "origin/" ++ laneBranch]
   git_ work ["reset", "-q", "--hard", "origin/" ++ laneBranch]
   git_ work ["clean", "-q", "-fd"]
 
-  putStrLn "[5/5] refresh active gizmo from lane"
+  RW.putStrLn "[5/5] refresh active gizmo from lane"
   refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
 
-  putStrLn ("crashed and synchronized from lane: " ++ laneBranch)
-  putStrLn "promotion state is unchanged"
+  RW.putStrLn ("crashed and synchronized from lane: " ++ laneBranch)
+  RW.putStrLn "promotion state is unchanged"
 
 -- | Both operations refuse to start without a patch and a governed origin.
 requireGovernedInputs :: FilePath -> FilePath -> IO ()
@@ -900,7 +899,7 @@ stampPromotion w gizmo gadget = do
             ("created_at", JString now)
           ]
       newIndex = obj [("format", JString "LS_MAIN_HISTORY_INDEX_V1"), ("entries", JArray (entries ++ [entry]))]
-  writeUtf8Binary indexPath (encodeJsonPretty newIndex ++ "\n")
+  RW.writeFileTextAs indexPath (encodeJsonPretty newIndex ++ "\n")
   git_ w ["add", "-A"]
   diff <- git w ["diff", "--cached", "--name-status"]
   unless (null diff) $
@@ -962,8 +961,8 @@ scratchpadOpen gizmo gadget agent = do
         if current
           then pure laneRef
           else do
-            putStrLn ("scratchpad: lane is behind " ++ targetRef gizmo gadget ++ "; starting from the accepted line")
-            putStrLn ("  anything already committed on " ++ laneRef ++ " remains there")
+            RW.putStrLn ("scratchpad: lane is behind " ++ targetRef gizmo gadget ++ "; starting from the accepted line")
+            RW.putStrLn ("  anything already committed on " ++ laneRef ++ " remains there")
             pure (targetRef gizmo gadget)
       git_ root ["worktree", "add", "-q", "--detach", path, startPoint]
       -- Record what this scratchpad was based on. A replay is the agent's own
@@ -974,9 +973,9 @@ scratchpadOpen gizmo gadget agent = do
       -- would otherwise produce a replay spanning that entire jump.
       startCommit <- trimWhitespace <$> git root ["rev-parse", startPoint]
       recordScratchpadBase root gizmo gadget agent startCommit
-      putStrLn ("scratchpad: created " ++ path)
-  putStrLn ("  lane:  " ++ lane)
-  putStrLn ("  edit here, commit, then amalgamate; do not edit the live tree")
+      RW.putStrLn ("scratchpad: created " ++ path)
+  RW.putStrLn ("  lane:  " ++ lane)
+  RW.putStrLn ("  edit here, commit, then amalgamate; do not edit the live tree")
 
 -- LLAMBDA-DESIGN:GOV-SCRATCHPAD-EXCLUSIVE
 refuseExistingScratchpad :: String -> String -> String -> FilePath -> IO ()
@@ -1000,9 +999,9 @@ cogScratchpadExclusive = do
       marker = path </> "agent-work.txt"
   safeRemoveDir path
   createDirectoryIfMissing True path
-  writeUtf8Binary marker "first process bytes\n"
+  RW.writeFileTextAs marker "first process bytes\n"
   second <- try (refuseExistingScratchpad "sbx" "core" "ed" path) :: IO (Either SomeException ())
-  after <- readFileStrict marker
+  after <- RW.readFileStrict marker
   safeRemoveDir path
   pure $
     if either (const True) (const False) second && after == "first process bytes\n"
@@ -1058,7 +1057,7 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
       git_ path ["checkout", "-q", "--detach", laneRef]
       rebasedEmpty <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
       recordScratchpadBase root gizmo gadget agent rebasedEmpty
-      putStrLn ("scratchpad-renew: nothing to replay; moved onto " ++ lane)
+      RW.putStrLn ("scratchpad-renew: nothing to replay; moved onto " ++ lane)
     else do
       -- Save first. Everything after this discards the working copy of the
       -- replay, and if the naive landing fails the saved patch is the only
@@ -1077,7 +1076,7 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
           -- replay must be measured from.
           rebased <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
           recordScratchpadBase root gizmo gadget agent rebased
-          putStrLn ("scratchpad-renew: replay applied on top of " ++ lane)
+          RW.putStrLn ("scratchpad-renew: replay applied on top of " ++ lane)
         else do
           -- Record the base even though the replay failed. The checkout, reset
           -- and clean above have already moved the scratchpad onto the lane, so
@@ -1090,12 +1089,12 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
           -- to the single replay that actually failed.
           rebased <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
           recordScratchpadBase root gizmo gadget agent rebased
-          putStrLn ("scratchpad-renew: replay did NOT apply on top of " ++ lane)
-          putStrLn ("  preserved: " ++ scratchpadReplayPath root gizmo gadget agent)
+          RW.putStrLn ("scratchpad-renew: replay did NOT apply on top of " ++ lane)
+          RW.putStrLn ("  preserved: " ++ scratchpadReplayPath root gizmo gadget agent)
           -- The clean above emptied the scratchpad, so there is nothing in it to
           -- reconcile against. Say where the work actually is.
-          putStrLn "  the scratchpad now holds the lane, not your work"
-          putStrLn "  apply the preserved patch here, or recover it from the lane, then submit"
+          RW.putStrLn "  the scratchpad now holds the lane, not your work"
+          RW.putStrLn "  apply the preserved patch here, or recover it from the lane, then submit"
           fail "scratchpad-renew: manual reconciliation required"
 
 -- | Where a scratchpad's base commit is remembered.
@@ -1107,7 +1106,7 @@ recordScratchpadBase :: FilePath -> String -> String -> String -> String -> IO (
 recordScratchpadBase root gizmo gadget agent commit = do
   let target = scratchpadBasePath root gizmo gadget agent
   createDirectoryIfMissing True (takeDirectory target)
-  writeUtf8Binary target (commit ++ "\n")
+  RW.writeFileTextAs target (commit ++ "\n")
 
 readScratchpadBase :: FilePath -> String -> String -> String -> IO (Maybe String)
 readScratchpadBase root gizmo gadget agent = do
@@ -1116,7 +1115,7 @@ readScratchpadBase root gizmo gadget agent = do
   if not present
     then pure Nothing
     else do
-      text <- readFile source
+      text <- RW.readFileStrict source
       length text `seq` pure (let value = trimWhitespace text in if null value then Nothing else Just value)
 
 scratchpadReplayPath :: FilePath -> String -> String -> String -> FilePath
@@ -1127,12 +1126,13 @@ saveScratchpadReplay :: FilePath -> String -> String -> String -> String -> IO (
 saveScratchpadReplay root gizmo gadget agent replay = do
   let target = scratchpadReplayPath root gizmo gadget agent
   createDirectoryIfMissing True (takeDirectory target)
-  -- Binary, not writeFile. On Windows writeFile is text mode and rewrites every
+  -- Binary-preserving path: always go through ReadWriteAndType (writeFileTextAs /
+  -- writeFileBytes), never Prelude text I/O. On Windows platform text mode rewrites every
   -- LF in the patch as CRLF, which git then rejects as corrupt. This file is
   -- written only when a replay has failed to land, so it is the sole surviving
   -- record of that work at precisely the moment it is unrecoverable elsewhere:
   -- a preserved patch that cannot be applied preserves nothing.
-  writeUtf8Binary target replay
+  RW.writeFileTextAs target replay
 
 -- | Submit the work in an agent's scratchpad, all the way to main.
 --
@@ -1162,12 +1162,12 @@ scratchpadSubmit gizmo gadget agent argv = do
   staged <- git path ["diff", "--cached", "--name-status"]
   let message = maybe ("scratchpad submission from " ++ agent) id (option "--message" argv)
   if null (trimWhitespace staged)
-    then putStrLn "scratchpad-submit: nothing new to commit"
+    then RW.putStrLn "scratchpad-submit: nothing new to commit"
     else do
       git_ path ["-c", "user.name=Forks", "-c", "user.email=forks@local", "commit", "-q", "-m", message]
-      putStrLn ("scratchpad-submit: committed " ++ show (length (lines staged)) ++ " path(s)")
+      RW.putStrLn ("scratchpad-submit: committed " ++ show (length (lines staged)) ++ " path(s)")
   git_ path ["push", "-q", "-f", "origin", "HEAD:refs/heads/" ++ lane]
-  putStrLn ("scratchpad-submit: pushed " ++ lane)
+  RW.putStrLn ("scratchpad-submit: pushed " ++ lane)
   -- Bring the integration branch up to main before amalgamating. main moves
   -- while a scratchpad is open, and promote pushes integration to main as a
   -- fast forward, so a stale integration branch makes the whole submission fail
@@ -1198,7 +1198,7 @@ scratchpadSubmit gizmo gadget agent argv = do
   replayed <- git path ["diff", "--cached", "--name-status"]
   unless (null (trimWhitespace replayed)) $ do
     git_ path ["-c", "user.name=Forks", "-c", "user.email=forks@local", "commit", "-q", "-m", message]
-    putStrLn ("scratchpad-submit: replayed onto " ++ targetRef gizmo gadget)
+    RW.putStrLn ("scratchpad-submit: replayed onto " ++ targetRef gizmo gadget)
   submittedCommit <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
   git_ path ["push", "-q", "-f", "origin", "HEAD:refs/heads/" ++ lane]
   -- Everything through this commit is now the submitted replay. Recording it
@@ -1209,12 +1209,12 @@ scratchpadSubmit gizmo gadget agent argv = do
   epochOpen <- gadgetAcceptanceEpochOpen root gizmo gadget
   if epochOpen
     then gadgetAcceptEpoch gizmo gadget agent
-    else putStrLn "scratchpad-submit: no acceptance epoch yet; first amalgamation will open it"
+    else RW.putStrLn "scratchpad-submit: no acceptance epoch yet; first amalgamation will open it"
   requireMainCommit root expectedMain
   amalgamateGadget ["--agents", agent, "--apply"] gizmo gadget
   requireMainCommit root expectedMain
   gadgetPromote gizmo gadget
-  putStrLn ("scratchpad-submit: promoted " ++ gizmo ++ "/" ++ gadget)
+  RW.putStrLn ("scratchpad-submit: promoted " ++ gizmo ++ "/" ++ gadget)
   -- Renew rather than re-point. Amalgamation has reset the lane, and a blind
   -- checkout here would discard anything the agent had not submitted. Renewal
   -- carries that work over.
@@ -1303,9 +1303,9 @@ scratchpadList = do
   let base = root </> forksDir </> "scratchpads"
   paths <- scratchpadRoots base
   if null paths
-    then putStrLn "scratchpads: none open"
+    then RW.putStrLn "scratchpads: none open"
     else do
-      putStrLn ("scratchpads: " ++ show (length paths) ++ " open")
+      RW.putStrLn ("scratchpads: " ++ show (length paths) ++ " open")
       mapM_ (reportScratchpad root) paths
 
 scratchpadRoots :: FilePath -> IO [FilePath]
@@ -1327,9 +1327,9 @@ reportScratchpad root path = do
   status <- git path ["status", "--porcelain", "-uall"] `catch` \(_ :: SomeException) -> pure ""
   branch <- git path ["rev-parse", "--abbrev-ref", "HEAD"] `catch` \(_ :: SomeException) -> pure "?"
   let dirty = length [row | row <- lines status, not (null (trimWhitespace row))]
-  putStrLn ("  " ++ makeRelative root path)
-  putStrLn ("    lane:      " ++ trimWhitespace branch)
-  putStrLn
+  RW.putStrLn ("  " ++ makeRelative root path)
+  RW.putStrLn ("    lane:      " ++ trimWhitespace branch)
+  RW.putStrLn
     ( "    uncommitted: "
         ++ (if dirty == 0 then "none" else show dirty ++ " path(s)")
     )
@@ -1361,7 +1361,7 @@ worktreeGuardCli argv = do
   covered <- case option "--patch" argv of
     Nothing -> pure []
     Just patchFile -> do
-      text <- readFile patchFile
+      text <- RW.readFileStrict patchFile
       length text `seq` pure (map slashKey (extractStringFields "path" text))
   let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
       candidates =
@@ -1378,14 +1378,14 @@ worktreeGuardCli argv = do
       | not (null governedLoose) && not allowUnlanded -> do
           padOpen <- scratchpadIsOpen root gizmo gadget agent
           unless padOpen $ do
-            putStrLn
+            RW.putStrLn
               ( "worktree-guard: "
                   ++ show (length governedLoose)
                   ++ " governed path(s) edited in the live tree with no open scratchpad for "
                   ++ agent
               )
-            mapM_ (\(status, path) -> putStrLn ("  " ++ status ++ "  " ++ path)) governedLoose
-            putStrLn
+            mapM_ (\(status, path) -> RW.putStrLn ("  " ++ status ++ "  " ++ path)) governedLoose
+            RW.putStrLn
               ( "  you were never supposed to be working here; open a scratchpad first: "
                   ++ "scratchpad-open "
                   ++ gizmo
@@ -1394,7 +1394,7 @@ worktreeGuardCli argv = do
                   ++ " "
                   ++ agent
               )
-            putStrLn "  to discard the live-tree edits deliberately, pass --allow-unlanded"
+            RW.putStrLn "  to discard the live-tree edits deliberately, pass --allow-unlanded"
             fail "worktree-guard: refusing live-tree work without an open scratchpad"
       | otherwise -> pure ()
     _ -> pure ()
@@ -1405,16 +1405,16 @@ worktreeGuardCli argv = do
   recoverable <- mapM (recoverableContent root refs . snd) candidates
   let entries = [entry | (entry, ok) <- zip candidates recoverable, not ok]
   if null entries
-    then putStrLn "worktree-guard: clear"
+    then RW.putStrLn "worktree-guard: clear"
     else do
-      putStrLn
+      RW.putStrLn
         ( "worktree-guard: "
             ++ show (length entries)
             ++ " unlanded path(s) would be destroyed by this operation"
         )
-      mapM_ (\(status, path) -> putStrLn ("  " ++ status ++ "  " ++ path)) entries
-      putStrLn "  land them, or move them into a scratchpad, before proceeding"
-      putStrLn "  to discard them deliberately, pass --allow-unlanded"
+      mapM_ (\(status, path) -> RW.putStrLn ("  " ++ status ++ "  " ++ path)) entries
+      RW.putStrLn "  land them, or move them into a scratchpad, before proceeding"
+      RW.putStrLn "  to discard them deliberately, pass --allow-unlanded"
       unless allowUnlanded $
         fail "worktree-guard: refusing to destroy unlanded work"
 
@@ -1487,17 +1487,17 @@ worktreeSyncCli argv = do
   known <- mapM (recoverableContent root [ref] . snd) entries
   let novel = [entry | (entry, ok) <- zip entries known, not ok]
   unless (null novel || "--allow-unlanded" `elem` argv) $ do
-    putStrLn
+    RW.putStrLn
       ( "worktree-sync: "
           ++ show (length novel)
           ++ " unlanded path(s) would be overwritten by this sync"
       )
-    mapM_ (\(status, path) -> putStrLn ("  " ++ status ++ "  " ++ path)) novel
-    putStrLn "  land them, or move them into a scratchpad, before syncing"
-    putStrLn "  to discard them deliberately, pass --allow-unlanded"
+    mapM_ (\(status, path) -> RW.putStrLn ("  " ++ status ++ "  " ++ path)) novel
+    RW.putStrLn "  land them, or move them into a scratchpad, before syncing"
+    RW.putStrLn "  to discard them deliberately, pass --allow-unlanded"
     fail "worktree-sync: refusing to overwrite unlanded work"
   if null entries
-    then putStrLn "worktree-sync: already current"
+    then RW.putStrLn "worktree-sync: already current"
     else do
       memberships <- mapM (targetRefCarriesPath root ref . snd) entries
       let advanced = [entry | (entry, True) <- zip entries memberships]
@@ -1507,7 +1507,7 @@ worktreeSyncCli argv = do
         let target = root </> path
         present <- doesFileExist target
         when present (removeFile target)
-      putStrLn
+      RW.putStrLn
         ( "worktree-sync: advanced "
             ++ show (length advanced)
             ++ " path(s) and removed "
@@ -1585,10 +1585,10 @@ worktreeDriftCli argv = do
   let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
       entries = [entry | Just entry <- map parseDriftRow rows, not (ignoredDrift (snd entry))]
   if null entries
-    then putStrLn ("worktree-drift: clean against " ++ ref)
+    then RW.putStrLn ("worktree-drift: clean against " ++ ref)
     else do
-      putStrLn ("worktree-drift: " ++ show (length entries) ++ " unlanded path(s) against " ++ ref)
-      mapM_ (\(status, path) -> putStrLn ("  " ++ status ++ "  " ++ path)) entries
+      RW.putStrLn ("worktree-drift: " ++ show (length entries) ++ " unlanded path(s) against " ++ ref)
+      mapM_ (\(status, path) -> RW.putStrLn ("  " ++ status ++ "  " ++ path)) entries
 
 parseDriftRow :: String -> Maybe (String, FilePath)
 parseDriftRow row =
@@ -1641,8 +1641,8 @@ replayPlanCli argv = do
   rows <- mapM (planRow root) refs
   let plan = obj [("format", JString "LS_FORK_REPLAY_PLAN_V1"), ("refs", JArray rows), ("ref_count", JNumber (show (length rows)))]
   case option "--output" argv of
-    Just out -> writeUtf8Binary out (encodeJsonPretty plan ++ "\n")
-    Nothing -> putStrLn (encodeJsonPretty plan)
+    Just out -> RW.writeFileTextAs out (encodeJsonPretty plan ++ "\n")
+    Nothing -> RW.putStrLn (encodeJsonPretty plan)
 
 planRow :: FilePath -> String -> IO J
 planRow root raw = do
@@ -1768,7 +1768,7 @@ amalgamateGadget argv gizmo gadget = do
     openGadgetAcceptanceEpoch root gizmo gadget (parseAgents roster argv)
     git_ root ["fetch", "-q", "--prune", "origin"]
   forM_ roster $ \agent -> forceAlign root (gadgetAgentBranch gizmo gadget agent) (targetRef gizmo gadget)
-  putStrLn "amalgamate-all complete"
+  RW.putStrLn "amalgamate-all complete"
 
 requireAmalgamatePush :: FilePath -> String -> String -> String -> String -> IO ()
 requireAmalgamatePush root gizmo gadget agent laneRef = do
@@ -1817,7 +1817,7 @@ writeAcceptanceIndex :: FilePath -> String -> String -> Int -> String -> String 
 writeAcceptanceIndex root gizmo gadget epochNo requiredCommit createdAt = do
   let path = root </> pathFromGit (gadgetAcceptanceIndexPath gizmo gadget)
   createDirectoryIfMissing True (takeDirectory path)
-  writeUtf8Binary path $
+  RW.writeFileTextAs path $
     encodeJsonPretty
       ( obj
           [ ("format", JString "LS_FORK_ACCEPTANCE_INDEX_V1"),
@@ -1836,7 +1836,7 @@ writeAcceptanceAgent root gizmo gadget agent epochNo requiredCommit now isAccept
       status = if isAccepted then "accepted" else "pending"
       acceptedAt = if isAccepted then now else ""
   createDirectoryIfMissing True (takeDirectory path)
-  writeUtf8Binary path $
+  RW.writeFileTextAs path $
     encodeJsonPretty
       ( obj
           [ ("format", JString "LS_FORK_AGENT_ACCEPTANCE_V1"),
@@ -1862,29 +1862,19 @@ writeAcceptanceAgent root gizmo gadget agent epochNo requiredCommit now isAccept
 -- reconciliation. A patch is a byte format; translating it is corrupting it.
 tryGitApply :: FilePath -> String -> IO Bool
 tryGitApply root patch = do
-  let cp =
-        (proc "git" ["apply", "--ignore-whitespace", "--3way", "--binary", "-"])
-          { cwd = Just root,
-            std_in = CreatePipe,
-            std_out = CreatePipe,
-            std_err = CreatePipe
-          }
-  (mIn, mOut, mErr, ph) <- createProcess cp
+  let cp = Cmd.pipeAll (Cmd.inDirectory root (Cmd.proc "git" ["apply", "--ignore-whitespace", "--3way", "--binary", "-"]))
+  (mIn, mOut, mErr, ph) <- Cmd.createProcess cp
   case (mIn, mOut, mErr) of
     (Just hin, Just hout, Just herr) -> do
-      enc <- utf8Roundtrip
-      hSetEncoding hin enc
-      hSetNewlineMode hin noNewlineTranslation
-      hPutStr hin patch
-      hClose hin
-      -- Drain both pipes before waiting, or a chatty git fills one and blocks.
-      out <- hGetContents hout
-      err <- hGetContents herr
-      length out `seq` length err `seq` pure ()
-      code <- waitForProcess ph
+      RW.prepareHandle hin
+      RW.hPutStrText hin patch
+      RW.hClose hin
+      out <- RW.hGetContentsStrict hout
+      err <- RW.hGetContentsStrict herr
+      code <- Cmd.waitForProcess ph
       pure (code == ExitSuccess)
     _ -> do
-      code <- waitForProcess ph
+      code <- Cmd.waitForProcess ph
       pure (code == ExitSuccess)
 
 saveGadgetSubmission :: FilePath -> String -> String -> String -> String -> String -> String -> IO ()
@@ -1892,9 +1882,9 @@ saveGadgetSubmission root gizmo gadget agent patch source base = do
   let dir = root </> forksDir </> "gadget-submissions"
       stem = gizmo ++ "_" ++ gadget ++ "_" ++ agent
   createDirectoryIfMissing True dir
-  writeUtf8Binary (dir </> stem ++ ".patch") patch
+  RW.writeFileTextAs (dir </> stem ++ ".patch") patch
   now <- nowIso
-  writeUtf8Binary
+  RW.writeFileTextAs
     (dir </> stem ++ ".json")
     ( encodeJsonPretty
         ( obj
@@ -1948,7 +1938,7 @@ amalgamateRepo argv = do
             git_ root ["fetch", "-q", "--prune", "origin"]
   roster <- readRoster root
   forM_ (parseAgents roster argv) $ \agent -> forceAlign root (repoAgentBranch agent) mainRef
-  putStrLn "amalgamate-all complete"
+  RW.putStrLn "amalgamate-all complete"
 
 applyReplayLedgers :: FilePath -> String -> String -> Maybe String -> IO ()
 applyReplayLedgers root _agent laneRef verifyCmd = do
@@ -1982,7 +1972,7 @@ copyJsonFromRef root ref srcPath w dstPath = do
   -- the lane diff on top. Rewriting the line endings here makes two files with
   -- identical content differ in bytes, so that replay hits a three-way
   -- conflict on a file nobody edited, and the whole amalgamation is refused.
-  writeUtf8Binary dst txt
+  RW.writeFileTextAs dst txt
 
 -- JSON patch / replay ledger
 
@@ -1994,15 +1984,16 @@ applyPayload root payload = forM_ (arrayAt "files" payload) $ \item -> do
     "upsert" -> do
       createDirectoryIfMissing True (takeDirectory target)
       let content = stringAt "content" item
-          (crlf, lf) = ReadWriteAndType.countEndings content
+          (crlf, lf) = RW.countEndings content
       -- A payload's bytes are authoritative and are written exactly: a patch is
-      -- allowed to land a file that is deliberately CRLF, and normalising here
-      -- would take that away. What is refused is content that is part CRLF and
-      -- part LF, because nobody means that. It is what an agent produces when it
-      -- replaces a few lines of a CRLF file with LF ones and sends the whole
-      -- file back, and it is how a batch script came to hold five bare LF lines
-      -- among fifty-one CRLF ones through a patch that looked entirely correct.
-      -- Refusing at the door beats landing it and finding out later.
+      -- allowed to land a file that is deliberately CRLF, and the contract
+      -- scenario "JSON payload preserves CRLF bytes" asserts precisely that.
+      -- Normalising here through writeFileTextAs would take it away.
+      --
+      -- What is refused is content that is part CRLF and part LF, because nobody
+      -- means that. It is what an agent produces when it replaces a few lines of
+      -- a CRLF file with LF ones and sends the whole file back, and it is how a
+      -- batch script came to hold five bare LF lines among fifty-one CRLF ones.
       when
         (crlf > 0 && lf > 0)
         ( fail
@@ -2015,7 +2006,12 @@ applyPayload root payload = forM_ (arrayAt "files" payload) $ \item -> do
                 ++ "; send the file in one form"
             )
         )
-      writeUtf8Binary target content
+      -- writeRaw, not writeFileTextAs: the handle is UTF-8//ROUNDTRIP with no
+      -- newline translation, so the payload's characters reach disk exactly as
+      -- sent. writeFileTextAs would normalise and then reimpose the extension's
+      -- form, which is right for a file this collection generates and wrong for
+      -- one an author handed us.
+      RW.writeRaw target content
     "delete" -> removeFile target
     op -> fail ("unsupported file op: " ++ op)
 
@@ -2033,7 +2029,7 @@ appendLedger root ledgerPath agent payload target = do
       fullPayloadPath = root </> pathFromGit payloadPath
       fullLedgerPath = root </> pathFromGit ledgerPath
   createDirectoryIfMissing True (takeDirectory fullPayloadPath)
-  writeFileReplace fullPayloadPath $
+  RW.writeFileReplace fullPayloadPath $
     encodeJsonPretty
       ( obj
           [ ("format", JString "LS_FORK_REPLAY_PAYLOAD_V1"),
@@ -2073,30 +2069,9 @@ appendLedger root ledgerPath agent payload target = do
           ]
   createDirectoryIfMissing True (takeDirectory fullLedgerPath)
   -- Strict read above + replace write: avoid Windows "resource busy" on same path.
-  retryBusy 12 $ writeFileReplace fullLedgerPath (encodeJsonPretty ledger ++ "\n")
+  retryBusy 12 $ RW.writeFileReplace fullLedgerPath (encodeJsonPretty ledger ++ "\n")
 
--- Force full contents so the Read handle is closed before any later write.
-readFileStrict :: FilePath -> IO String
-readFileStrict path =
-  withFile path ReadMode $ \h -> do
-    s <- hGetContents h
-    length s `seq` pure s
 
--- Write via temp then rename; on Windows rename fails if dest exists, so remove first.
-writeFileReplace :: FilePath -> String -> IO ()
-writeFileReplace path content = do
-  let tmp = path ++ ".tmp"
-  writeUtf8Binary tmp content
-  exists <- doesFileExist path
-  when exists (removeFile path)
-  renameFile tmp path
-
-writeUtf8Binary :: FilePath -> String -> IO ()
-writeUtf8Binary path content =
-  withBinaryFile path WriteMode $ \handle -> do
-    enc <- utf8Roundtrip
-    hSetEncoding handle enc
-    hPutStr handle content
 
 retryBusy :: Int -> IO a -> IO a
 retryBusy n act =
@@ -2128,7 +2103,7 @@ showHex n = reverse (go n)
 -- JSON parser and writer
 
 parseJsonFile :: FilePath -> IO J
-parseJsonFile p = parseJson <$> readFileStrict p
+parseJsonFile p = parseJson <$> RW.readFileStrict p
 
 jsonAtRef :: FilePath -> String -> FilePath -> IO J
 jsonAtRef root ref p = do
@@ -2368,7 +2343,7 @@ githubRemoteSet url = do
   let trimmed = dropWhileEnd isSpace (dropWhile isSpace url)
   when (null trimmed) (fail "github-remote-set expects a non-empty remote URL")
   createDirectoryIfMissing True (root </> forksDir)
-  writeUtf8Binary (root </> githubRemoteConfigRel) (trimmed ++ "\n")
+  RW.writeFileTextAs (root </> githubRemoteConfigRel) (trimmed ++ "\n")
   ensureOriginRemote root trimmed
   ensureBareOriginHead trimmed
 
@@ -2397,15 +2372,13 @@ resolveGithubRemote root = do
       let path = root </> githubRemoteConfigRel
       exists <- doesFileExist path
       if exists
-        then trim <$> readFile path
+        then trim <$> RW.readFileStrict path
         else git root ["remote", "get-url", "origin"]
 
 ensureOriginRemote :: FilePath -> String -> IO ()
 ensureOriginRemote root url = do
   (code, _, _) <-
-    readCreateProcessWithExitCode
-      ((proc "git" ["remote", "get-url", "origin"]) {cwd = Just root})
-      ""
+    Cmd.captureIn (Just root) "git" ["remote", "get-url", "origin"]
   case code of
     ExitSuccess -> git_ root ["remote", "set-url", "origin", url]
     _ -> git_ root ["remote", "add", "origin", url]

@@ -19,6 +19,7 @@ library
     , wires
     , operations-hs
     , gizmo-runtime
+    , read-write-and-type
   default-language:
       Haskell2010
   ghc-options: -Wall
@@ -29,6 +30,7 @@ test-suite llambda-micron-contract
   hs-source-dirs: test
   build-depends:
       base >=4.14 && <5
+      , read-write-and-type
     , directory
     , filepath
     , llambda-micron
@@ -42,6 +44,7 @@ executable llambda-micron
       exe
   build-depends:
       base >=4.14 && <5
+      , read-write-and-type
     , llambda-micron
   default-language:
       Haskell2010
@@ -53,6 +56,7 @@ test-suite llambda-micron-cog
   hs-source-dirs: cog
   build-depends:
       base >=4.14 && <5
+      , read-write-and-type
     , llambda-micron
   default-language: Haskell2010
   ghc-options: -Wall

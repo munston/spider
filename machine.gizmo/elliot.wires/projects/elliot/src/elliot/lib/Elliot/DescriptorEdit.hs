@@ -2,12 +2,12 @@ module Elliot.DescriptorEdit where
 
 import Control.Exception
 import Data.Char
-import Robocop.HsText
 import Data.List
 import Robocop.ModuleTransfer.Patch
 import System.Directory
 import System.FilePath
 import System.IO
+import qualified ReadWriteAndType as RW
 
 descriptorDependencyPatch :: String -> FilePath -> FilePath -> String -> String -> String -> IO String
 descriptorDependencyPatch agent repoRoot packageRoot descriptor operation dependency =
@@ -25,23 +25,15 @@ descriptorExposedModulePatch agent repoRoot packageRoot operation moduleName =
     Right () -> editDescriptor agent repoRoot packageRoot "package.nut" "exposes:" operation moduleName
 
 cogDescriptorEdits :: IO String
-cogDescriptorEdits = do
-  temp <- getTemporaryDirectory
-  bracket (createFixture temp) removePathForcibly verifyFixture
-
-createFixture :: FilePath -> IO FilePath
-createFixture temp = do
-  (root, handle) <- openTempFile temp "elliot-descriptor-"
-  hClose handle
-  removeFile root
-  createDirectory root
-  writeFile
-    (root </> "package.nut")
-    "name: sample\ndepends:\n  base-lib\nexposes:\n  Sample\ngo-is: Sample.go\n"
-  writeFile
-    (root </> "package.cog")
-    "test-suite: sample-cog\ntype: exitcode-stdio-1.0\nmain-is: CogMain.hs\nsource-dirs:\n  cog\ndepends:\n"
-  pure root
+cogDescriptorEdits =
+  RW.withTempDirectory "elliot-descriptor-" $ \root -> do
+    RW.writeFileTextAs
+      (root </> "package.nut")
+      "name: sample\ndepends:\n  base-lib\nexposes:\n  Sample\ngo-is: Sample.go\n"
+    RW.writeFileTextAs
+      (root </> "package.cog")
+      "test-suite: sample-cog\ntype: exitcode-stdio-1.0\nmain-is: CogMain.hs\nsource-dirs:\n  cog\ndepends:\n"
+    verifyFixture root
 
 verifyFixture :: FilePath -> IO String
 verifyFixture root = do
@@ -70,7 +62,7 @@ editDescriptor agent repoRoot packageRoot file section operation entry = do
   if not exists
     then pure ("descriptor-edit: file not found: " ++ path)
     else do
-      original <- readStrict path
+      original <- RW.readFileStrict path
       case editSection section operation entry original of
         Left err -> pure err
         Right updated ->
@@ -94,32 +86,32 @@ editSection _ operation _ _ =
 
 addSectionEntry :: String -> String -> String -> String
 addSectionEntry section entry text
-  | trimBlock entry `elem` map trimBlock (sectionValues section rows) = text
+  | RW.trimBlock entry `elem` map RW.trimBlock (sectionValues section rows) = text
   | otherwise = unlines (insertEntry section ("  " ++ entry) rows)
   where
     rows = lines text
 
 removeSectionEntry :: String -> String -> String -> String
 removeSectionEntry section entry text =
-  unlines (removeEntry section (trimBlock entry) (lines text))
+  unlines (removeEntry section (RW.trimBlock entry) (lines text))
 
 insertEntry :: String -> String -> [String] -> [String]
 insertEntry section entry rows =
-  case break ((== section) . trimBlock) rows of
+  case break ((== section) . RW.trimBlock) rows of
     (_, []) -> rows ++ [section, entry]
     (before, heading : after) -> before ++ heading : entry : after
 
 removeEntry :: String -> String -> [String] -> [String]
 removeEntry section entry rows =
-  case break ((== section) . trimBlock) rows of
+  case break ((== section) . RW.trimBlock) rows of
     (_, []) -> rows
     (before, heading : after) ->
       let (body, rest) = span sectionLine after
-       in before ++ heading : filter ((/= entry) . trimBlock) body ++ rest
+       in before ++ heading : filter ((/= entry) . RW.trimBlock) body ++ rest
 
 sectionValues :: String -> [String] -> [String]
 sectionValues section rows =
-  case dropWhile ((/= section) . trimBlock) rows of
+  case dropWhile ((/= section) . RW.trimBlock) rows of
     [] -> []
     _ : after -> takeWhile sectionLine after
 
@@ -204,8 +196,4 @@ renderPatch agent title path content =
       "}"
     ]
 
-readStrict :: FilePath -> IO String
-readStrict path = do
-  content <- readFile path
-  length content `seq` pure content
 

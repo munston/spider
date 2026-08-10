@@ -4,6 +4,7 @@ import Data.List
 import qualified LlambdaMicron.DecisionLedger as Ledger
 import System.Directory
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 data Gear = Gear
   { gearName :: String,
@@ -47,7 +48,7 @@ canonicalGears root =
 
 load :: Gear -> IO (Gear, String)
 load gear = do
-  text <- readFile (gearPath gear)
+  text <- RW.readFileStrict (gearPath gear)
   length text `seq` pure (gear, text)
 
 failures :: [(Gear, String)] -> [String]

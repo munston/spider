@@ -7,5 +7,6 @@
 packages:
   google-cloud-console/src/googlecloudconsole
   ..\..\..\machine.gizmo\self.wires\projects\self\folders\src\folders
+  ..\..\..\machine.gizmo\self.wires\projects\self\read-write-and-type
 
 -- End generated junction section.

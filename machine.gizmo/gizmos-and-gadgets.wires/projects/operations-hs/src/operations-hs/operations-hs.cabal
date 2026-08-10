@@ -18,9 +18,9 @@ library
     , directory
     , filepath
     , process
-    , read-write-and-type
     , time
     , accelerator
+    , read-write-and-type
 
 executable operations-hs
   main-is:          Main.hs
@@ -29,6 +29,7 @@ executable operations-hs
   build-depends:
       base >=4.14 && <5
     , operations-hs
+    , read-write-and-type
 
 test-suite operations-hs-contract
   type:             exitcode-stdio-1.0
@@ -39,12 +40,14 @@ test-suite operations-hs-contract
       operations-hs:operations-hs
   build-depends:
       base >=4.14 && <5
+    , bytestring
     , directory
     , filepath
     , operations-hs
     , process
     , time
     , accelerator
+    , read-write-and-type
 
 test-suite operations-hs-cog
   type:             exitcode-stdio-1.0
@@ -54,3 +57,4 @@ test-suite operations-hs-cog
   build-depends:
       base >=4.14 && <5
     , operations-hs
+    , read-write-and-type

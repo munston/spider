@@ -38,7 +38,9 @@ import System.Exit
 import System.FilePath
 import System.Info
 import System.IO
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 data StreamTag = StdOut | StdErr
   deriving (Eq, Show)
@@ -81,7 +83,7 @@ cabalExecAndExit args = cabalExecExitCode args >>= exitWith
 cabalExecExitCode :: [String] -> IO ExitCode
 cabalExecExitCode args =
   case parseCabalExecArgs args of
-    Left message -> hPutStrLn stdout message >> pure (ExitFailure 1)
+    Left message -> RW.putStrLn message >> pure (ExitFailure 1)
     Right request -> runBuildExe request
 
 -- | Like 'cabalExecExitCode' but returns a short summary string for REPL use.
@@ -153,14 +155,14 @@ runBuildExe request = do
           else "wires:cabal:begin:build-only"
   when (not hasCopies) $ emitLine beginTag
   (exitCode, out, err, taggedLines) <- runCabalTagged (cerWorkDir request) (cerCabalArgs request)
-  writeFile rawPath (renderRawLog taggedLines)
+  RW.writeFileTextAs rawPath (renderRawLog taggedLines)
   let (finalState, events) = classifyBuildExeTagged taggedLines
       footer =
         [ "wires:cabal:unclassified:" ++ show (csUnclassified finalState),
           "wires:cabal:end:" ++ showProcessExit exitCode
         ]
       fullLog = beginTag : events ++ footer
-  writeFile eventPath (renderEvents fullLog)
+  RW.writeFileTextAs eventPath (renderEvents fullLog)
   case exitCode of
     ExitSuccess ->
       if hasCopies
@@ -201,8 +203,8 @@ showProcessExit (ExitFailure n) = show n
 
 emitLine :: String -> IO ()
 emitLine line = do
-  hPutStrLn stdout line
-  hFlush stdout
+  RW.putStrLn line
+  RW.hFlushStdout
 
 emitCabalEvent :: String -> Bool
 emitCabalEvent line =
@@ -249,13 +251,8 @@ failureTailEvents taggedLines finalState =
 runCabalTagged :: FilePath -> [String] -> IO (ExitCode, String, String, [(StreamTag, String)])
 runCabalTagged workDir cabalArgs = do
   cabalExe <- resolveCabalExe
-  let processSpec =
-        (proc cabalExe cabalArgs)
-          { cwd = Just workDir,
-            std_out = CreatePipe,
-            std_err = CreatePipe
-          }
-  (exitCode, out, err) <- readCreateProcessWithExitCode processSpec ""
+  let processSpec = Cmd.pipeOutput (Cmd.inDirectory workDir (Cmd.proc cabalExe cabalArgs))
+  (exitCode, out, err) <- Cmd.readCreateProcessWithExitCode processSpec ""
   let outLines = splitProcessLines out
       errLines = splitProcessLines err
       taggedLines =
@@ -704,10 +701,8 @@ freeAsideName base n = do
 findBuiltExe :: FilePath -> String -> IO (Maybe FilePath)
 findBuiltExe workDir exeBase = do
   cabalExe <- resolveCabalExe
-  let spec =
-        (proc cabalExe ["list-bin", "exe:" ++ exeBase, "--project-file=cabal.project"])
-          {cwd = Just workDir}
-  (code, out, _) <- readCreateProcessWithExitCode spec ""
+  let spec = Cmd.inDirectory workDir (Cmd.proc cabalExe ["list-bin", "exe:" ++ exeBase, "--project-file=cabal.project"])
+  (code, out, _) <- Cmd.readCreateProcessWithExitCode spec ""
   case code of
     ExitFailure _ -> pure Nothing
     ExitSuccess -> firstExistingPath workDir (reverse (splitProcessLines out))

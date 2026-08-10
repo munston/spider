@@ -2,4 +2,5 @@
 -- External Wires/Gizmos dependencies are supplied by the containing
 -- .gadgets junction context, not by housed ../self paths.
 packages:
+  C:/GIZMOS/llambda.gizmos/machine.gizmo/self.wires/projects/self/read-write-and-type
   src/operations-hs

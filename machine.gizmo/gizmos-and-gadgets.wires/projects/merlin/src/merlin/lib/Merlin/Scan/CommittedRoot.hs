@@ -24,7 +24,9 @@ import Merlin.Types
 import System.Directory
 import System.Exit
 import System.FilePath
-import System.Process
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 
 -- | Tracked files of a shape that carries roots.
 --
@@ -32,7 +34,7 @@ import System.Process
 -- concern of ours, while a tracked one is a promise to everybody who clones.
 trackedScannedFiles :: FilePath -> IO [FilePath]
 trackedScannedFiles root = do
-  (code, out, _) <- readProcessWithExitCode "git" ["-C", root, "ls-files", "-z"] ""
+  (code, out, _) <- Cmd.readProcessWithExitCode "git" ["-C", root, "ls-files", "-z"] ""
   if code /= ExitSuccess
     then pure []
     else pure [path | path <- splitNul out, isScannedShape path]
@@ -44,7 +46,7 @@ splitNul text = case break (== '\0') text of
 
 committedFileText :: FilePath -> FilePath -> IO (Maybe String)
 committedFileText root path = do
-  (code, out, _) <- readProcessWithExitCode "git" ["-C", root, "show", "HEAD:" ++ path] ""
+  (code, out, _) <- Cmd.readProcessWithExitCode "git" ["-C", root, "show", "HEAD:" ++ path] ""
   pure (if code == ExitSuccess then Just out else Nothing)
 
 -- | Mark an issue as being about the commit, not the working copy.
@@ -122,5 +124,5 @@ loadCommittedGears root = do
       if not present
         then pure (label, Nothing)
         else do
-          text <- readFile path
+          text <- RW.readFileStrict path
           length text `seq` pure (label, Just text)

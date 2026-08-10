@@ -21,8 +21,7 @@ Purpose:
 module Elliot.Versioning.Manifest where
 
 import Data.List
-import Robocop.HsText
-
+import qualified ReadWriteAndType as RW
 data VersionLevel
   = GizmoLevel
   | GadgetLevel
@@ -79,7 +78,7 @@ parseManifest text =
   collect (filter meaningful (lines text)) []
   where
     meaningful row =
-      let trimmed = trimBlock row
+      let trimmed = RW.trimBlock row
        in not (null trimmed)
             && not ("#" `isPrefixOf` trimmed)
             && trimmed /= manifestHeader
@@ -93,14 +92,14 @@ parseManifest text =
            in collect remaining (record {recordNotes = notes} : acc)
 
 isNoteLine :: String -> Bool
-isNoteLine row = "note " `isPrefixOf` trimLine row
+isNoteLine row = "note " `isPrefixOf` RW.trimLine row
 
 noteText :: String -> String
-noteText row = trimBlock (drop 5 (trimLine row))
+noteText row = RW.trimBlock (drop 5 (RW.trimLine row))
 
 parseRecordLine :: String -> Maybe VersionRecord
 parseRecordLine row =
-  case words (trimBlock row) of
+  case words (RW.trimBlock row) of
     (level : name : version : rest) ->
       case (levelFromName level, readVersion version) of
         (Just parsedLevel, Just parsedVersion) ->

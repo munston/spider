@@ -1,6 +1,7 @@
 module Merlin.Scan.Gearbox where
 
 import Data.List
+import qualified ReadWriteAndType as RW
 
 data GearLink = GearLink
   { linkName :: String,
@@ -40,7 +41,7 @@ inspectShieldingGearbox paths = do
 
 loadGear :: (String, FilePath) -> IO (String, String)
 loadGear (label, path) = do
-  text <- readFile path
+  text <- RW.readFileStrict path
   pure (label, text)
 
 gearboxCoherenceFailures :: [(String, String)] -> [String]

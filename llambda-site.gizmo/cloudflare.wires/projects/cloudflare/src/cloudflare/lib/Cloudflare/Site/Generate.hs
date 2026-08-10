@@ -3,7 +3,6 @@ module Cloudflare.Site.Generate where
 -- LLAMBDA-DESIGN:SITE-BROWSER-RELAY
 
 import System.Directory
-import qualified ReadWriteAndType
 import System.FilePath
 import System.Environment
 import Data.Char
@@ -13,6 +12,7 @@ import Cloudflare.Site.Config
 import Cloudflare.Site.Html
 import Cloudflare.Site.InteractionCrypto
 import qualified Cloudflare.Site.Proforma as Proforma
+import qualified ReadWriteAndType as RW
 
 deployDirectory :: FilePath
 deployDirectory = "public"
@@ -34,20 +34,20 @@ generateStaticSite cfg = do
   siteSrc <- getSiteImagesDir
   copyProductImagesFrom siteSrc imagesDir (Proforma.proformaProducts proforma)
 
-  ReadWriteAndType.writeFileTextAs (root </> "index.html") (indexHtml cfg proforma)
-  ReadWriteAndType.writeFileTextAs (root </> "downloads.html") (downloadsHtml cfg proforma)
-  ReadWriteAndType.writeFileTextAs (root </> "playground.html") (playgroundHtml cfg)
-  ReadWriteAndType.writeFileTextAs (root </> "login.html") (loginHtml cfg)
-  ReadWriteAndType.writeFileTextAs (root </> "account.html") (accountHtml cfg)
-  ReadWriteAndType.writeFileTextAs (root </> "interaction-report.html") interactionReportHtml
-  ReadWriteAndType.writeFileTextAs (staticDir </> "auth.js") (authJs cfg)
-  ReadWriteAndType.writeFileTextAs (staticDir </> "car-test.js") carTestJs
-  ReadWriteAndType.writeFileTextAs (staticDir </> "chat.js") chatJs
-  ReadWriteAndType.writeFileTextAs (staticDir </> "interaction-crypto.js") interactionCryptoJs
-  ReadWriteAndType.writeFileTextAs (staticDir </> "interaction-report.js") interactionReportJs
-  ReadWriteAndType.writeFileTextAs (staticDir </> "downloads.js") downloadsJs
-  ReadWriteAndType.writeFileTextAs (staticDir </> "site.css") siteCss
-  ReadWriteAndType.writeFileTextAs (root </> "install.ps1") bootstrapInstallerScript
+  RW.writeFileTextAs (root </> "index.html") (indexHtml cfg proforma)
+  RW.writeFileTextAs (root </> "downloads.html") (downloadsHtml cfg proforma)
+  RW.writeFileTextAs (root </> "playground.html") (playgroundHtml cfg)
+  RW.writeFileTextAs (root </> "login.html") (loginHtml cfg)
+  RW.writeFileTextAs (root </> "account.html") (accountHtml cfg)
+  RW.writeFileTextAs (root </> "interaction-report.html") interactionReportHtml
+  RW.writeFileTextAs (staticDir </> "auth.js") (authJs cfg)
+  RW.writeFileTextAs (staticDir </> "car-test.js") carTestJs
+  RW.writeFileTextAs (staticDir </> "chat.js") chatJs
+  RW.writeFileTextAs (staticDir </> "interaction-crypto.js") interactionCryptoJs
+  RW.writeFileTextAs (staticDir </> "interaction-report.js") interactionReportJs
+  RW.writeFileTextAs (staticDir </> "downloads.js") downloadsJs
+  RW.writeFileTextAs (staticDir </> "site.css") siteCss
+  RW.writeFileTextAs (root </> "install.ps1") bootstrapInstallerScript
   mapM_ (writeSitePage root) (Proforma.proformaPages proforma)
   mapM_ (writeInstaller installDir) (installerChannelsFromProforma proforma)
   mapM_ (writeProductPage productDir) (Proforma.proformaProducts proforma)
@@ -75,15 +75,15 @@ installerChannelsFromProforma proforma =
 
 writeInstaller :: FilePath -> (String, String) -> IO ()
 writeInstaller installDir (slug, name) =
-  ReadWriteAndType.writeFileTextAs (installDir </> slug <.> "ps1") (installerScript slug name)
+  RW.writeFileTextAs (installDir </> slug <.> "ps1") (installerScript slug name)
 
 writeProductPage :: FilePath -> Proforma.Product -> IO ()
 writeProductPage productDir siteProduct =
-  ReadWriteAndType.writeFileTextAs (productDir </> Proforma.productSlug siteProduct <.> "html") (productHtml siteProduct)
+  RW.writeFileTextAs (productDir </> Proforma.productSlug siteProduct <.> "html") (productHtml siteProduct)
 
 writeSitePage :: FilePath -> Proforma.Page -> IO ()
 writeSitePage root sitePage =
-  ReadWriteAndType.writeFileTextAs (root </> Proforma.pagePath sitePage) (sitePageHtml sitePage)
+  RW.writeFileTextAs (root </> Proforma.pagePath sitePage) (sitePageHtml sitePage)
 
 -- Determine where to read the source site images from.
 -- Use `LLAMBDA_SITE_IMAGES` env var if set, otherwise default to

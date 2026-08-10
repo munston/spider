@@ -1,8 +1,8 @@
 module RobocopySnapshot where
 
 import System.Exit
-import System.Process
-
+import ReadWriteAndType.CommandProcessor
+import qualified ReadWriteAndType.CommandProcessor as Cmd
 -- | Result of invoking @robocopy@.
 --
 -- This is intentionally minimal for now; later iterations will expand it
@@ -30,7 +30,7 @@ data RobocopyResult
 -- success of various kinds and values >=8 indicate at least one failure.
 robocopy :: FilePath -> FilePath -> [String] -> IO RobocopyResult
 robocopy src dst extraArgs = do
-    (ec, out, err) <- readProcessWithExitCode "robocopy" (src : dst : extraArgs) ""
+    (ec, out, err) <- Cmd.readProcessWithExitCode "robocopy" (src : dst : extraArgs) ""
     let code = case ec of
             ExitSuccess     -> 0
             ExitFailure n   -> n

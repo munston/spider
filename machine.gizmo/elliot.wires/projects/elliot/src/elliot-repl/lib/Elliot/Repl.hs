@@ -4,6 +4,7 @@ where
 import Control.Monad.IO.Class
 import System.Console.Haskeline
 import System.IO
+import qualified ReadWriteAndType as RW
 
 data ReplStep
   = ReplContinue
@@ -20,8 +21,8 @@ data ReplConfig = ReplConfig
 
 runRepl :: ReplConfig -> IO String
 runRepl config = do
-  hSetBuffering stdout NoBuffering
-  putStrLn (replGreeting config)
+  RW.hSetBuffering RW.stdout RW.NoBuffering
+  RW.putStrLn (replGreeting config)
   runInputT (replSettings config) (loop config)
 
 replSettings :: ReplConfig -> Settings IO
