@@ -194,7 +194,9 @@ async function enableShare(context, interaction) {
   await storage(env).put("interaction-share:" + tokenHash, interaction.id);
   const url = new URL(context.request.url);
   const shareUrl = url.origin + "/api/interactions?share=" + encodeURIComponent(token);
-  return json({ ok: true, revision: interaction.revision, share_url: shareUrl });
+  // share is the raw token the browser POSTs to the local connector; share_url
+  // is the site-facing API form of the same token.
+  return json({ ok: true, revision: interaction.revision, share_url: shareUrl, share: token });
 }
 
 async function disableShare(env, interaction) {

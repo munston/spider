@@ -55,15 +55,36 @@
   async function renderInteraction(value) {
     interaction = value || interaction;
     if (!interaction) { return; }
-    interactionState.textContent = interaction.id + ' ú revision ' + interaction.revision;
+    interactionState.textContent = interaction.id + ' - revision ' + interaction.revision;
     shareButton.disabled = false;
     const messages = Array.isArray(interaction.messages) ? interaction.messages.slice(-10).reverse() : [];
-    const results = Array.isArray(interaction.results) ? interaction.results.slice(-10).reverse() : [];
+    const encryptedResults = Array.isArray(interaction.results) ? interaction.results.slice(-10).reverse() : [];
+    const results = [];
+    for (const entry of encryptedResults) {
+      try {
+        const report = await window.LLambdaInteractionCrypto.decryptResult(interactionKey, entry.result_id, entry.result);
+        if (report && report.interaction_id === interaction.id) { results.push({ entry: entry, report: report }); }
+      } catch (_error) {}
+    }
     resultInbox.replaceChildren();
     if (!messages.length && !results.length) {
-      const empty = document.createElement('p');
-      empty.textContent = 'No local compilation reports uploaded yet.';
-      resultInbox.appendChild(empty);
+      const awaiting = document.createElement('article');
+      const heading = document.createElement('strong');
+      heading.textContent = 'Waiting for a patch';
+      awaiting.appendChild(heading);
+      const introduction = document.createElement('p');
+      introduction.textContent = 'The connector is ready. Give the interaction link to your GPT so it can guide you through preparing and landing a patch.';
+      awaiting.appendChild(introduction);
+      const steps = document.createElement('ol');
+      for (const instruction of [
+        'Start the Windows local connector and keep this page open.',
+        'Select Enable ChatGPT access (this mints a share token and registers it on the connector).',
+        'Copy the interaction link into your GPT. Patches must use that link\'s share token as authorization.',
+        'Tell the GPT what you want changed and ask it to prepare and land a patch.',
+        'Keep this page and the connector open. Landing and compilation results will appear here.'
+      ]) { const item = document.createElement('li'); item.textContent = instruction; steps.appendChild(item); }
+      awaiting.appendChild(steps);
+      resultInbox.appendChild(awaiting);
       return;
     }
     for (const message of messages) {
@@ -71,20 +92,19 @@
       try { report = message.kind === 'landing-result' ? JSON.parse(message.text) : null; } catch (_error) {}
       const article = document.createElement('article');
       const heading = document.createElement('strong');
-      heading.textContent = report ? ((report.ok === false ? 'Failed' : 'Completed') + ' ú ' + (report.summary || message.kind)) : ('Verified connector message ú ' + message.kind);
+      heading.textContent = report ? ((report.ok === false ? 'Failed' : 'Completed') + ' - ' + (report.summary || message.kind)) : ('Verified connector message - ' + message.kind);
       article.appendChild(heading);
       const diagnostics = report && Array.isArray(report.diagnostics) ? report.diagnostics : [];
       diagnostics.forEach(function (diagnostic) { const line = document.createElement('pre'); line.textContent = typeof diagnostic === 'string' ? diagnostic : JSON.stringify(diagnostic, null, 2); article.appendChild(line); });
       if (!report) { const line = document.createElement('pre'); line.textContent = message.text; article.appendChild(line); }
       resultInbox.appendChild(article);
     }
-    for (const entry of results) {
-      let report;
-      try { report = await window.LLambdaInteractionCrypto.decryptResult(interactionKey, entry.result_id, entry.result); }
-      catch (_error) { continue; }
+    for (const item of results) {
+      const entry = item.entry;
+      const report = item.report;
       const article = document.createElement('article');
       const heading = document.createElement('strong');
-      heading.textContent = (report.ok === false ? 'Failed' : 'Completed') + ' ú ' + (report.summary || report.state || entry.result_id);
+      heading.textContent = (report.ok === false ? 'Failed' : 'Completed') + ' - ' + (report.summary || report.state || entry.result_id);
       article.appendChild(heading);
       const diagnostics = Array.isArray(report.diagnostics) ? report.diagnostics : [];
       diagnostics.forEach(function (diagnostic) { const line = document.createElement('pre'); line.textContent = typeof diagnostic === 'string' ? diagnostic : JSON.stringify(diagnostic, null, 2); article.appendChild(line); });
@@ -129,7 +149,9 @@
       const response = await fetch(connector.origin + '/results', { cache: 'no-store', mode: 'cors' });
       if (!response.ok) { return; }
       const payload = await response.json();
-      const results = Array.isArray(payload.results) ? payload.results : [];
+      const results = Array.isArray(payload.results)
+        ? payload.results.filter(function (result) { return result && result.interaction_id === interaction.id; })
+        : [];
       for (const result of results) {
         const resultId = 'local-' + String(result.id) + '-' + String(result.at || result.completed_at || 'undated');
         const encrypted = await window.LLambdaInteractionCrypto.encryptResult(interactionKey, resultId, result);
@@ -154,30 +176,71 @@
     await interactionRequest('register-connector-key', { public_key: payload.public_key });
   }
 
-  async function registerInteractionAuthorization(urlValue) {
-    if (!connectorReady || !connector || !interaction || !urlValue) { return; }
-    const authorization = new URL(urlValue).searchParams.get('share');
-    if (!authorization) { return; }
+  async function registerInteractionAuthorization(urlOrToken) {
+    if (!connectorReady || !connector) {
+      throw new Error('Windows local connector is not running. Start it, click Check again, then Enable ChatGPT access.');
+    }
+    if (!interaction) {
+      throw new Error('No interaction is open yet.');
+    }
+    if (!urlOrToken) {
+      throw new Error('No share token to register.');
+    }
+    let authorization = urlOrToken;
+    try {
+      const parsed = new URL(urlOrToken, window.location.origin);
+      const fromQuery = parsed.searchParams.get('share');
+      if (fromQuery) { authorization = fromQuery; }
+    } catch (_err) {
+    }
+    if (!authorization || authorization.length < 32) {
+      throw new Error('Share URL is missing a valid share token.');
+    }
     const response = await fetch(connector.origin + '/interaction-authorizations', {
       method: 'POST',
       mode: 'cors',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ interaction_id: interaction.id, authorization: authorization })
     });
-    if (!response.ok) { throw new Error('The local connector refused the interaction authorization.'); }
+    const payload = await response.json().catch(function () { return {}; });
+    if (!response.ok || payload.ok === false) {
+      throw new Error(payload.error || 'The local connector refused the interaction authorization.');
+    }
+    return { authorization: authorization, connector: payload };
   }
 
   shareButton.addEventListener('click', async function () {
     shareButton.disabled = true;
-    interactionState.textContent = 'Creating signed ChatGPT interaction URL...';
+    shareUrl.value = '';
     try {
+      if (!connectorReady || !connector) {
+        throw new Error('Windows local connector is not running. Start it, click Check again, then Enable ChatGPT access.');
+      }
+      if (!interaction || !interactionKey) {
+        throw new Error('No interaction is open yet. Sign in and wait for the interaction to load.');
+      }
+      interactionState.textContent = '1/3 Minting share token...';
       const payload = await interactionRequest('enable-share');
-      shareUrl.value = payload.share_url;
-      await registerInteractionAuthorization(shareUrl.value);
+      if (!payload.share_url && !payload.share) {
+        throw new Error('Site did not return a share token.');
+      }
+      interactionState.textContent = '2/3 Registering share token with the local connector...';
+      const registered = await registerInteractionAuthorization(payload.share || payload.share_url);
+      interactionState.textContent = '3/3 Building ChatGPT interaction URL...';
+      const keyText = await window.LLambdaInteractionCrypto.exportKey(interactionKey);
+      const apiShareUrl = payload.share_url || (window.location.origin + '/api/interactions?share=' + encodeURIComponent(registered.authorization));
+      shareUrl.value = window.LLambdaInteractionCrypto.shareUrl(apiShareUrl, keyText);
       shareUrl.focus();
       shareUrl.select();
-      interactionState.textContent = 'ChatGPT access enabled. Connector messages are signed, read-only, and revocable.';
+      const reprocessed = registered.connector && typeof registered.connector.downloads_reprocessed === 'number'
+        ? registered.connector.downloads_reprocessed
+        : null;
+      interactionState.textContent =
+        'ChatGPT access enabled. Share token registered on this machine'
+        + (reprocessed !== null ? ' (connector re-scanned ' + reprocessed + ' download(s)).' : '.')
+        + ' Copy the URL into your GPT â€” patches must use this share token as authorization.';
     } catch (err) {
+      shareUrl.value = '';
       interactionState.textContent = String(err && err.message ? err.message : err);
     } finally {
       shareButton.disabled = !currentUser;
@@ -228,7 +291,13 @@
         }
         updateSubmitState();
         registerConnectorIdentity().catch(function () {});
-        if (shareUrl.value) { registerInteractionAuthorization(shareUrl.value).catch(function () {}); }
+        if (shareUrl.value) {
+          registerInteractionAuthorization(shareUrl.value).then(function () {
+            interactionState.textContent = 'Share token re-registered with the local connector.';
+          }).catch(function (err) {
+            interactionState.textContent = String(err && err.message ? err.message : err);
+          });
+        }
         relayResults();
         return;
       } catch (_err) {

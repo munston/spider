@@ -1,6 +1,9 @@
 param(
   [Parameter(Mandatory=$true)][string]$PayloadDir,
-  [string]$Version = '0.1.0.0'
+  [string]$Version = '0.1.0.0',
+  # Directory that holds the hand-authored package marks. No drawing / path-fill
+  # generation is performed; package assets are copied from these files only.
+  [string]$LogoSourceDir = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -9,34 +12,29 @@ $payload = (Resolve-Path -LiteralPath $PayloadDir).Path
 $assets = Join-Path $payload 'Assets'
 New-Item -ItemType Directory -Force -Path $assets | Out-Null
 
-Add-Type -AssemblyName System.Drawing
-
-function Write-Logo {
-  param(
-    [Parameter(Mandatory=$true)][string]$Path,
-    [Parameter(Mandatory=$true)][int]$Size
-  )
-
-  $bitmap = New-Object System.Drawing.Bitmap $Size, $Size
-  $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
-  $graphics.Clear([System.Drawing.Color]::FromArgb(21, 94, 239))
-  $fontSize = [Math]::Max(10, [int]($Size / 4))
-  $font = New-Object System.Drawing.Font 'Segoe UI', $fontSize, ([System.Drawing.FontStyle]::Bold)
-  $brush = [System.Drawing.Brushes]::White
-  $format = New-Object System.Drawing.StringFormat
-  $format.Alignment = [System.Drawing.StringAlignment]::Center
-  $format.LineAlignment = [System.Drawing.StringAlignment]::Center
-  $rect = New-Object System.Drawing.RectangleF 0, 0, $Size, $Size
-  $graphics.DrawString('ll', $font, $brush, $rect, $format)
-  $bitmap.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
-  $graphics.Dispose()
-  $bitmap.Dispose()
-  $font.Dispose()
+if ([string]::IsNullOrWhiteSpace($LogoSourceDir)) {
+  # Prefer the canonical GIZMOS-root originals the product owns.
+  if (Test-Path -LiteralPath 'C:\GIZMOS\Square150x150Logo.png') {
+    $LogoSourceDir = 'C:\GIZMOS'
+  } else {
+    # scripts/ -> cloudflare.wires -> llambda-site.gizmo -> llambda.gizmos -> GIZMOS
+    $LogoSourceDir = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..\..')).Path
+  }
 }
 
-Write-Logo -Path (Join-Path $assets 'Square44x44Logo.png') -Size 44
-Write-Logo -Path (Join-Path $assets 'Square150x150Logo.png') -Size 150
-Write-Logo -Path (Join-Path $assets 'StoreLogo.png') -Size 50
+$logo44Source = Join-Path $LogoSourceDir 'Square44x44Logo.png'
+$logo150Source = Join-Path $LogoSourceDir 'Square150x150Logo.png'
+foreach ($source in @($logo44Source, $logo150Source)) {
+  if (-not (Test-Path -LiteralPath $source)) {
+    throw "MSIX logo original missing: $source (no procedural fallback)"
+  }
+}
+
+# Copy only — never synthesise logos. StoreLogo reuses the 44px mark (same
+# original bytes) so there is no resize / System.Drawing path left.
+Copy-Item -LiteralPath $logo44Source -Destination (Join-Path $assets 'Square44x44Logo.png') -Force
+Copy-Item -LiteralPath $logo150Source -Destination (Join-Path $assets 'Square150x150Logo.png') -Force
+Copy-Item -LiteralPath $logo44Source -Destination (Join-Path $assets 'StoreLogo.png') -Force
 
 $manifest = @"
 <?xml version="1.0" encoding="utf-8"?>
