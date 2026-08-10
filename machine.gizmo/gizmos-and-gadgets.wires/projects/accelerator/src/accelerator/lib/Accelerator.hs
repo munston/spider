@@ -1,5 +1,6 @@
 module Accelerator where
 
+import Control.Exception
 import Data.Char
 import Data.List
 import Data.Time
@@ -93,7 +94,12 @@ verifiedRoutes =
     VerifiedRoute
       { routeOption = "sample-status",
         routeArgs = [],
-        routePrecog = "\\s -> \"lambdascript/core accelerator lsc1\" `isInfixOf` s && \"cursor=1\" `isInfixOf` s && \"ed:\" `isInfixOf` s && \"edd:\" `isInfixOf` s && \"eddy:\" `isInfixOf` s"
+        routePrecog = "\\s -> \"lambdascript/core accelerator lsc1\" `isInfixOf` s && \"current=1\" `isInfixOf` s && \"ed:\" `isInfixOf` s && \"edd:\" `isInfixOf` s && \"eddy:\" `isInfixOf` s"
+      },
+    VerifiedRoute
+      { routeOption = "cog-option-refusal",
+        routeArgs = [],
+        routePrecog = "\\s -> s == \"cog-option-refusal: ok\""
       }
   ]
 
@@ -150,6 +156,12 @@ go "sample" [] = readData "forks/accelerators/lambdascript/core/lsc1.json"
 go "sample" _ = pure "sample expects no arguments"
 go "sample-status" [] = sampleStatus
 go "sample-status" _ = pure "sample-status expects no arguments"
+go "cog-option-refusal" [] = do
+  result <- try (evaluate (optionFlag "--paths" (requireOptions ["--paths"] ["--owned-paths", "owned/"]))) :: IO (Either SomeException Bool)
+  pure $
+    case result of
+      Left _ -> "cog-option-refusal: ok"
+      Right _ -> "cog-option-refusal: failed"
 go "init" args = cmdInit args
 go "status" args = cmdStatus args
 go "set-slot" args = cmdSetSlot args
@@ -158,7 +170,7 @@ go "attempt" args = cmdAttempt args
 go "accept" args = cmdAccept args
 go "packet" args = cmdPacket args
 go "advance" args = cmdAdvance args
-go option _ = pure ("unknown accelerator option: " ++ option)
+go option _ = fail ("unknown accelerator option: " ++ option)
 
 sourceCheck :: IO String
 sourceCheck = do
@@ -183,7 +195,7 @@ cmdInit :: [String] -> IO String
 cmdInit args =
   case args of
     gizmo : gadget : name : rest -> do
-      let opts = parseOptions rest
+      let opts = requireOptions ["--agents", "--slots", "--objective", "--objective-file", "--force"] rest
           agents = optionMany "--agents" opts defaultAgents
           slotCount = readIntDefault 7 (optionValue "--slots" opts)
           force = optionFlag "--force" opts
@@ -219,14 +231,14 @@ cmdStatus args =
       pure $
         case loaded of
           Left err -> err
-          Right st -> renderStatus (optionFlag "--all" (parseOptions rest)) st
+          Right st -> renderStatus (optionFlag "--all" (requireOptions ["--all"] rest)) st
     _ -> pure "status expects: <gizmo> <gadget> <name> [--all]"
 
 cmdSetSlot :: [String] -> IO String
 cmdSetSlot args =
   case args of
     gizmo : gadget : name : slotText : rest -> updateNamed gizmo gadget name $ \st -> do
-      let opts = parseOptions rest
+      let opts = requireOptions ["--objective", "--objective-file", "--status"] rest
           ix = readIntDefault (stateCursorSlot st) (Just slotText)
           newStatus = optionValue "--status" opts
       objective <- optionMaybeTextIO "--objective" opts
@@ -237,7 +249,16 @@ cmdSetAgent :: [String] -> IO String
 cmdSetAgent args =
   case args of
     gizmo : gadget : name : agent : slotText : rest -> updateNamed gizmo gadget name $ \st -> do
-      let opts = parseOptions rest
+      let opts =
+            requireOptions
+              [ "--responsibility", "--responsibility-file",
+                "--paths",
+                "--lookahead", "--lookahead-file",
+                "--plan", "--plan-file",
+                "--patch-goal", "--patch-goal-file",
+                "--notes", "--notes-file"
+              ]
+              rest
           ix = readIntDefault (stateCursorSlot st) (Just slotText)
       responsibility <- optionMaybeTextIO "--responsibility" opts
       lookahead <- optionMaybeTextIO "--lookahead" opts
@@ -261,7 +282,7 @@ cmdAttempt args =
   case args of
     gizmo : gadget : name : agent : slotText : rest -> updateNamed gizmo gadget name $ \st -> do
       now <- nowText
-      let opts = parseOptions rest
+      let opts = requireOptions ["--status", "--patch", "--json-patch-sha256", "--verification", "--error", "--error-file", "--note", "--note-file"] rest
           ix = readIntDefault (stateCursorSlot st) (Just slotText)
           attempt =
             JObject
@@ -285,7 +306,7 @@ cmdAccept args =
   case args of
     gizmo : gadget : name : agent : slotText : rest -> updateNamed gizmo gadget name $ \st -> do
       now <- nowText
-      let opts = parseOptions rest
+      let opts = requireOptions ["--skip", "--patch", "--json-patch-sha256", "--ledger-path", "--sequence", "--note", "--note-file"] rest
           ix = readIntDefault (stateCursorSlot st) (Just slotText)
           status = if optionFlag "--skip" opts then "skipped" else "accepted"
           accepted =
@@ -312,7 +333,7 @@ cmdPacket args =
         case loaded of
           Left err -> err
           Right st ->
-            let opts = parseOptions rest
+            let opts = requireOptions ["--slot"] rest
                 ix = readIntDefault (stateCursorSlot st) (optionValue "--slot" opts)
              in renderPacket ix (cleanName "agent" agent) st
     _ -> pure "packet expects: <gizmo> <gadget> <name> <agent> [--slot n]"
@@ -321,7 +342,7 @@ cmdAdvance :: [String] -> IO String
 cmdAdvance args =
   case args of
     gizmo : gadget : name : rest -> updateNamed gizmo gadget name $ \st -> do
-      let opts = parseOptions rest
+      let opts = requireOptions ["--force"] rest
           force = optionFlag "--force" opts
           current = stateCursorSlot st
       case findSlot current st of
@@ -873,6 +894,22 @@ parseOptions = goOptions [] []
           let (values, more) = span (not . isPrefix "--") rest
            in goOptions pos ((flag, values) : opts) more
       | otherwise = goOptions (flag : pos) opts rest
+
+-- | Parse only the flags a command declares.
+--
+-- Unknown flags are a hard failure. Accepting @--owned-paths@ as inert text
+-- created a workflow with no ownership and disabled the collision signal at
+-- precisely the point where a spelling error should have stopped the command.
+-- LLAMBDA-DESIGN:GOV-STRICT-OPTIONS
+requireOptions :: [String] -> [String] -> Options
+requireOptions allowed argv =
+  case parseOptions argv of
+    parsed@(Options positional opts)
+      | not (null positional) -> error ("unexpected accelerator arguments: " ++ unwords positional)
+      | not (null unknown) -> error ("unknown accelerator option: " ++ intercalate ", " unknown)
+      | otherwise -> parsed
+      where
+        unknown = nub [flag | (flag, _) <- opts, flag `notElem` allowed]
 
 optionFlag :: String -> Options -> Bool
 optionFlag key (Options _ opts) = maybe False null (lookup key opts)

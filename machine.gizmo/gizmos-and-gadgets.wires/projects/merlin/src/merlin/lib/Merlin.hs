@@ -76,7 +76,8 @@ go "--list" [] =
           "cog-shielding-scan-clean",
           "cog-shielding-guards-live",
           "cog-shielding-contract-live",
-          "cog-shielding-scan-gizmos"
+          "cog-shielding-scan-gizmos",
+          "cog-foreign-root-clean"
         ]
     )
 go "--list" _ = pure "--list expects no arguments"
@@ -101,4 +102,6 @@ go "cog-shielding-contract-live" [] = cogShieldingContractLive
 go "cog-shielding-contract-live" _ = pure "cog-shielding-contract-live expects no arguments"
 go "cog-shielding-scan-gizmos" [] = cogShieldingScanGizmos
 go "cog-shielding-scan-gizmos" _ = pure "cog-shielding-scan-gizmos expects no arguments"
+go "cog-foreign-root-clean" [] = cogForeignRootClean
+go "cog-foreign-root-clean" _ = pure "cog-foreign-root-clean expects no arguments"
 go option _ = fail ("unknown merlin option: " ++ option)

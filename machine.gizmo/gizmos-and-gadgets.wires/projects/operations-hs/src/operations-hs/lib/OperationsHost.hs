@@ -1882,7 +1882,12 @@ saveGadgetSubmission root gizmo gadget agent patch source base = do
   let dir = root </> forksDir </> "gadget-submissions"
       stem = gizmo ++ "_" ++ gadget ++ "_" ++ agent
   createDirectoryIfMissing True dir
-  RW.writeFileTextAs (dir </> stem ++ ".patch") patch
+  -- writeRaw, never writeFileTextAs. This patch is the only copy of the agent's
+  -- work once the lane is force-aligned below, and a diff is a byte artefact:
+  -- a hunk touching a CRLF file carries a trailing CR on its context lines, and
+  -- normalising those away leaves a stray blank line that git rejects as a
+  -- corrupt patch. Losing the capture loses the submission.
+  RW.writeRaw (dir </> stem ++ ".patch") patch
   now <- nowIso
   RW.writeFileTextAs
     (dir </> stem ++ ".json")
@@ -1949,10 +1954,19 @@ applyReplayLedgers root _agent laneRef verifyCmd = do
     unless (null payloads) $ do
       w <- worktree root ("replay-sync" </> safeToken laneRef) mainRef
       forM_ payloads $ \p -> do
-        payloadText <- gitRaw root ["show", laneRef ++ ":" ++ p]
-        applyExtractedPayload w payloadText
-        copyJsonFromRef root laneRef p w p
-        copyJsonFromRef root laneRef lp w lp
+        -- A ledger entry whose payload blob is not on the lane is skipped, not
+        -- fatal. The ledger is an append-only history and an entry can outlive
+        -- its blob -- one such entry from an earlier agent aborted every
+        -- amalgamation in the collection, because a single unreadable payload
+        -- took down the whole replay rather than the one entry it belongs to.
+        payloadText <- gitRawMaybe root ["show", laneRef ++ ":" ++ p]
+        case payloadText of
+          Nothing ->
+            RW.putStrLn ("replay: skipping ledger entry with no payload on " ++ laneRef ++ ": " ++ p)
+          Just text -> do
+            applyExtractedPayload w text
+            copyJsonFromRef root laneRef p w p
+            copyJsonFromRef root laneRef lp w lp
       maybe (pure ()) (runShell w) verifyCmd
       git_ w ["add", "-A"]
       diff <- git w ["diff", "--cached", "--name-status"]
@@ -1972,7 +1986,10 @@ copyJsonFromRef root ref srcPath w dstPath = do
   -- the lane diff on top. Rewriting the line endings here makes two files with
   -- identical content differ in bytes, so that replay hits a three-way
   -- conflict on a file nobody edited, and the whole amalgamation is refused.
-  RW.writeFileTextAs dst txt
+  --
+  -- writeRaw, not writeFileTextAs: the latter normalises and then reimposes the
+  -- extension's form, which is exactly the rewrite this comment forbids.
+  RW.writeRaw dst txt
 
 -- JSON patch / replay ledger
 
@@ -2012,7 +2029,14 @@ applyPayload root payload = forM_ (arrayAt "files" payload) $ \item -> do
       -- form, which is right for a file this collection generates and wrong for
       -- one an author handed us.
       RW.writeRaw target content
-    "delete" -> removeFile target
+    -- Tolerate an already-absent target. A delete states the end result the
+    -- payload wants -- the file gone -- and replaying a ledger over a tree that
+    -- has since dropped or renamed that path is ordinary, not a fault. Throwing
+    -- here aborted an entire amalgamation because one historical entry deleted a
+    -- fixture that had since been renamed.
+    "delete" -> do
+      present <- doesFileExist target
+      when present (removeFile target)
     op -> fail ("unsupported file op: " ++ op)
 
 applyExtractedPayload :: FilePath -> String -> IO ()
