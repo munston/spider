@@ -296,9 +296,23 @@ downloadedResultExists interaction patchId = do
   entries <- readResults
   pure (downloadedResultPresent interaction patchId entries)
 
+-- | Has this patch already been landed successfully?
+--
+-- Only a success counts. Matching on any recorded result made a failed patch
+-- unrepeatable: the failure was itself a result, so re-downloading the same file
+-- was treated as already handled and skipped in silence -- no landing, and no
+-- report explaining why. A patch refused by the worktree guard could therefore
+-- never be retried once the guard was cleared, which is the opposite of what the
+-- idempotency check is for. It exists to stop the same work landing twice, not
+-- to stop it landing once.
 downloadedResultPresent :: String -> String -> [LandingResult] -> Bool
 downloadedResultPresent interaction patchId =
-  any (\entry -> resultInteraction entry == Just interaction && resultPatch entry == Just patchId)
+  any
+    ( \entry ->
+        resultInteraction entry == Just interaction
+          && resultPatch entry == Just patchId
+          && resultOk entry
+    )
 
 readAcknowledged :: IO [Int]
 readAcknowledged = do
