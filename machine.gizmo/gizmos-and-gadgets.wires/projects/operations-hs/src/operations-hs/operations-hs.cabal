@@ -18,6 +18,7 @@ library
     , directory
     , filepath
     , process
+    , read-write-and-type
     , time
     , accelerator
 

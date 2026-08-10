@@ -15,6 +15,7 @@ import Data.Time.Format
 import System.Directory
 import System.Environment
 import System.Exit
+import qualified ReadWriteAndType
 import System.FilePath
 import System.IO
 import System.IO.Error
@@ -1992,7 +1993,29 @@ applyPayload root payload = forM_ (arrayAt "files" payload) $ \item -> do
   case stringAt "op" item of
     "upsert" -> do
       createDirectoryIfMissing True (takeDirectory target)
-      writeUtf8Binary target (stringAt "content" item)
+      let content = stringAt "content" item
+          (crlf, lf) = ReadWriteAndType.countEndings content
+      -- A payload's bytes are authoritative and are written exactly: a patch is
+      -- allowed to land a file that is deliberately CRLF, and normalising here
+      -- would take that away. What is refused is content that is part CRLF and
+      -- part LF, because nobody means that. It is what an agent produces when it
+      -- replaces a few lines of a CRLF file with LF ones and sends the whole
+      -- file back, and it is how a batch script came to hold five bare LF lines
+      -- among fifty-one CRLF ones through a patch that looked entirely correct.
+      -- Refusing at the door beats landing it and finding out later.
+      when
+        (crlf > 0 && lf > 0)
+        ( fail
+            ( "patch file has mixed line endings ("
+                ++ show crlf
+                ++ " CRLF, "
+                ++ show lf
+                ++ " LF): "
+                ++ p
+                ++ "; send the file in one form"
+            )
+        )
+      writeUtf8Binary target content
     "delete" -> removeFile target
     op -> fail ("unsupported file op: " ++ op)
 
