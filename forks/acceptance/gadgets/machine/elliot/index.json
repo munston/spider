@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-08-09T08:24:20Z",
-  "current_epoch": 7,
+  "created_at": "2026-08-10T23:54:38Z",
+  "current_epoch": 8,
   "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
   "gadget": "elliot",
   "gizmo": "machine",
-  "required_commit": "6e2f016a32e014510d37993747cc6764c4e700cf"
+  "required_commit": "6569bcf7e6460b0403cb9024e3e1a188950296de"
 }

@@ -1,10 +1,10 @@
 {
-  "accepted_at": "2026-08-09T08:24:20Z",
+  "accepted_at": "",
   "agent": "edd",
-  "epoch": 7,
+  "epoch": 8,
   "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
   "gadget": "elliot",
   "gizmo": "machine",
-  "required_commit": "6e2f016a32e014510d37993747cc6764c4e700cf",
-  "status": "accepted"
+  "required_commit": "6569bcf7e6460b0403cb9024e3e1a188950296de",
+  "status": "pending"
 }
