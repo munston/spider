@@ -1620,7 +1620,17 @@ ignoredDrift path =
       -- Generated lifecycle. These carry absolute paths and are regenerated per
       -- machine, so they are never portable and never drift.
       ".button",
-      "buttons.plan"
+      "buttons.plan",
+      -- The shipped installer payload. Every connector build rewrites the MSIX
+      -- and stamps a fresh sha256 and byte count into its manifest, so these
+      -- files are never equal to what was landed for longer than one build.
+      -- Guarding them made every patch landing impossible: worktree-guard is
+      -- stage [0/12] of a land, so a rebuilt installer refused the whole
+      -- operation, and re-landing them bought only the time until the next
+      -- build. They are build output, like the stamps above, and belong here.
+      ".msix.chunks",
+      ".msix.manifest.json",
+      "llambda-local-connector-install.ps1"
     ]
     || "forks/" `isPrefixOf` path
     || "docs/forks/" `isPrefixOf` path
