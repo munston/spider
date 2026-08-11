@@ -114,7 +114,7 @@ echo package contents contract satisfied
 
 rem Version bump required so MSIX replaces the previous package (and Windows
 rem icon cache picks up new Assets logos rather than keeping the old mark).
-"%WINDOWS_POWERSHELL%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%write-appx-manifest.ps1" -PayloadDir "%PAYLOAD_DIR%" -Version "0.2.9.0" -LogoSourceDir "C:\GIZMOS"
+"%WINDOWS_POWERSHELL%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%write-appx-manifest.ps1" -PayloadDir "%PAYLOAD_DIR%" -Version "0.2.10.0" -LogoSourceDir "C:\GIZMOS"
 if errorlevel 1 exit /b %ERRORLEVEL%
 
 if exist "%MSIX_OUT%" del /f /q "%MSIX_OUT%"
@@ -141,7 +141,7 @@ if not exist "%OUTPUT_DIR%\llambda-local-connector.msix.manifest.json" goto miss
 if not exist "%OUTPUT_DIR%\llambda-local-connector-install.ps1" goto missing_web_output
 if not exist "%OUTPUT_DIR%\llambda-local-connector-setup.cmd" goto missing_web_output
 
-echo packaged signed connector MSIX (atlas token broker 0.2.9.0)
+echo packaged signed connector MSIX (atlas token broker 0.2.10.0)
 exit /b 0
 
 :copy_payload
