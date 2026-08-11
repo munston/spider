@@ -290,6 +290,7 @@ dispatch ["scratchpad-open", gizmo, gadget, agent] = scratchpadOpen gizmo gadget
 dispatch ("scratchpad-submit" : gizmo : gadget : agent : rest) = scratchpadSubmit gizmo gadget agent rest
 dispatch ["scratchpad-renew", gizmo, gadget, agent] = scratchpadRenew gizmo gadget agent
 dispatch ("scratchpad-list" : _) = scratchpadList
+dispatch ("drift-accept" : agent : _) = driftAccept agent
 dispatch ("worktree-guard" : rest) = worktreeGuardCli rest
 dispatch ("worktree-sync" : rest) = worktreeSyncCli rest
 dispatch ("worktree-drift" : rest) = worktreeDriftCli rest
@@ -1078,24 +1079,35 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
           recordScratchpadBase root gizmo gadget agent rebased
           RW.putStrLn ("scratchpad-renew: replay applied on top of " ++ lane)
         else do
-          -- Record the base even though the replay failed. The checkout, reset
-          -- and clean above have already moved the scratchpad onto the lane, so
-          -- leaving the old base recorded would make HEAD and the base disagree
-          -- permanently. The next replay would then be measured from a commit
-          -- the scratchpad left long ago and would carry every change landed in
-          -- between -- other agents' work included -- back onto a target that
-          -- already has it, which cannot apply. One failure would guarantee the
-          -- next, with a wider patch each time. Recording here keeps the failure
-          -- to the single replay that actually failed.
-          rebased <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
-          recordScratchpadBase root gizmo gadget agent rebased
-          RW.putStrLn ("scratchpad-renew: replay did NOT apply on top of " ++ lane)
-          RW.putStrLn ("  preserved: " ++ scratchpadReplayPath root gizmo gadget agent)
-          -- The clean above emptied the scratchpad, so there is nothing in it to
-          -- reconcile against. Say where the work actually is.
-          RW.putStrLn "  the scratchpad now holds the lane, not your work"
-          RW.putStrLn "  apply the preserved patch here, or recover it from the lane, then submit"
-          fail "scratchpad-renew: manual reconciliation required"
+          -- A replay the target already contains fails to apply forward but
+          -- reverses cleanly. That is a no-op, not a conflict: reporting it as
+          -- manual reconciliation handed agents a redundant preserved patch for
+          -- work that was already landed.
+          contained <- gitApplyWith ["apply", "--check", "--reverse", "--ignore-whitespace", "--binary", "-"] path replay
+          if contained
+            then do
+              rebased <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
+              recordScratchpadBase root gizmo gadget agent rebased
+              RW.putStrLn ("scratchpad-renew: replay already contained in " ++ lane ++ "; nothing to do")
+            else do
+              -- Record the base even though the replay failed. The checkout, reset
+              -- and clean above have already moved the scratchpad onto the lane, so
+              -- leaving the old base recorded would make HEAD and the base disagree
+              -- permanently. The next replay would then be measured from a commit
+              -- the scratchpad left long ago and would carry every change landed in
+              -- between -- other agents' work included -- back onto a target that
+              -- already has it, which cannot apply. One failure would guarantee the
+              -- next, with a wider patch each time. Recording here keeps the failure
+              -- to the single replay that actually failed.
+              rebased <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
+              recordScratchpadBase root gizmo gadget agent rebased
+              RW.putStrLn ("scratchpad-renew: replay did NOT apply on top of " ++ lane)
+              RW.putStrLn ("  preserved: " ++ scratchpadReplayPath root gizmo gadget agent)
+              -- The clean above emptied the scratchpad, so there is nothing in it to
+              -- reconcile against. Say where the work actually is.
+              RW.putStrLn "  the scratchpad now holds the lane, not your work"
+              RW.putStrLn "  apply the preserved patch here, or recover it from the lane, then submit"
+              fail "scratchpad-renew: manual reconciliation required"
 
 -- | Where a scratchpad's base commit is remembered.
 scratchpadBasePath :: FilePath -> String -> String -> String -> FilePath
@@ -1333,6 +1345,71 @@ reportScratchpad root path = do
     ( "    uncommitted: "
         ++ (if dirty == 0 then "none" else show dirty ++ " path(s)")
     )
+
+-- | Accept every governed live-tree edit into governed history, one gadget at
+-- a time. The fingerprint waiver makes direct edits lawful; this is what makes
+-- them landed. Drift against the promoted ref is grouped by owning gadget,
+-- copied into the agent's scratchpad, and submitted through the same
+-- acceptance, amalgamation and promotion route as any other work.
+driftAccept :: String -> IO ()
+driftAccept agent = do
+  root <- getCurrentDirectory
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  raw <- statusAgainstRef root mainRef
+  let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
+      entries =
+        [ entry
+        | Just entry <- map parseDriftRow rows,
+          not (ignoredDrift (snd entry)),
+          governedLivePath (snd entry)
+        ]
+      (targets, orphans) = groupDriftByGadget entries
+  when (null entries) (RW.putStrLn "drift-accept: nothing to accept; tree reads clean")
+  forM_ orphans $ \(_, path) ->
+    RW.putStrLn ("drift-accept: no owning gadget for " ++ path ++ "; land it another way")
+  forM_ (M.toList targets) $ \((gizmo, gadget), paths) -> do
+    RW.putStrLn ("drift-accept: " ++ gizmo ++ "/" ++ gadget ++ " (" ++ show (length paths) ++ " path(s))")
+    open <- scratchpadIsOpen root gizmo gadget agent
+    unless open (scratchpadOpen gizmo gadget agent)
+    let pad = scratchpadPath root gizmo gadget agent
+    forM_ paths $ \(status, path) -> do
+      let source = root </> path
+          target = pad </> path
+      if "deleted" `isPrefixOf` status
+        then do
+          present <- doesFileExist target
+          when present (removeFile target)
+        else do
+          createDirectoryIfMissing True (takeDirectory target)
+          copyFile source target
+    scratchpadSubmit gizmo gadget agent ["--message", "drift-accept: capture live-tree work from " ++ agent]
+
+-- | Group drift rows under the gizmo and gadget that own them. A governed path
+-- reads <gizmo>.gizmo/<gadget>.wires/..., and anything else has no owner here.
+groupDriftByGadget :: [(String, FilePath)] -> (M.Map (String, String) [(String, FilePath)], [(String, FilePath)])
+groupDriftByGadget = foldr place (M.empty, [])
+  where
+    place entry@(_, path) (grouped, orphans) =
+      case gadgetOfPath path of
+        Just key -> (M.insertWith (++) key [entry] grouped, orphans)
+        Nothing -> (grouped, entry : orphans)
+
+gadgetOfPath :: FilePath -> Maybe (String, String)
+gadgetOfPath path =
+  case slashSegments (slashKey path) of
+    (gz : wr : _ : _)
+      | ".gizmo" `isSuffixOf` gz && ".wires" `isSuffixOf` wr ->
+          Just (dropNameSuffix ".gizmo" gz, dropNameSuffix ".wires" wr)
+    _ -> Nothing
+
+slashSegments :: String -> [String]
+slashSegments value =
+  case break (== '/') value of
+    (segment, []) -> [segment]
+    (segment, _ : rest) -> segment : slashSegments rest
+
+dropNameSuffix :: String -> String -> String
+dropNameSuffix suffix value = take (length value - length suffix) value
 
 -- | Refuse to proceed when the working tree holds unlanded work.
 --
@@ -1871,8 +1948,11 @@ writeAcceptanceAgent root gizmo gadget agent epochNo requiredCommit now isAccept
 -- nobody had edited, and the amalgamation was refused as needing manual
 -- reconciliation. A patch is a byte format; translating it is corrupting it.
 tryGitApply :: FilePath -> String -> IO Bool
-tryGitApply root patch = do
-  let cp = Cmd.pipeAll (Cmd.inDirectory root (Cmd.proc "git" ["apply", "--ignore-whitespace", "--3way", "--binary", "-"]))
+tryGitApply = gitApplyWith ["apply", "--ignore-whitespace", "--3way", "--binary", "-"]
+
+gitApplyWith :: [String] -> FilePath -> String -> IO Bool
+gitApplyWith arguments root patch = do
+  let cp = Cmd.pipeAll (Cmd.inDirectory root (Cmd.proc "git" arguments))
   (mIn, mOut, mErr, ph) <- Cmd.createProcess cp
   case (mIn, mOut, mErr) of
     (Just hin, Just hout, Just herr) -> do
