@@ -212,42 +212,7 @@ freeAsideName base n = do
   if taken then freeAsideName base (n + 1) else pure candidate
 
 resolveInstallPackageName :: FilePath -> FilePath -> IO String
-resolveInstallPackageName root packageRelative = do
-  pkgDir <- GarrageVerification.findPackageDir root packageRelative
-  cabalFiles <- filter (".cabal" `List.isSuffixOf`) <$> listDirectory pkgDir
-  case cabalFiles of
-    -- The artefact this installs is the executable, and its stanza name is not
-    -- always the package name: a package whose executable name is long carries
-    -- a short `name:` so the dist-newstyle paths cabal builds underneath it stay
-    -- inside the Windows MAX_PATH limit. Cabal requires the .cabal file to be
-    -- named after the package, so the basename tracks the short name, not the
-    -- executable. Prefer the stanza that matches the basename to preserve the
-    -- established behaviour where the two agree, then any declared executable.
-    (cabalFile : _) -> do
-      cabalText <- RW.readFileStrict (pkgDir </> cabalFile)
-      let base = takeBaseName cabalFile
-          exeNames = cabalExecutableNames cabalText
-      return
-        ( if base `elem` exeNames
-            then base
-            else case exeNames of
-              (exeName : _) -> exeName
-              [] -> base
-        )
-    [] ->
-      let fallback = takeFileName packageRelative
-       in if null fallback
-            then error ("gofur install failed: no .cabal for " ++ packageRelative)
-            else return fallback
-
-cabalExecutableNames :: String -> [String]
-cabalExecutableNames cabalText =
-  [ name
-    | line <- lines cabalText,
-      Just rest <- [List.stripPrefix "executable " (Garrage.trimStart line)],
-      let name = Garrage.trim rest,
-      not (null name)
-  ]
+resolveInstallPackageName = Verification.resolveInstalledExeBase
 
 generateGofurButtons :: FilePath -> IO String
 generateGofurButtons root =
