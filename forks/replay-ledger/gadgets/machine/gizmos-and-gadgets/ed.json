@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-11T22:56:36Z",
+  "created_at": "2026-08-11T22:56:51Z",
   "entries": [
     {
       "agent": "ed",
@@ -61,13 +61,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Model Spork recovery gear"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:56:51Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "61ae1175081eff042c2a4f5940b8ffeb28c2f9114bff93833c236fd112b5a4a8",
+      "payload_path": "forks/replay-ledger/payloads/61/61ae1175081eff042c2a4f5940b8ffeb28c2f9114bff93833c236fd112b5a4a8.json",
+      "sequence": 5,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Exercise both Spork routes"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 5,
+  "next_sequence": 6,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-11T22:56:36Z"
+  "updated_at": "2026-08-11T22:56:51Z"
 }
