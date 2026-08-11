@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-11T22:56:51Z",
+  "created_at": "2026-08-11T22:57:04Z",
   "entries": [
     {
       "agent": "ed",
@@ -76,13 +76,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Exercise both Spork routes"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:57:04Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "acee799847034a8950905b01165d5c861913786226a70a90299444f908192219",
+      "payload_path": "forks/replay-ledger/payloads/ac/acee799847034a8950905b01165d5c861913786226a70a90299444f908192219.json",
+      "sequence": 6,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Define Spork dualism evidence"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 6,
+  "next_sequence": 7,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-11T22:56:51Z"
+  "updated_at": "2026-08-11T22:57:04Z"
 }
