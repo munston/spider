@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-11T13:05:22Z",
+  "agent": "connectorlanding",
+  "epoch": 26,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "gizmos-and-gadgets",
+  "gizmo": "machine",
+  "required_commit": "f9b5064afe55d1669c2195e086768d1d5546d79e",
+  "status": "accepted"
+}
