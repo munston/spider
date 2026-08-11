@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-11T22:54:39Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "5ae7f3182c1aa1622ef89d1e7b113f225d1dd9d70138de9e25dfe34333dabcb0",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "module Spoons.Surface where\n\nimport System.FilePath\n\ndata Tool = Tool\n  { toolName :: String,\n    toolInstalled :: FilePath,\n    toolRecovery :: FilePath\n  }\n  deriving (Eq, Show)\n\ndata Spork = Spork\n  { sporkName :: String,\n    sporkTargetTool :: String,\n    sporkFallbackGear :: String,\n    sporkProbeOption :: String,\n    sporkExpected :: String\n  }\n  deriving (Eq, Show)\n\nrecoveryTools :: [Tool]\nrecoveryTools =\n  [ Tool \"operations-hs\" (\"machine.gizmo\" </> \"gizmos-and-gadgets.wires\" </> \"bin\" </> exe \"operations-hs\") (exe \"operations-hs\"),\n    Tool \"accelerator\" (\"machine.gizmo\" </> \"gizmos-and-gadgets.wires\" </> \"bin\" </> exe \"accelerator\") (exe \"accelerator\"),\n    Tool \"gizmo-runtime\" (\"machine.gizmo\" </> \"gizmos-and-gadgets.wires\" </> \"bin\" </> exe \"gizmo-runtime\") (exe \"gizmo-runtime\"),\n    Tool \"buttons\" (\"machine.gizmo\" </> \"self.wires\" </> \"bin\" </> exe \"buttons\") (exe \"buttons\"),\n    Tool \"wires\" (\"machine.gizmo\" </> \"self.wires\" </> \"bin\" </> exe \"wires\") (exe \"wires\"),\n    Tool \"garrage\" (\"machine.gizmo\" </> \"self.wires\" </> \"bin\" </> exe \"garrage\") (exe \"garrage\"),\n    Tool \"gofur\" (\"machine.gizmo\" </> \"self.wires\" </> \"bin\" </> exe \"gofur\") (exe \"gofur\"),\n    Tool \"elliot\" (\"machine.gizmo\" </> \"elliot.wires\" </> \"bin\" </> exe \"elliot\") (exe \"elliot\"),\n    Tool \"llambda-micron\" (\"llambda-site.gizmo\" </> \"llambda-micron.wires\" </> \"bin\" </> exe \"llambda-micron\") (exe \"llambda-micron\")\n  ]\n\nsporks :: [Spork]\nsporks =\n  [ Spork \"landing\" \"operations-hs\" \"OperationsHost.go\" \"cog-drift-ignored\" \"cog-drift-ignored: ok\",\n    Spork \"planning\" \"accelerator\" \"Accelerator.go\" \"--list\" \"advance\"\n  ]\n\ndistributionNames :: [String]\ndistributionNames = [\"spoons\", \"metalgear\", \"llambda-micron\"]\n\nexe :: String -> FilePath\nexe name = name <.> \"exe\"\n",
+        "op": "upsert",
+        "path": "machine.gizmo/spoons.wires/projects/spoons/src/spoons/lib/Spoons/Surface.hs"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "LS_HS_FILE_EDIT_V1",
+    "title": "Define Spork target fallback pairs"
+  }
+}

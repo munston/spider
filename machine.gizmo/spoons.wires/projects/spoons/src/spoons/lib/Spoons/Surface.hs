@@ -9,6 +9,15 @@ data Tool = Tool
   }
   deriving (Eq, Show)
 
+data Spork = Spork
+  { sporkName :: String,
+    sporkTargetTool :: String,
+    sporkFallbackGear :: String,
+    sporkProbeOption :: String,
+    sporkExpected :: String
+  }
+  deriving (Eq, Show)
+
 recoveryTools :: [Tool]
 recoveryTools =
   [ Tool "operations-hs" ("machine.gizmo" </> "gizmos-and-gadgets.wires" </> "bin" </> exe "operations-hs") (exe "operations-hs"),
@@ -20,6 +29,12 @@ recoveryTools =
     Tool "gofur" ("machine.gizmo" </> "self.wires" </> "bin" </> exe "gofur") (exe "gofur"),
     Tool "elliot" ("machine.gizmo" </> "elliot.wires" </> "bin" </> exe "elliot") (exe "elliot"),
     Tool "llambda-micron" ("llambda-site.gizmo" </> "llambda-micron.wires" </> "bin" </> exe "llambda-micron") (exe "llambda-micron")
+  ]
+
+sporks :: [Spork]
+sporks =
+  [ Spork "landing" "operations-hs" "OperationsHost.go" "cog-drift-ignored" "cog-drift-ignored: ok",
+    Spork "planning" "accelerator" "Accelerator.go" "--list" "advance"
   ]
 
 distributionNames :: [String]
