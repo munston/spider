@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-11T12:00:29Z",
+  "agent": "guy",
+  "epoch": 14,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "aws-host",
+  "gizmo": "llambda-site",
+  "required_commit": "6d7af217b56d8655cced5277a7cb7db88693c604",
+  "status": "accepted"
+}
