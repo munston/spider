@@ -1,0 +1,7 @@
+METALGEAR RECOVERY ARCHITECTURE
+
+Metalgear expresses the least-sufficient cogs and gears needed to evidence Spoons before Spoons is relied upon. Its plan maps landing, planning, installation, distribution, and gadget compartment recovery to concrete implementation evidence across the existing collection.
+
+Metalgear is deliberately observational. It scans those boundaries and fails its operability cog when evidence is missing. It does not replace Forks, Wires, Accelerator, Gofur, Elliot, Micron, or gadget authority. Spoons supplies the executable fallback while Metalgear supplies the small architectural proof that the fallback still corresponds to the live system.
+
+Together they form a bootstrap escape hatch: the normal system builds and snapshots Spoons; Metalgear proves its contract; Spoons can then restore or invoke the narrow operational surface if a later self-modification breaks that system.

@@ -1,0 +1,4 @@
+name: metalgear
+projects-folder: projects
+bin-folder: bin
+wire-entry: metalgear

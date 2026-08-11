@@ -1,0 +1,7 @@
+SPOONS RECOVERY BOUNDARY
+
+Spoons is a thin recovery surface, not a second implementation of the collection. A healthy collection snapshots the minimal installed executables into .spoons/bin. Recovery prefers those isolated copies, falls back to the installed surface, and reports a missing tool instead of silently changing semantics.
+
+The supported recovery capabilities are landing through operations-hs, replay planning through Accelerator, restoration of the installed executable surface, and staging of only spoons, metalgear, and llambda-micron for distribution. Gadget authority remains in machine.gadgets; Spoons does not reproduce it.
+
+The failure cog proves isolated-first selection, installed fallback, and explicit absence. The gearbox cog proves every declared recovery gear participates in the combined surface and that removing any gear is detected.

@@ -90,3 +90,17 @@ expose-lib robocop robocop path=robocop.wires/projects/robocop/src/robocop
 expose-bin robocop robocop path=robocop.wires/bin
 junction robocop self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 junction robocop gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+
+# established from wires root
+gadget spoons root=spoons.wires cabal=spoons.wires/projects/cabal.project
+expose-lib spoons spoons path=spoons.wires/projects/spoons/src/spoons
+expose-bin spoons spoons path=spoons.wires/bin
+junction spoons self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
+junction spoons gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+
+# established from wires root
+gadget metalgear root=metalgear.wires cabal=metalgear.wires/projects/cabal.project
+expose-lib metalgear metalgear path=metalgear.wires/projects/metalgear/src/metalgear
+expose-bin metalgear metalgear path=metalgear.wires/bin
+junction metalgear self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
+junction metalgear gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin

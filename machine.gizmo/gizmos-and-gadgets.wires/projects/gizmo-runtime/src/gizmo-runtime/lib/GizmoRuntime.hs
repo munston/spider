@@ -645,7 +645,7 @@ renderEstablishedGadgetLines machinePrefix gadgetName wiresRoot cabalRel package
       ]
         ++ packageLines
         ++ binLines
-        ++ [ "junction " ++ gadgetName ++ " " ++ machinePrefix ++ "self libs=folders bins=buttons,wires,garrage,gofur,codfish",
+        ++ [ "junction " ++ gadgetName ++ " " ++ machinePrefix ++ "self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish",
              "junction " ++ gadgetName ++ " " ++ machinePrefix ++ "gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin"
            ]
 

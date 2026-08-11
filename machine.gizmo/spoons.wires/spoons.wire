@@ -1,0 +1,4 @@
+name: spoons
+projects-folder: projects
+bin-folder: bin
+wire-entry: spoons

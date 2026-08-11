@@ -1,0 +1,176 @@
+{
+  "format": "LS_FORK_ACCELERATOR_V1",
+  "name": "spoons-metalgear",
+  "gizmo": "machine",
+  "gadget": "gizmos-and-gadgets",
+  "created_at": "2026-08-11 21:38:37.4266237 UTC",
+  "updated_at": "2026-08-11 22:02:17.8488359 UTC",
+  "cursor": {
+    "slot": 4
+  },
+  "agents": [
+    "ed"
+  ],
+  "global_objective": "Derive and prove a least-sufficient self-modification recovery interface",
+  "rules": [
+    "Each agent keeps a distinct responsibility track.",
+    "For every turn, each agent maintains current implementation, next-slot complete plan, and plus-two lookahead.",
+    "Compile or verification failures enter an attempt loop for the same slot.",
+    "A slot advances only after every active agent has an accepted patch or is explicitly marked skipped.",
+    "Replay queues land in Accelerator order; every named predecessor must be accepted or skipped first.",
+    "JSON landing records replay history; lane propagation belongs to audited amalgamation."
+  ],
+  "slots": [
+    {
+      "agents": {
+        "ed": {
+          "accepted": {
+            "created_at": "2026-08-11 22:01:59.5453931 UTC",
+            "status": "accepted",
+            "patch": null,
+            "json_patch_sha256": null,
+            "ledger_path": null,
+            "sequence": null,
+            "note": "contract and gadget scaffold accepted"
+          },
+          "attempts": [
+            {
+              "created_at": "2026-08-11 22:01:59.5129128 UTC",
+              "status": "passed",
+              "patch": null,
+              "json_patch_sha256": null,
+              "verification": "Spoons and Metalgear scaffolded through gadget authority",
+              "error": "",
+              "note": "paired recovery boundary established"
+            }
+          ],
+          "lookahead": "Implement Metalgear manifest validation and failure injection",
+          "notes": "",
+          "owned_paths": [
+            "machine.gizmo/machine.gadgets",
+            "machine.gizmo/metalgear.wires",
+            "machine.gizmo/spoons.wires"
+          ],
+          "patch_goal": "",
+          "plan": "Metalgear reads least-sufficient cog and gear evidence; Spoons implements only uncovered recovery boundaries",
+          "responsibility": "Bootstrap architecture and gadget scaffolding"
+        }
+      },
+      "index": 1,
+      "objective": "Specify paired Metalgear and Spoons cog/gear recovery contract",
+      "status": "accepted"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": {
+            "created_at": "2026-08-11 22:01:59.7098781 UTC",
+            "status": "accepted",
+            "patch": null,
+            "json_patch_sha256": null,
+            "ledger_path": null,
+            "sequence": null,
+            "note": "live evidence and mutation detection accepted"
+          },
+          "attempts": [
+            {
+              "created_at": "2026-08-11 22:01:59.6763814 UTC",
+              "status": "passed",
+              "patch": null,
+              "json_patch_sha256": null,
+              "verification": "Metalgear cog suite passes including live operability scan",
+              "error": "",
+              "note": ""
+            }
+          ],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [
+            "machine.gizmo/metalgear.wires"
+          ],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": "Metalgear evidence scan and mutation gearbox"
+        }
+      },
+      "index": 2,
+      "objective": "Prove Metalgear maps least-sufficient recovery capabilities to live evidence",
+      "status": "accepted"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": {
+            "created_at": "2026-08-11 22:01:59.8878645 UTC",
+            "status": "accepted",
+            "patch": null,
+            "json_patch_sha256": null,
+            "ledger_path": null,
+            "sequence": null,
+            "note": "thin recovery surface accepted"
+          },
+          "attempts": [
+            {
+              "created_at": "2026-08-11 22:01:59.8448994 UTC",
+              "status": "passed",
+              "patch": null,
+              "json_patch_sha256": null,
+              "verification": "Spoons cog suite passes with six-gear recovery surface",
+              "error": "",
+              "note": ""
+            }
+          ],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [
+            "machine.gizmo/spoons.wires"
+          ],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": "Spoons recovery surface and isolated executable cache"
+        }
+      },
+      "index": 3,
+      "objective": "Implement isolated Spoons recovery for landing planning restoration and distribution",
+      "status": "accepted"
+    },
+    {
+      "agents": {
+        "ed": {
+          "accepted": {
+            "created_at": "2026-08-11 22:02:00.0820065 UTC",
+            "status": "accepted",
+            "patch": null,
+            "json_patch_sha256": null,
+            "ledger_path": null,
+            "sequence": null,
+            "note": "failure behavior and bootstrap dependency closure accepted"
+          },
+          "attempts": [
+            {
+              "created_at": "2026-08-11 22:02:00.0371094 UTC",
+              "status": "passed",
+              "patch": null,
+              "json_patch_sha256": null,
+              "verification": "failure cog proves isolated installed and missing selections; fresh gadget junction closure fixed",
+              "error": "",
+              "note": ""
+            }
+          ],
+          "lookahead": "",
+          "notes": "",
+          "owned_paths": [
+            "machine.gizmo/gizmos-and-gadgets.wires/projects/gizmo-runtime/src/gizmo-runtime/lib/GizmoRuntime.hs",
+            "machine.gizmo/spoons.wires"
+          ],
+          "patch_goal": "",
+          "plan": "",
+          "responsibility": "Failure selection cog and bootstrap registration fix"
+        }
+      },
+      "index": 4,
+      "objective": "Inject provider failure and prove isolated-first fallback behavior",
+      "status": "accepted"
+    }
+  ]
+}

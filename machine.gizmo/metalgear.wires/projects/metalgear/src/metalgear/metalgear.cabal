@@ -1,0 +1,65 @@
+cabal-version: 3.0
+-- generated-by: wires cast 0.1
+name: metalgear
+version: 0.1.0.0
+build-type: Simple
+
+library
+  exposed-modules:
+      Metalgear
+      , Metalgear.Gearbox
+      , Metalgear.Model
+      , Metalgear.Scan
+
+  hs-source-dirs:
+      lib
+  build-depends:
+      base >=4.14 && <5
+      , directory
+      , filepath
+      , read-write-and-type
+
+
+
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+executable metalgear
+  main-is:
+      Main.hs
+  hs-source-dirs:
+      exe
+  build-depends:
+      base >=4.14 && <5
+      , directory
+      , filepath
+      , read-write-and-type
+      , metalgear
+
+
+
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+test-suite metalgear-cog
+  type:
+      exitcode-stdio-1.0
+  main-is:
+      CogMain.hs
+  hs-source-dirs:
+      cog
+
+  build-depends:
+      base >=4.14 && <5
+      , metalgear
+      , directory
+      , filepath
+      , read-write-and-type
+
+
+
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
