@@ -74,12 +74,12 @@ acceleratorReplayPlanning = do
   let ed = Accelerator.emptyCell {Accelerator.cellQueuePosition = 1, Accelerator.cellReplaySteps = ["implementation", "verification"]}
       edd = Accelerator.emptyCell {Accelerator.cellQueuePosition = 2, Accelerator.cellQueueAfter = ["ed"]}
       slot = (Accelerator.emptySlot 1 []) {Accelerator.slotAgents = [("ed", ed), ("edd", edd)]}
-  assertEqual "ordered predecessor" ["ed"] (Accelerator.plannedPredecessors slot "edd")
-  assertEqual "open predecessor blocks submission" ["ed"] (Accelerator.queuePredecessorBlockers slot "edd")
-  assertEqual "valid queue plan" [] (Accelerator.queuePlanIssues slot)
+  assertEqual "ordered predecessor" (show ["ed"]) (show (Accelerator.plannedPredecessors slot "edd"))
+  assertEqual "open predecessor blocks submission" (show ["ed"]) (show (Accelerator.queuePredecessorBlockers slot "edd"))
+  assertEqual "valid queue plan" (show ([] :: [String])) (show (Accelerator.queuePlanIssues slot))
   let acceptedEd = ed {Accelerator.cellAccepted = Accelerator.JObject [("status", Accelerator.JString "accepted")]}
       readySlot = slot {Accelerator.slotAgents = [("ed", acceptedEd), ("edd", edd)]}
-  assertEqual "accepted foundation unblocks replay" [] (Accelerator.queuePredecessorBlockers readySlot "edd")
+  assertEqual "accepted foundation unblocks replay" (show ([] :: [String])) (show (Accelerator.queuePredecessorBlockers readySlot "edd"))
 
 withSandbox :: String -> [(FilePath, String)] -> (Sandbox -> IO a) -> IO a
 withSandbox name seed body = bracket (createSandbox name seed) cleanup body
