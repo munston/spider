@@ -569,6 +569,12 @@
       "gadget": "aws-host",
       "gizmo": "llambda-site",
       "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-11T13:32:03Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
     }
   ],
   "format": "LS_MAIN_HISTORY_INDEX_V1"
