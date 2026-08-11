@@ -263,6 +263,8 @@ laneSafeToAlign root branch source = do
 
 dispatch ("gadget-land-json-file" : gizmo : gadget : agent : file : _) =
   gadgetLandJsonFile gizmo gadget agent file
+dispatch ("scratchpad-land-json-file" : gizmo : gadget : agent : file : _) =
+  scratchpadLandJsonFile gizmo gadget agent file
 dispatch ("callsign-say" : agent : rest) = callsignSay agent (unwords rest)
 dispatch ["callsign-read"] = callsignRead
 dispatch ["callsign-handle", agent, handle] = callsignHandle agent handle
@@ -536,6 +538,51 @@ gadgetLandJsonFile gizmo gadget agent file = do
   removeWorktree root w
   git_ root ["fetch", "-q", "--prune", "origin"]
   RW.putStrLn ("gadget-land-json-file: ok lane=" ++ laneBranch)
+
+-- | Receive a JSON patch through the same persistent scratchpad route used by
+-- an interactive agent. Unlike 'gadgetLandJsonFile', this is a complete
+-- governed landing: apply in the scratchpad, submit the lane, amalgamate, and
+-- promote. A pre-existing scratchpad is reusable only when it is clean; this
+-- prevents an unattended connector receipt from absorbing somebody else's
+-- staged, unstaged, or untracked work.
+scratchpadLandJsonFile :: String -> String -> String -> FilePath -> IO ()
+scratchpadLandJsonFile gizmo gadget agent file = do
+  root <- getCurrentDirectory
+  payload <- parseJsonFile file
+  let agentName = cleanName agent
+  case stringMaybe "agent" payload of
+    Just payloadAgent
+      | cleanName payloadAgent /= agentName ->
+          fail
+            ( "land agent "
+                ++ show agentName
+                ++ " does not match payload agent "
+                ++ show payloadAgent
+                ++ "; agents must land on their named lane"
+            )
+    _ -> pure ()
+  open <- scratchpadIsOpen root gizmo gadget agentName
+  if open
+    then RW.putStrLn ("scratchpad-land-json-file: found scratchpad for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agentName)
+    else do
+      RW.putStrLn ("scratchpad-land-json-file: opening scratchpad for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agentName)
+      scratchpadOpen gizmo gadget agentName
+  path <- activeScratchpadPath root gizmo gadget agentName
+  dirty <- git path ["status", "--porcelain", "-uall"]
+  unless (null (trimWhitespace dirty)) $
+    fail
+      ( "scratchpad-land-json-file: scratchpad is not clean; refusing to mix an incoming patch with existing work: "
+          ++ path
+          ++ "\n"
+          ++ dirty
+      )
+  RW.putStrLn ("scratchpad-land-json-file: applying " ++ file)
+  applyPayload path payload
+  changed <- git path ["status", "--porcelain", "-uall"]
+  when (null (trimWhitespace changed)) (fail "JSON patch produced no file changes")
+  RW.putStrLn ("scratchpad-land-json-file: applied " ++ show (length (lines changed)) ++ " path(s); submitting")
+  scratchpadSubmit gizmo gadget agentName ["--message", "Import " ++ agentName ++ " JSON submission"]
+  RW.putStrLn ("scratchpad-land-json-file: complete; promoted " ++ gizmo ++ "/" ++ gadget)
 
 gadgetAcceptEpoch :: String -> String -> String -> IO ()
 gadgetAcceptEpoch gizmo gadget agent = do

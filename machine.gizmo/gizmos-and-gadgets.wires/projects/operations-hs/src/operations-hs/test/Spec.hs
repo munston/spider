@@ -45,6 +45,7 @@ main = do
       scenario "scratchpad submit refuses an unpromoted amalgamation" scratchpadSubmitPendingAmalgamation
       scenario "scratchpad submit renews onto current main without replaying twice" scratchpadSubmitFreshReplay
       scenario "first scratchpad submit opens the initial acceptance epoch" scratchpadSubmitInitialEpoch
+      scenario "JSON receipt lands repeatedly through a clean persistent scratchpad" scratchpadJsonLanding
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
       scenario "worktree-guard refuses live-tree governed edits without an open scratchpad" worktreeGuardRequiresScratchpad
       scenario "worktree-guard refuses unreachable committed content" unreachableCommittedContent
@@ -740,6 +741,22 @@ scratchpadSubmitInitialEpoch = withSandbox "scratchpad-submit-initial" [] $ \sb 
   assertEqual "initial scratchpad reaches main" "initial\n" =<< showFile sb "origin/main" "scratch/initial.txt"
   index <- showFile sb "origin/main" "forks/acceptance/gadgets/sbx/core/index.json"
   assertContains "first amalgamation opens acceptance epoch" "LS_FORK_ACCEPTANCE_INDEX_V1" index
+
+scratchpadJsonLanding :: IO ()
+scratchpadJsonLanding = withSandbox "scratchpad-json-landing" [] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  let first = sbBase sb </> "first.json"
+      second = sbBase sb </> "second.json"
+  RW.writeFileTextAs first "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"first receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"received/first.txt\",\"content\":\"first\\n\"}]}\n"
+  ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", first]
+  assertEqual "first connector receipt reaches main" "first\n" =<< showFile sb "origin/main" "received/first.txt"
+  firstStatus <- git (scratchpadIn sb "ed") ["status", "--porcelain", "-uall"]
+  assertEqual "first receipt leaves the persistent scratchpad clean" "" firstStatus
+  RW.writeFileTextAs second "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"second receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"received/second.txt\",\"content\":\"second\\n\"}]}\n"
+  ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", second]
+  assertEqual "second connector receipt reaches main" "second\n" =<< showFile sb "origin/main" "received/second.txt"
+  secondStatus <- git (scratchpadIn sb "ed") ["status", "--porcelain", "-uall"]
+  assertEqual "reused scratchpad remains clean" "" secondStatus
 
 scratchpadIn :: Sandbox -> String -> FilePath
 scratchpadIn sb agent =
