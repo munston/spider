@@ -3,9 +3,9 @@ module Robocop.FileEdit.Grep where
 import Control.Monad
 import Data.List
 import Robocop.FileEdit.Path
+import Robocop.ReadWriteAndType
 import System.Directory
 import System.FilePath
-import qualified ReadWriteAndType as RW
 
 -- | Search Haskell sources under a repo-relative root.
 grepHsUnder :: FilePath -> String -> Maybe FilePath -> IO (Either String String)
@@ -41,7 +41,7 @@ collectHits accept root repoRoot pattern = go root
       | not (accept entry) = pure []
       | otherwise = do
           let path = dir </> entry
-          text <- RW.readFileStrict path
+          text <- fileTextBody <$> readFileText path
           pure
             [ (repoRel repoRoot path, n, line)
               | (n, line) <- zip [1 ..] (lines text),

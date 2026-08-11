@@ -1,13 +1,14 @@
 module Robocop.ModuleTransfer.Build where
 
 import Control.Exception
+import Robocop.HsText
 import Robocop.ModuleTransfer.Parse
 import Robocop.ModuleTransfer.Select
 import Robocop.ModuleTransfer.Types
+import Robocop.ReadWriteAndType
 import System.Directory
 import System.FilePath
 import System.IO
-import qualified ReadWriteAndType as RW
 
 buildTransferPlan :: FilePath -> FilePath -> String -> String -> String -> [String] -> Either String TransferPlan
 buildTransferPlan sourcePath targetPath sourceText _targetText targetModule selectors =
@@ -38,11 +39,11 @@ importsForMovedText sourceText movedText =
   [ line
   | line <- lines sourceText,
     isImportStatement line,
-    importIsNeeded (RW.trimLine line) movedText
+    importIsNeeded (trimLine line) movedText
   ]
 
 isImportStatement :: String -> Bool
-isImportStatement line = "import " `RW.prefixOf` RW.trimLine line
+isImportStatement line = "import " `prefixOf` trimLine line
 
 importIsNeeded :: String -> String -> Bool
 importIsNeeded importLine movedText =
@@ -66,7 +67,7 @@ importAlias importLine =
 
 isInfixOfText :: String -> String -> Bool
 isInfixOfText needle haystack =
-  any (needle `RW.prefixOf`) (tailsOf haystack)
+  any (needle `prefixOf`) (tailsOf haystack)
   where
     tailsOf [] = [[]]
     tailsOf xs@(_ : rest) = xs : tailsOf rest
@@ -90,7 +91,7 @@ readPathText :: FilePath -> IO (Either String String)
 readPathText path = do
   exists <- doesFileExist path
   if exists
-    then Right <$> RW.readFileStrict path
+    then Right . fileTextBody <$> readFileText path
     else pure (Left ("module-transfer: file not found: " ++ path))
 
 readPathTextOptional :: FilePath -> IO String
@@ -103,9 +104,9 @@ auditLineLimit path text =
   unlines
     [ "hs-line-audit:",
       "  file: " ++ path,
-      "  lines: " ++ show (RW.lineCount text),
+      "  lines: " ++ show (lineCount text),
       "  limit: " ++ show maxHsLines,
-      "  status: " ++ lineStatus (RW.lineCount text)
+      "  status: " ++ lineStatus (lineCount text)
     ]
 
 lineStatus :: Int -> String

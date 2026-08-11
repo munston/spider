@@ -2,13 +2,14 @@ module Robocop.ModuleTransfer.CallSites where
 
 import Data.List
 import Robocop.FileEdit.Grep
+import Robocop.HsText
 import Robocop.ModuleTransfer.Apply
 import Robocop.ModuleTransfer.Build
 import Robocop.ModuleTransfer.Parse
 import Robocop.ModuleTransfer.Types
+import Robocop.ReadWriteAndType
 import System.Directory
 import System.FilePath
-import qualified ReadWriteAndType as RW
 
 attachCallSites :: FilePath -> TransferPlan -> IO TransferPlan
 attachCallSites sourcePath plan = do
@@ -45,7 +46,7 @@ consumerRewrite sourceAbs plan path = do
   if candidate == sourceAbs
     then pure Nothing
     else do
-      body <- RW.readFileStrict path
+      body <- readFileStrict path
       let rewritten = rewriteConsumerImport (planSourceModule plan) (planTargetModule plan) body
       pure (if rewritten == body then Nothing else Just (path, rewritten))
 
@@ -74,6 +75,8 @@ ignoredTreeEntry :: FilePath -> Bool
 ignoredTreeEntry entry =
   entry `elem` ["dist-newstyle", ".buttons", "bin", ".wires-verification", ".wires-cabal"]
 
+readFileStrict :: FilePath -> IO String
+readFileStrict path = fileTextBody <$> readFileText path
 
 planSymbols :: TransferPlan -> [String]
 planSymbols =
@@ -100,7 +103,7 @@ toCallSite wiresRoot sourceAbs symbol (relative, lineNo, line) = do
         callSiteFile = cleanRelative relative,
         callSiteModule = moduleName,
         callSiteLine = lineNo,
-        callSiteText = RW.trimLine line,
+        callSiteText = trimLine line,
         callSiteSource = normalise absolute == normalise sourceAbs
       }
 

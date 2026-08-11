@@ -12,6 +12,7 @@ and earlier robocop versions under `1/robocop/` in the workspace.
 module RobocopCompat where
 
 import qualified RobocopySnapshot as RS
+import Robocop.ReadWriteAndType
 import Data.List
 import Control.Monad
 import Data.Ord
@@ -19,7 +20,6 @@ import System.Directory
 import System.FilePath
 import Control.Exception
 import Data.Char
-import qualified ReadWriteAndType as RW
 
 -- | Run robocopy with the given args and return a compact string summary.
 -- This is a convenience wrapper for use from `Robocop.go` routes or
@@ -106,17 +106,12 @@ copyTree s d excluded textExts old oldHy new newHy = do
                 -- The rewritten copy is written back in the source's own newline
                 -- form, so duplicating a CRLF file no longer silently produces
                 -- an LF one.
-                eres <- try (RW.readFileText srcPath) :: IO (Either SomeException RW.FileText)
+                eres <- try (readFileText srcPath) :: IO (Either SomeException FileText)
                 case eres of
                   Left _ -> copyFile srcPath dstPath
                   Right ft -> do
-                    let replaced = multiReplace (RW.fileTextBody ft) old oldHy new newHy
-                        out =
-                          RW.FileText
-                            dstPath
-                            (RW.fileTextNewline ft)
-                            replaced
-                    RW.writeFileText out
+                    let replaced = multiReplace (fileTextBody ft) old oldHy new newHy
+                    writeFileText ft {fileTextPath = dstPath, fileTextBody = replaced}
               else copyFile srcPath dstPath
 
 -- Replace multiple variants in a String value

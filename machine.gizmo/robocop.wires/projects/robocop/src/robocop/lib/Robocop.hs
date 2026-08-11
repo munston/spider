@@ -12,10 +12,10 @@ module Robocop where
 import Folders.Routes
 import qualified RobocopySnapshot as RS
 import qualified RobocopCompat as RC
+import Robocop.ReadWriteAndType
 import System.Directory
 import System.FilePath
 import Data.List
-import qualified ReadWriteAndType as RW
 
 -- | A local build marker embedded in the source.
 --
@@ -89,7 +89,7 @@ go "--robocopy-verify-hello" [src,dst] = do
           RC.removeIfExists dst
           pure ("robocopy:verification-failed:missing-file:" ++ helloFile)
         else do
-          content <- RW.readFileStrict helloFile
+          content <- fileTextBody <$> readFileText helloFile
           if expected `isInfixOf` content
             then do
               RC.removeIfExists dst
