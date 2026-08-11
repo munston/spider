@@ -16,6 +16,7 @@ import Data.Char
 import Data.List
 import qualified Data.Map.Strict as Map
 import Data.Time.Clock
+import Data.Time.Format
 import qualified Collections
 import qualified Landing
 import qualified SignedMessages
@@ -369,33 +370,39 @@ downloadsDirectory = do
     _ -> (</> "Downloads") <$> getHomeDirectory
 
 processSafely :: DownloadManager -> FilePath -> IO Bool
-processSafely manager@(DownloadManager lock _ _) path = withMVar lock $ \_ -> do
-  -- Defence in depth: never land a pre-session envelope even if a caller
-  -- forgot sessionCandidates. Return False so filterM does not report it as
-  -- "discovered and handled".
-  stampNow <- try ((,) <$> getFileSize path <*> getModificationTime path) :: IO (Either SomeException DownloadStamp)
-  case stampNow of
-    Left _ -> pure False
-    Right stamp
-      | not (envelopeEligible manager path stamp) -> pure False
-      | otherwise -> do
-          outcome <- try (processFile path) :: IO (Either SomeException ())
-          case outcome of
-            Left problem
-              -- Unstable download: leave out of the known set so the next poll retries.
-              | "patch download is not stable yet" `isInfixOf` show problem -> pure False
-              -- Auth can be fixed without the envelope changing (share re-registered).
-              | "interaction authorization refused" `isInfixOf` show problem -> do
-                  RW.putStrLn ("download patch waiting for authorization: " ++ takeFileName path)
-                  RW.putStrLn "  the envelope share token is not in interaction-authorizations.jsonl"
-                  RW.putStrLn "  fix: on llambda.net click Enable ChatGPT access while this connector is open,"
-                  RW.putStrLn "  then seal the patch with that share URL's ?share= token (not a new invented one)."
-                  pure False
-              | otherwise -> do
-                  RW.putStrLn ("download patch refused: " ++ takeFileName path ++ ": " ++ show problem)
-                  void (try (mirrorRefusal path (show problem)) :: IO (Either SomeException ()))
-                  pure True
-            Right () -> pure True
+processSafely manager@(DownloadManager lock _ _) path = do
+  progress Nothing "detected" ("file=" ++ takeFileName path)
+  progress Nothing "queued" "waiting for the download processing lock"
+  withMVar lock $ \_ -> do
+    progress Nothing "processing" ("file=" ++ takeFileName path)
+    -- Defence in depth: never land a pre-session envelope even if a caller
+    -- forgot sessionCandidates. Return False so filterM does not report it as
+    -- "discovered and handled".
+    stampNow <- try ((,) <$> getFileSize path <*> getModificationTime path) :: IO (Either SomeException DownloadStamp)
+    case stampNow of
+      Left problem -> progress Nothing "disappeared" (show problem) >> pure False
+      Right stamp
+        | not (envelopeEligible manager path stamp) -> progress Nothing "ignored" "not new in this connector session" >> pure False
+        | otherwise -> do
+            outcome <- try (processFile path) :: IO (Either SomeException ())
+            case outcome of
+              Left problem
+                -- Unstable download: leave out of the known set so the next poll retries.
+                | "patch download is not stable yet" `isInfixOf` show problem -> progress Nothing "waiting" "download is not stable yet" >> pure False
+                -- Auth can be fixed without the envelope changing (share re-registered).
+                | "interaction authorization refused" `isInfixOf` show problem -> do
+                    progress Nothing "authorization-wait" (takeFileName path)
+                    RW.putStrLn ("download patch waiting for authorization: " ++ takeFileName path)
+                    RW.putStrLn "  the envelope share token is not in interaction-authorizations.jsonl"
+                    RW.putStrLn "  fix: on llambda.net click Enable ChatGPT access while this connector is open,"
+                    RW.putStrLn "  then seal the patch with that share URL's ?share= token (not a new invented one)."
+                    pure False
+                | otherwise -> do
+                    progress Nothing "refused" (takeFileName path ++ ": " ++ show problem)
+                    RW.putStrLn ("download patch refused: " ++ takeFileName path ++ ": " ++ show problem)
+                    void (try (mirrorRefusal path (show problem)) :: IO (Either SomeException ()))
+                    pure True
+              Right () -> pure True
 
 -- | Send a refusal back through the mirror, not only to this console.
 --
@@ -432,25 +439,48 @@ mirrorRefusal path problem = do
 processFile :: FilePath -> IO ()
 -- LLAMBDA-DESIGN:CONN-WATCH-STABLE
 processFile path = do
+  progress Nothing "stability-check" ("file=" ++ takeFileName path)
   size <- getFileSize path
   when (size > 1024 * 1024) (fail "patch envelope exceeds 1 MiB")
   threadDelay 500000
   stableSize <- getFileSize path
   when (not (downloadStable size stableSize)) (fail "patch download is not stable yet")
+  progress Nothing "stable" ("bytes=" ++ show stableSize)
   decoded <- eitherDecodeFileStrict' path
   Envelope interaction patchId token (Target collection gizmo gadget agent) patch <- either fail pure decoded
+  progress (Just patchId) "validated" ("target=" ++ collection ++ ":" ++ gizmo ++ "/" ++ gadget ++ " agent=" ++ agent)
+  progress (Just patchId) "authorization-check" ("interaction=" ++ interaction)
   allowed <- authorized interaction token
   unless allowed (fail "interaction authorization refused")
+  progress (Just patchId) "authorized" "share token accepted"
   -- LLAMBDA-DESIGN:CONN-PATCH-IDEMPOTENT
   duplicate <- Landing.downloadedResultExists interaction patchId
-  unless duplicate $ do
-    resolved <- Collections.resolveCollection collection
-    case resolved of
-      Left problem -> void (Landing.recordDownloadedFailure interaction patchId collection (gizmo ++ "/" ++ gadget) agent [] problem)
-      Right root -> do
-        localPatch <- extractedPatchPath patchId
-        RW.writeFileLazyBytes localPatch (encode patch)
-        void (Landing.landDownloadedPatch interaction patchId collection root gizmo gadget agent localPatch)
+  if duplicate
+    then progress (Just patchId) "duplicate" "already completed successfully; no second landing"
+    else do
+      progress (Just patchId) "collection-resolve" ("collection=" ++ collection)
+      resolved <- Collections.resolveCollection collection
+      case resolved of
+        Left problem -> do
+          progress (Just patchId) "collection-refused" problem
+          result <- Landing.recordDownloadedFailure interaction patchId collection (gizmo ++ "/" ++ gadget) agent [] problem
+          progress (Just patchId) "terminal-failure" ("result=" ++ show (Landing.resultId result) ++ " " ++ Landing.resultSummary result)
+        Right root -> do
+          progress (Just patchId) "collection-resolved" ("root=" ++ root)
+          localPatch <- extractedPatchPath patchId
+          RW.writeFileLazyBytes localPatch (encode patch)
+          progress (Just patchId) "extracted" ("path=" ++ localPatch)
+          progress (Just patchId) "landing-start" ("target=" ++ gizmo ++ "/" ++ gadget)
+          result <- Landing.landDownloadedPatch interaction patchId collection root gizmo gadget agent localPatch
+          let terminalStage = if Landing.resultOk result then "terminal-success" else "terminal-failure"
+          progress (Just patchId) terminalStage ("result=" ++ show (Landing.resultId result) ++ " " ++ Landing.resultSummary result)
+
+progress :: Maybe String -> String -> String -> IO ()
+progress patchId stage detail = do
+  now <- getCurrentTime
+  let patch = maybe "pending" id patchId
+      timestamp = formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%QZ" now
+  RW.putStrLn ("[" ++ timestamp ++ "] patch=" ++ patch ++ " stage=" ++ stage ++ " " ++ detail)
 
 downloadStable :: Integer -> Integer -> Bool
 downloadStable = (==)

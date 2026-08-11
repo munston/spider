@@ -28,6 +28,7 @@ import System.Directory
 import System.Environment
 import System.Exit
 import System.FilePath
+import qualified System.IO as IO
 import ReadWriteAndType.CommandProcessor
 import qualified ReadWriteAndType.CommandProcessor as Cmd
 import qualified Mog
@@ -117,13 +118,57 @@ landPatchFor interaction patchId collection root gizmo gadget agent patch = do
     then record interaction patchId collection (gizmo ++ "/" ++ gadget) agent False Nothing [] ("micron not found: " ++ micron)
     else do
       -- LLAMBDA-DESIGN:CONN-SPAWN-RESULT
-      outcome <- try (Cmd.readCreateProcessWithExitCode (Cmd.proc micron (micronArguments root gizmo gadget agent patch)) "") :: IO (Either SomeException (ExitCode, String, String))
+      outcome <- try (runMicronVisible patchId (Cmd.proc micron (micronArguments root gizmo gadget agent patch))) :: IO (Either SomeException (ExitCode, String, String))
       case outcome of
         Left problem -> let (details, summary) = spawnFailureDetails (show problem) in record interaction patchId collection (gizmo ++ "/" ++ gadget) agent False Nothing details summary
         Right (code, out, err) -> recordMicronOutcome interaction patchId collection gizmo gadget agent code (out ++ err)
 
 micronArguments :: FilePath -> String -> String -> String -> FilePath -> [String]
 micronArguments root gizmo gadget agent patch = ["--collection-root", root, "receive", gizmo, gadget, agent, patch]
+
+runMicronVisible :: Maybe String -> Cmd.CreateProcess -> IO (ExitCode, String, String)
+runMicronVisible patchId spec = do
+  progress patchId "micron-spawn" "starting llambda-micron"
+  (_, maybeOut, maybeErr, processHandle) <- Cmd.createProcess (Cmd.pipeOutput spec)
+  case (maybeOut, maybeErr) of
+    (Just outHandle, Just errHandle) -> do
+      outDone <- newEmptyMVar
+      errDone <- newEmptyMVar
+      _ <- forkFinally (streamMicron patchId "micron-stdout" outHandle) (putMVar outDone)
+      _ <- forkFinally (streamMicron patchId "micron-stderr" errHandle) (putMVar errDone)
+      code <- Cmd.waitForProcess processHandle
+      out <- streamText <$> takeMVar outDone
+      err <- streamText <$> takeMVar errDone
+      progress patchId "micron-exit" ("code=" ++ show code)
+      pure (code, out, err)
+    _ -> do
+      code <- Cmd.waitForProcess processHandle
+      progress patchId "micron-exit" ("code=" ++ show code ++ " output pipes unavailable")
+      pure (code, "", "")
+
+streamMicron :: Maybe String -> String -> IO.Handle -> IO String
+streamMicron patchId stream handle = do
+  RW.prepareHandle handle
+  collect []
+  where
+    collect accumulated = do
+      ended <- IO.hIsEOF handle
+      if ended
+        then pure (unlines (reverse accumulated))
+        else do
+          line <- IO.hGetLine handle
+          progress patchId stream line
+          collect (line : accumulated)
+
+streamText :: Either SomeException String -> String
+streamText outcome = either (\problem -> "connector stream error: " ++ show problem) id outcome
+
+progress :: Maybe String -> String -> String -> IO ()
+progress patchId stage detail = do
+  now <- getCurrentTime
+  let patch = maybe "manual" id patchId
+      timestamp = formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S%QZ" now
+  RW.putStrLn ("[" ++ timestamp ++ "] patch=" ++ patch ++ " stage=" ++ stage ++ " " ++ detail)
 
 spawnFailureDetails :: String -> ([String], String)
 spawnFailureDetails problem = ([problem], "micron could not start: " ++ problem)
@@ -242,10 +287,13 @@ record interaction patchId collection target agent landOk buildOk diagnostics su
             resultSummary = summary
           }
   appendFile path (BL.unpack (encode entry) ++ "\n")
+  progress patchId "result-recorded" ("result=" ++ show issued ++ " summary=" ++ summary)
   case interaction of
     Nothing -> pure ()
     Just interactionId -> do
+      progress patchId "message-publish" ("interaction=" ++ interactionId)
       _ <- SignedMessages.leaveMessageFor interactionId "landing-result" (BL.unpack (encode entry))
+      progress patchId "message-ready" ("result=" ++ show issued ++ " waiting for browser collection")
       -- Advise on any failure, not only a failed compile.
       --
       -- The old trigger was buildOk == Just False, which holds only when the
