@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-11T13:06:36Z",
+  "agent": "connectorlanding",
+  "epoch": 3,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "llambda-micron",
+  "gizmo": "llambda-site",
+  "required_commit": "72139ce38830631aeed2d83e727edda84ea83ed1",
+  "status": "accepted"
+}
