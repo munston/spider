@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-11T12:44:10Z",
+  "agent": "lifecyclepaths",
+  "epoch": 3,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "self",
+  "gizmo": "machine",
+  "required_commit": "4f0292abf301bf5bf2d102b2997256d217ca18fa",
+  "status": "accepted"
+}
