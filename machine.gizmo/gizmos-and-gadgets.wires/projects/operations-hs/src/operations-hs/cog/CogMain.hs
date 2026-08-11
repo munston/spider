@@ -3,8 +3,8 @@ module Main where
 
 import Data.List
 import System.Exit
-import qualified OperationsHost
 import qualified ReadWriteAndType as RW
+import qualified OperationsHost
 
 main :: IO ()
 main = do
@@ -16,7 +16,7 @@ main = do
   runCase "cog-governance-deletion" [] (\s -> s == "cog-governance-deletion: ok")
   runCase "cog-governance-workflows" [] (\s -> s == "cog-governance-workflows: ok")
   runCase "cog-scratchpad-exclusive" [] (\s -> s == "cog-scratchpad-exclusive: ok")
-  runCase "cog-governance-gearbox" [] (\s -> "cog-governance-gearbox: ok" `isInfixOf` s && "gear-count: 6" `isInfixOf` s && "coherence: 0" `isInfixOf` s && "mock-detected: ok" `isInfixOf` s && "GOV-REACHABLE-REFS" `isInfixOf` s)
+  runCase "cog-governance-gearbox" [] (\s -> "cog-governance-gearbox: ok" `isInfixOf` s && "gear-count: 9" `isInfixOf` s && "coherence: 0" `isInfixOf` s && "mock-detected: ok" `isInfixOf` s && "GOV-REACHABLE-REFS" `isInfixOf` s && "GOV-REPLAY-QUEUE-CALLSIGN" `isInfixOf` s && "GOV-ACCELERATOR-REPLAY-GEARBOX" `isInfixOf` s)
   return ()
 
 runCase :: String -> [String] -> (String -> Bool) -> IO ()

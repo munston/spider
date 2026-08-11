@@ -10,6 +10,7 @@ import System.FilePath
 import Text.ParserCombinators.ReadP
 import Numeric
 import qualified ReadWriteAndType as RW
+import qualified Accelerator.Gearbox as Gearbox
 
 data VerifiedRoute = VerifiedRoute
   { routeOption :: String,
@@ -33,6 +34,9 @@ defaultAgents = ["ed", "edd", "eddy"]
 data AgentCell = AgentCell
   { cellResponsibility :: String,
     cellOwnedPaths :: [String],
+    cellQueuePosition :: Int,
+    cellQueueAfter :: [String],
+    cellReplaySteps :: [String],
     cellLookahead :: String,
     cellPlan :: String,
     cellPatchGoal :: String,
@@ -97,6 +101,16 @@ verifiedRoutes =
         routePrecog = "\\s -> \"lambdascript/core accelerator lsc1\" `isInfixOf` s && \"current=1\" `isInfixOf` s && \"ed:\" `isInfixOf` s && \"edd:\" `isInfixOf` s && \"eddy:\" `isInfixOf` s"
       },
     VerifiedRoute
+      { routeOption = "queue-plan-check",
+        routeArgs = [],
+        routePrecog = "\\s -> s == \"queue-plan-check: ok\""
+      },
+    VerifiedRoute
+      { routeOption = "cog-replay-gearbox",
+        routeArgs = [],
+        routePrecog = "\\s -> \"accelerator-replay-gearbox: ok\" `isInfixOf` s && \"gear-count: 7\" `isInfixOf` s && \"coherence: 0\" `isInfixOf` s && \"mock-detected: ok\" `isInfixOf` s"
+      },
+    VerifiedRoute
       { routeOption = "cog-option-refusal",
         routeArgs = [],
         routePrecog = "\\s -> s == \"cog-option-refusal: ok\""
@@ -156,6 +170,10 @@ go "sample" [] = readData "forks/accelerators/lambdascript/core/lsc1.json"
 go "sample" _ = pure "sample expects no arguments"
 go "sample-status" [] = sampleStatus
 go "sample-status" _ = pure "sample-status expects no arguments"
+go "queue-plan-check" [] = pure queuePlanCheck
+go "queue-plan-check" _ = pure "queue-plan-check expects no arguments"
+go "cog-replay-gearbox" [] = Gearbox.report
+go "cog-replay-gearbox" _ = pure "cog-replay-gearbox expects no arguments"
 go "cog-option-refusal" [] = do
   result <- try (evaluate (optionFlag "--paths" (requireOptions ["--paths"] ["--owned-paths", "owned/"]))) :: IO (Either SomeException Bool)
   pure $
@@ -171,6 +189,15 @@ go "accept" args = cmdAccept args
 go "packet" args = cmdPacket args
 go "advance" args = cmdAdvance args
 go option _ = fail ("unknown accelerator option: " ++ option)
+
+queuePlanCheck :: String
+queuePlanCheck =
+  let first = emptyCell {cellQueuePosition = 1, cellReplaySteps = ["implement"]}
+      second = emptyCell {cellQueuePosition = 2, cellQueueAfter = ["ed"], cellReplaySteps = ["verify"]}
+      slot = (emptySlot 1 []) {slotAgents = [("ed", first), ("edd", second)]}
+   in if plannedPredecessors slot "edd" == ["ed"] && queuePredecessorBlockers slot "edd" == ["ed"] && null (queuePlanIssues slot)
+        then "queue-plan-check: ok"
+        else "queue-plan-check: failed"
 
 sourceCheck :: IO String
 sourceCheck = do
@@ -253,6 +280,7 @@ cmdSetAgent args =
             requireOptions
               [ "--responsibility", "--responsibility-file",
                 "--paths",
+                "--queue-position", "--queue-after", "--replay-steps",
                 "--lookahead", "--lookahead-file",
                 "--plan", "--plan-file",
                 "--patch-goal", "--patch-goal-file",
@@ -266,16 +294,22 @@ cmdSetAgent args =
       patchGoal <- optionMaybeTextIO "--patch-goal" opts
       notes <- optionMaybeTextIO "--notes" opts
       let paths = optionMaybePaths "--paths" opts
+          queuePosition = readIntMaybe (optionValue "--queue-position" opts)
+          queueAfter = optionMaybeNames "--queue-after" opts
+          replaySteps = optionMaybeList "--replay-steps" opts
           update =
             updateCell
               responsibility
               paths
+              queuePosition
+              queueAfter
+              replaySteps
               lookahead
               plan
               patchGoal
               notes
       pure (replaceAgent ix (cleanName "agent" agent) update st)
-    _ -> pure "set-agent expects: <gizmo> <gadget> <name> <agent> <slot> [--responsibility text] [--paths a,b] [--lookahead text] [--plan text] [--patch-goal text] [--notes text]"
+    _ -> pure "set-agent expects: <gizmo> <gadget> <name> <agent> <slot> [--responsibility text] [--paths a,b] [--queue-position n] [--queue-after agents] [--replay-steps labels] [--lookahead text] [--plan text] [--patch-goal text] [--notes text]"
 
 cmdAttempt :: [String] -> IO String
 cmdAttempt args =
@@ -399,6 +433,7 @@ makeState now gizmo gadget name agents slots objective =
           "For every turn, each agent maintains current implementation, next-slot complete plan, and plus-two lookahead.",
           "Compile or verification failures enter an attempt loop for the same slot.",
           "A slot advances only after every active agent has an accepted patch or is explicitly marked skipped.",
+          "Replay queues land in Accelerator order; every named predecessor must be accepted or skipped first.",
           "JSON landing records replay history; lane propagation belongs to audited amalgamation."
         ],
       stateSlots = [emptySlot i agents | i <- [1 .. max 1 slots]]
@@ -418,6 +453,9 @@ emptyCell =
   AgentCell
     { cellResponsibility = "",
       cellOwnedPaths = [],
+      cellQueuePosition = 0,
+      cellQueueAfter = [],
+      cellReplaySteps = [],
       cellLookahead = "",
       cellPlan = "",
       cellPatchGoal = "",
@@ -445,6 +483,7 @@ renderSlotStatus slot =
   ("slot " ++ show (slotIndex slot) ++ ": " ++ slotStatus slot ++ " " ++ slotObjective slot)
     : map renderAgentStatus (slotAgents slot)
       ++ map renderCollision (detectPathCollisions slot)
+      ++ map ("  queue-plan: " ++) (queuePlanIssues slot)
 
 renderAgentStatus :: (String, AgentCell) -> String
 renderAgentStatus (agent, cell) =
@@ -458,6 +497,9 @@ renderAgentStatus (agent, cell) =
     ++ latestAttemptStatus cell
     ++ "; responsibility="
     ++ cellResponsibility cell
+    ++ "; replay-queue="
+    ++ renderQueuePosition cell
+    ++ renderQueueAfter cell
 
 renderCollision :: (String, [String]) -> String
 renderCollision (path, agents) = "  collision: " ++ path ++ " -> " ++ intercalate ", " agents
@@ -475,6 +517,9 @@ renderPacket ix agent st =
               "objective: " ++ slotObjective slot,
               "responsibility: " ++ cellResponsibility cell,
               "owned paths: " ++ intercalate ", " (cellOwnedPaths cell),
+              "replay queue position: " ++ renderQueuePosition cell,
+              "replay queue after: " ++ intercalate ", " (cellQueueAfter cell),
+              "planned replay steps: " ++ intercalate ", " (cellReplaySteps cell),
               "patch goal: " ++ cellPatchGoal cell,
               "plan: " ++ cellPlan cell,
               "lookahead: " ++ cellLookahead cell,
@@ -482,7 +527,58 @@ renderPacket ix agent st =
             ]
 
 slotReady :: Slot -> Bool
-slotReady slot = all (acceptedOrSkipped . snd) (slotAgents slot)
+slotReady slot = null (queuePlanIssues slot) && all (acceptedOrSkipped . snd) (slotAgents slot)
+
+renderQueuePosition :: AgentCell -> String
+renderQueuePosition cell
+  | cellQueuePosition cell <= 0 = "unplanned"
+  | otherwise = show (cellQueuePosition cell)
+
+renderQueueAfter :: AgentCell -> String
+renderQueueAfter cell
+  | null (cellQueueAfter cell) = ""
+  | otherwise = " after " ++ intercalate "," (cellQueueAfter cell)
+
+-- | The accepted foundations an agent's replay is planned to follow. Explicit
+-- dependencies and all lower positive queue positions are both foundations.
+plannedPredecessors :: Slot -> String -> [String]
+plannedPredecessors slot agent =
+  case lookup agent (slotAgents slot) of
+    Nothing -> []
+    Just cell ->
+      nub
+        ( cellQueueAfter cell
+            ++ [ other
+                 | (other, otherCell) <- slotAgents slot,
+                   cellQueuePosition cell > 0,
+                   cellQueuePosition otherCell > 0,
+                   cellQueuePosition otherCell < cellQueuePosition cell
+               ]
+        )
+
+queuePredecessorBlockers :: Slot -> String -> [String]
+queuePredecessorBlockers slot agent =
+  [ predecessor
+    | predecessor <- plannedPredecessors slot agent,
+      maybe True (not . acceptedOrSkipped) (lookup predecessor (slotAgents slot))
+  ]
+
+queuePlanIssues :: Slot -> [String]
+queuePlanIssues slot = duplicatePositions ++ invalidDependencies
+  where
+    positioned = [(agent, cellQueuePosition cell) | (agent, cell) <- slotAgents slot, cellQueuePosition cell > 0]
+    duplicatePositions =
+      [ "replay queue position " ++ show position ++ " is shared by " ++ intercalate ", " agents
+        | position <- sort (nub (map snd positioned)),
+          let agents = [agent | (agent, actual) <- positioned, actual == position],
+          length agents > 1
+      ]
+    invalidDependencies =
+      [ "replay queue for " ++ agent ++ " has invalid predecessor " ++ predecessor
+        | (agent, cell) <- slotAgents slot,
+          predecessor <- cellQueueAfter cell,
+          predecessor == agent || lookup predecessor (slotAgents slot) == Nothing
+      ]
 
 acceptedOrSkipped :: AgentCell -> Bool
 acceptedOrSkipped cell =
@@ -554,11 +650,14 @@ replaceAgent ix agent f =
       | any ((== name) . fst) agents = agents
       | otherwise = agents ++ [(name, f emptyCell)]
 
-updateCell :: Maybe String -> Maybe [String] -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> AgentCell -> AgentCell
-updateCell responsibility paths lookahead plan patchGoal notes cell =
+updateCell :: Maybe String -> Maybe [String] -> Maybe Int -> Maybe [String] -> Maybe [String] -> Maybe String -> Maybe String -> Maybe String -> Maybe String -> AgentCell -> AgentCell
+updateCell responsibility paths queuePosition queueAfter replaySteps lookahead plan patchGoal notes cell =
   cell
     { cellResponsibility = maybe (cellResponsibility cell) id responsibility,
       cellOwnedPaths = maybe (cellOwnedPaths cell) id paths,
+      cellQueuePosition = maybe (cellQueuePosition cell) id queuePosition,
+      cellQueueAfter = maybe (cellQueueAfter cell) id queueAfter,
+      cellReplaySteps = maybe (cellReplaySteps cell) id replaySteps,
       cellLookahead = maybe (cellLookahead cell) id lookahead,
       cellPlan = maybe (cellPlan cell) id plan,
       cellPatchGoal = maybe (cellPatchGoal cell) id patchGoal,
@@ -616,6 +715,9 @@ agentFromJson (name, value) = do
       AgentCell
         { cellResponsibility = lookupStringDefault "" "responsibility" object,
           cellOwnedPaths = lookupStringArrayDefault [] "owned_paths" object,
+          cellQueuePosition = lookupNumberDefault 0 "queue_position" object,
+          cellQueueAfter = lookupStringArrayDefault [] "queue_after" object,
+          cellReplaySteps = lookupStringArrayDefault [] "replay_steps" object,
           cellLookahead = lookupStringDefault "" "lookahead" object,
           cellPlan = lookupStringDefault "" "plan" object,
           cellPatchGoal = lookupStringDefault "" "patch_goal" object,
@@ -658,6 +760,9 @@ cellToJson cell =
       ("lookahead", JString (cellLookahead cell)),
       ("notes", JString (cellNotes cell)),
       ("owned_paths", JArray (map JString (cellOwnedPaths cell))),
+      ("queue_position", JNumber (cellQueuePosition cell)),
+      ("queue_after", JArray (map JString (cellQueueAfter cell))),
+      ("replay_steps", JArray (map JString (cellReplaySteps cell))),
       ("patch_goal", JString (cellPatchGoal cell)),
       ("plan", JString (cellPlan cell)),
       ("responsibility", JString (cellResponsibility cell))
@@ -955,6 +1060,22 @@ optionMany key (Options _ opts) fallback =
 
 optionMaybePaths :: String -> Options -> Maybe [String]
 optionMaybePaths key opts = parsePaths <$> optionValue key opts
+
+optionMaybeNames :: String -> Options -> Maybe [String]
+optionMaybeNames key opts = map (cleanName "agent") . splitList <$> optionValue key opts
+
+optionMaybeList :: String -> Options -> Maybe [String]
+optionMaybeList key opts = splitList <$> optionValue key opts
+
+splitList :: String -> [String]
+splitList raw = [trim item | item <- splitComma raw, not (null (trim item))]
+
+readIntMaybe :: Maybe String -> Maybe Int
+readIntMaybe Nothing = Nothing
+readIntMaybe (Just raw) =
+  case reads raw of
+    [(n, "")] | n >= 0 -> Just n
+    _ -> error ("queue position must be a non-negative integer: " ++ raw)
 
 parsePaths :: String -> [String]
 parsePaths raw =

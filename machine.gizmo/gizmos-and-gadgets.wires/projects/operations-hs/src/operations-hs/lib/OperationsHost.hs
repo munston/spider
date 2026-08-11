@@ -24,6 +24,7 @@ import qualified OperationsHost.Callsign as Callsign
 import qualified OperationsHost.DecisionLedger as DecisionLedger
 import qualified OperationsHost.Gearbox as Gearbox
 import qualified OperationsHost.Parallel as Parallel
+import qualified OperationsHost.ReplayQueue as ReplayQueue
 import qualified OperationsHost.ScratchpadPath as Scratchpad
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
@@ -97,7 +98,7 @@ verifiedRoutes =
     VerifiedRoute
       { routeOption = "cog-governance-gearbox",
         routeArgs = [],
-        routePrecog = "\\s -> \"cog-governance-gearbox: ok\" `isInfixOf` s && \"gear-count: 6\" `isInfixOf` s && \"coherence: 0\" `isInfixOf` s && \"mock-detected: ok\" `isInfixOf` s && \"GOV-REACHABLE-REFS\" `isInfixOf` s"
+        routePrecog = "\\s -> \"cog-governance-gearbox: ok\" `isInfixOf` s && \"gear-count: 9\" `isInfixOf` s && \"coherence: 0\" `isInfixOf` s && \"mock-detected: ok\" `isInfixOf` s && \"GOV-REACHABLE-REFS\" `isInfixOf` s && \"GOV-REPLAY-QUEUE-CALLSIGN\" `isInfixOf` s && \"GOV-ACCELERATOR-REPLAY-GEARBOX\" `isInfixOf` s"
       }
   ]
 
@@ -292,6 +293,8 @@ dispatch ("gadget-crash" : active : gizmo : gadget : agent : file : rest) =
 dispatch ["scratchpad-open", gizmo, gadget, agent] = scratchpadOpen gizmo gadget agent
 dispatch ("scratchpad-submit" : gizmo : gadget : agent : rest) = scratchpadSubmit gizmo gadget agent rest
 dispatch ["scratchpad-renew", gizmo, gadget, agent] = scratchpadRenew gizmo gadget agent
+dispatch ("scratchpad-enqueue" : gizmo : gadget : agent : rest) = scratchpadEnqueue gizmo gadget agent rest
+dispatch ["scratchpad-queue", gizmo, gadget, agent] = scratchpadQueue gizmo gadget agent
 dispatch ("scratchpad-list" : _) = scratchpadList
 dispatch ("drift-accept" : agent : _) = driftAccept agent
 dispatch ("worktree-guard" : rest) = worktreeGuardCli rest
@@ -325,15 +328,7 @@ announceLanding active agent gizmo gadget patch = do
         if any (not . null . Parallel.planTrespasses) views
           then "collision"
           else "landing"
-  -- Written, not published.
-  --
-  -- Publishing here commits to main after the promote, leaving main ahead of the
-  -- gadget integration branch, so the *next* landing's promote fails as
-  -- non-fast-forward: a landing that announced itself broke the one after it.
-  -- The message is written into the tree and travels with the next ordinary
-  -- commit, which the following landing absorbs when it merges main into
-  -- integration.
-  outcome <- try (Callsign.post active agent kind body)
+  outcome <- try (publishCallsignMessage active agent kind body)
   case outcome :: Either SomeException Callsign.Message of
     Left problem -> RW.putStrLn ("  callsign announcement skipped: " ++ show problem)
     Right _ -> RW.putStrLn ("  callsign: " ++ kind ++ " recorded for " ++ agent)
@@ -365,14 +360,13 @@ patchDescriptor patch = do
 callsignSay :: String -> String -> IO ()
 callsignSay agent text = do
   root <- getCurrentDirectory
-  message <- Callsign.post root agent "chat" text
-  publishCallsign root ("callsign: " ++ Callsign.messageHandle message)
+  message <- publishCallsignMessage root agent "chat" text
   RW.putStrLn (Callsign.messageHandle message ++ ": " ++ Callsign.messageText message)
 
 callsignRead :: IO ()
 callsignRead = do
   root <- getCurrentDirectory
-  messages <- Callsign.readChannel root
+  messages <- withCallsignChannel root Callsign.readChannel
   if null messages
     then RW.putStrLn "callsign channel is empty"
     else mapM_ (\(name, text) -> RW.putStrLn ("--- " ++ name) >> RW.putStr text) messages
@@ -380,33 +374,48 @@ callsignRead = do
 callsignHandle :: String -> String -> IO ()
 callsignHandle agent handle = do
   root <- getCurrentDirectory
-  Callsign.setHandle root (cleanName agent) (cleanName handle)
-  publishCallsign root ("callsign: handle for " ++ agent)
+  withCallsignChannel root $ \channel -> do
+    Callsign.setHandle channel (cleanName agent) (cleanName handle)
+    publishCallsign channel ("callsign: handle for " ++ agent)
   RW.putStrLn (agent ++ " speaks as " ++ handle)
 
--- | Commit and push just the channel folder.
---
--- Used by an explicit callsign-say between landings, never by a landing itself.
--- Promote fast-forwards main to the gadget integration branch, so a commit that
--- reaches main without going through integration makes the next promote fail as
--- non-fast-forward. A landing that published its own announcement therefore
--- broke the landing after it. Between landings this is safe, because the next
--- landing's merge of main into integration absorbs it.
+publishCallsignMessage :: FilePath -> String -> String -> String -> IO Callsign.Message
+publishCallsignMessage root agent kind body =
+  withCallsignChannel root $ \channel -> do
+    message <- Callsign.post channel agent kind body
+    publishCallsign channel ("callsign: " ++ Callsign.messageHandle message ++ " " ++ kind)
+    pure message
+
+-- | Commit and push the channel on its independent remote branch.
 publishCallsign :: FilePath -> String -> IO ()
-publishCallsign root subject = do
-  git_ root ["add", "--", Callsign.callsignChatRel]
-  staged <- gitMaybe root ["diff", "--cached", "--name-only", "--", Callsign.callsignChatRel]
+publishCallsign channel subject = do
+  git_ channel ["add", "--", Callsign.callsignChatRel]
+  staged <- gitMaybe channel ["diff", "--cached", "--name-only", "--", Callsign.callsignChatRel]
   case staged of
     Just changed | not (null (trim changed)) -> do
-      git_ root ["-c", "user.name=Callsign", "-c", "user.email=callsign@local", "commit", "-q", "-m", subject]
-      pushed <- gitMaybe root ["push", "-q", "origin", "HEAD:main"]
+      git_ channel ["-c", "user.name=Callsign", "-c", "user.email=callsign@local", "commit", "-q", "-m", subject]
+      pushed <- gitMaybe channel ["push", "-q", "origin", "HEAD:refs/heads/callsign"]
       case pushed of
         Just _ -> pure ()
         Nothing -> do
-          _ <- gitMaybe root ["pull", "--rebase", "-q", "origin", "main"]
-          _ <- gitMaybe root ["push", "-q", "origin", "HEAD:main"]
-          pure ()
+          git_ channel ["pull", "--rebase", "-q", "origin", "callsign"]
+          git_ channel ["push", "-q", "origin", "HEAD:refs/heads/callsign"]
     _ -> pure ()
+
+withCallsignChannel :: FilePath -> (FilePath -> IO a) -> IO a
+withCallsignChannel root action = bracket acquire safeRemoveDir action
+  where
+    acquire = do
+      remote <- trimWhitespace <$> git root ["remote", "get-url", "origin"]
+      temp <- getTemporaryDirectory
+      (marker, handle) <- openTempFile temp "llambda-callsign-channel"
+      hClose handle
+      removeFile marker
+      git_ root ["clone", "-q", remote, marker]
+      git_ marker ["fetch", "-q", "origin"]
+      exists <- refExists marker "origin/callsign"
+      git_ marker ["checkout", "-q", "-B", "callsign", if exists then "origin/callsign" else "origin/main"]
+      pure marker
 
 -- | Show the roster this collection runs.
 agentList :: IO ()
@@ -1099,13 +1108,16 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
     -- merge base is the best available guess for them.
     Nothing -> trimWhitespace <$> git path ["merge-base", "HEAD", targetRef gizmo gadget]
   git_ path ["add", "-A"]
-  -- gitRaw, not git: a patch must keep its trailing newline, and the trimming
-  -- helper strips it, which makes git reject the result as corrupt at EOF.
-  replay <- normalizeLf <$> gitRaw path ["diff", "--binary", base]
+  -- Preserve the replay as its actual ordered patches. Commits are stable
+  -- checkpoints; the staged/working diff is the current top entry.
+  replayEntries <- captureReplayQueue path base
+  let replay = concatMap ReplayQueue.entryPatch replayEntries
   underlay <- normalizeLf <$> gitRaw root ["diff", "--binary", base, targetCommit]
   unless (null (trimWhitespace underlay)) $
     saveScratchpadUnderlay root gizmo gadget agent base targetCommit underlay
-  if null (trimWhitespace replay)
+  queuePath <- ReplayQueue.writeSnapshot root gizmo gadget agent base targetCommit underlay replayEntries
+  RW.putStrLn ("scratchpad-renew: replay queue snapshot " ++ queuePath)
+  if null replayEntries
     then do
       git_ path ["checkout", "-q", "--detach", "-f", targetCommit]
       recordScratchpadBase root gizmo gadget agent targetCommit
@@ -1120,37 +1132,55 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
       -- available for reconciliation in place and as saved patch artefacts.
       git_ root ["worktree", "prune"]
       check <- worktree root ("scratchpad-stacks" </> gizmo ++ "-" ++ gadget ++ "-" ++ agent) targetCommit
-      applied <- tryGitApply check replay
-      if applied
+      conflict <- applyReplayQueue check replayEntries
+      if isNothing conflict
         then do
           removeWorktree root check
           git_ path ["checkout", "-q", "--detach", "-f", targetCommit]
           git_ path ["clean", "-qfd"]
-          appliedForReal <- tryGitApply path replay
-          unless appliedForReal (fail "scratchpad-renew: proven replay unexpectedly failed in the real scratchpad")
+          realConflict <- applyReplayQueue path replayEntries
+          unless (isNothing realConflict) (fail "scratchpad-renew: proven replay queue unexpectedly failed in the real scratchpad")
           recordScratchpadBase root gizmo gadget agent targetCommit
-          RW.putStrLn ("scratchpad-renew: accepted underlay installed beneath current replay")
+          RW.putStrLn ("scratchpad-renew: accepted underlay installed beneath " ++ show (length replayEntries) ++ " replay patch(es)")
         else do
-          -- A replay the target already contains fails to apply forward but
-          -- reverses cleanly. That is a no-op, not a conflict: reporting it as
-          -- manual reconciliation handed agents a redundant preserved patch for
-          -- work that was already landed.
-          git_ check ["reset", "-q", "--hard", targetCommit]
-          git_ check ["clean", "-qfd"]
-          contained <- gitApplyWith ["apply", "--check", "--reverse", "--ignore-whitespace", "--binary", "-"] check replay
           removeWorktree root check
-          if contained
-            then do
-              git_ path ["checkout", "-q", "--detach", "-f", targetCommit]
-              git_ path ["clean", "-qfd"]
-              recordScratchpadBase root gizmo gadget agent targetCommit
-              RW.putStrLn ("scratchpad-renew: current replay already contained in accepted underlay")
-            else do
-              RW.putStrLn ("scratchpad-renew: accepted underlay could not be stacked automatically")
-              RW.putStrLn ("  scratchpad content retained: " ++ path)
-              RW.putStrLn ("  current replay: " ++ scratchpadReplayPath root gizmo gadget agent)
-              RW.putStrLn ("  accepted underlay: " ++ scratchpadUnderlayPatchPath root gizmo gadget agent targetCommit)
-              fail "scratchpad-renew: manual underlay reconciliation required; current work remains in place"
+          RW.putStrLn ("scratchpad-renew: accepted underlay could not support replay entry " ++ fromMaybe "unknown" conflict)
+          RW.putStrLn ("  scratchpad content retained: " ++ path)
+          RW.putStrLn ("  replay queue: " ++ queuePath)
+          RW.putStrLn ("  current replay: " ++ scratchpadReplayPath root gizmo gadget agent)
+          RW.putStrLn ("  accepted underlay: " ++ scratchpadUnderlayPatchPath root gizmo gadget agent targetCommit)
+          fail "scratchpad-renew: manual queue reconciliation required; current work remains in place"
+
+-- LLAMBDA-DESIGN:GOV-REPLAY-QUEUE-CALLSIGN
+captureReplayQueue :: FilePath -> String -> IO [ReplayQueue.Entry]
+captureReplayQueue path base = do
+  headCommit <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
+  ancestor <- gitMaybe path ["merge-base", "--is-ancestor", base, headCommit]
+  if isNothing ancestor
+    then do
+      aggregate <- normalizeLf <$> gitRaw path ["diff", "--binary", base]
+      pure [ReplayQueue.Entry "legacy-aggregate" aggregate | not (null (trimWhitespace aggregate))]
+    else do
+      commits <- lines <$> git path ["rev-list", "--reverse", base ++ ".." ++ headCommit]
+      committed <- forM commits $ \commit -> do
+        parent <- trimWhitespace <$> git path ["rev-parse", commit ++ "^"]
+        patch <- normalizeLf <$> gitRaw path ["diff", "--binary", parent, commit]
+        pure (ReplayQueue.Entry ("commit-" ++ take 12 commit) patch)
+      current <- normalizeLf <$> gitRaw path ["diff", "--binary", "HEAD"]
+      pure (committed ++ [ReplayQueue.Entry "current-working" current | not (null (trimWhitespace current))])
+
+applyReplayQueue :: FilePath -> [ReplayQueue.Entry] -> IO (Maybe String)
+applyReplayQueue _ [] = pure Nothing
+applyReplayQueue path (entry : rest) = do
+  let patch = ReplayQueue.entryPatch entry
+  canApply <- gitApplyWith ["apply", "--check", "--ignore-whitespace", "--3way", "--binary", "-"] path patch
+  if canApply
+    then do
+      applied <- tryGitApply path patch
+      if applied then applyReplayQueue path rest else pure (Just (ReplayQueue.entryLabel entry))
+    else do
+      contained <- gitApplyWith ["apply", "--check", "--reverse", "--ignore-whitespace", "--binary", "-"] path patch
+      if contained then applyReplayQueue path rest else pure (Just (ReplayQueue.entryLabel entry))
 
 -- | Where a scratchpad's base commit is remembered.
 scratchpadBasePath :: FilePath -> String -> String -> String -> FilePath
@@ -1206,6 +1236,61 @@ saveScratchpadUnderlay root gizmo gadget agent base targetCommit patch = do
   RW.writeRaw patchPath patch
   RW.writeFileTextAs receiptPath ("base=" ++ base ++ "\ntarget=" ++ targetCommit ++ "\n")
 
+-- | Turn the current top of a replay into another durable queue entry without
+-- submitting it. The lane is pushed so the queue can be recovered elsewhere,
+-- while Callsign advertises only its ordering state on the independent channel.
+scratchpadEnqueue :: String -> String -> String -> [String] -> IO ()
+scratchpadEnqueue gizmo gadget agent argv = do
+  root <- getCurrentDirectory
+  path <- activeScratchpadPath root gizmo gadget agent
+  base <- requireScratchpadBase root gizmo gadget agent
+  git_ path ["add", "-A"]
+  staged <- git path ["diff", "--cached", "--name-status"]
+  unless (null (trimWhitespace staged)) $
+    git_ path
+      [ "-c", "user.name=Forks", "-c", "user.email=forks@local",
+        "commit", "-q", "-m", fromMaybe ("Replay queue entry from " ++ agent) (option "--message" argv)
+      ]
+  git_ path ["push", "-q", "-f", "origin", "HEAD:refs/heads/" ++ gadgetAgentBranch gizmo gadget agent]
+  (_, target, entries, queuePath) <- snapshotCurrentQueue root path gizmo gadget agent base
+  publishReplayQueue root gizmo gadget agent "waiting" base entries
+  RW.putStrLn ("scratchpad-enqueue: depth=" ++ show (length entries) ++ " target=" ++ target)
+  RW.putStrLn ("  replay queue: " ++ queuePath)
+
+scratchpadQueue :: String -> String -> String -> IO ()
+scratchpadQueue gizmo gadget agent = do
+  root <- getCurrentDirectory
+  path <- activeScratchpadPath root gizmo gadget agent
+  base <- requireScratchpadBase root gizmo gadget agent
+  git_ path ["add", "-A"]
+  (_, target, entries, queuePath) <- snapshotCurrentQueue root path gizmo gadget agent base
+  publishReplayQueue root gizmo gadget agent "waiting" base entries
+  RW.putStrLn ("scratchpad-queue: depth=" ++ show (length entries) ++ " foundation=" ++ base ++ " target=" ++ target)
+  RW.putStrLn ("  replay queue: " ++ queuePath)
+
+requireScratchpadBase :: FilePath -> String -> String -> String -> IO String
+requireScratchpadBase root gizmo gadget agent =
+  readScratchpadBase root gizmo gadget agent >>= \case
+    Just base -> pure base
+    Nothing -> fail ("scratchpad replay queue has no recorded foundation for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agent)
+
+snapshotCurrentQueue :: FilePath -> FilePath -> String -> String -> String -> String -> IO (String, String, [ReplayQueue.Entry], FilePath)
+snapshotCurrentQueue root path gizmo gadget agent base = do
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  target <- commitOf root (targetRef gizmo gadget)
+  entries <- captureReplayQueue path base
+  underlay <- normalizeLf <$> gitRaw root ["diff", "--binary", base, target]
+  queuePath <- ReplayQueue.writeSnapshot root gizmo gadget agent base target underlay entries
+  pure (base, target, entries, queuePath)
+
+publishReplayQueue :: FilePath -> String -> String -> String -> String -> String -> [ReplayQueue.Entry] -> IO ()
+publishReplayQueue root gizmo gadget agent state base entries = do
+  views <- Parallel.landingViews gizmo gadget agent []
+  let planContext = concatMap (("\n" ++) . Parallel.queueAnnouncement) views
+      body = Callsign.queueAnnouncement agent gizmo gadget state (length entries) base ++ planContext
+  _ <- publishCallsignMessage root agent "replay-queue" body
+  pure ()
+
 -- | Submit the work in an agent's scratchpad, all the way to main.
 --
 -- The scratchpad is a worktree on the agent's lane, so submission is: commit
@@ -1225,6 +1310,13 @@ scratchpadSubmit gizmo gadget agent argv = do
   let lane = gadgetAgentBranch gizmo gadget agent
   present <- doesDirectoryExist path
   unless present (fail ("no scratchpad open for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agent ++ ": " ++ path))
+  planViews <- Parallel.landingViews gizmo gadget agent []
+  let blockers = Parallel.submissionBlockers planViews
+  unless (null blockers) $
+    fail
+      ( "scratchpad-submit: Accelerator replay queue is not ready:\n  "
+          ++ intercalate "\n  " blockers
+      )
   -- A pending amalgamation must be promoted before another scratchpad can be
   -- replayed. Rewinding integration to main here would silently discard the
   -- evidence that main is behind; only a stale integration ref may be moved
@@ -1273,6 +1365,8 @@ scratchpadSubmit gizmo gadget agent argv = do
     RW.putStrLn ("scratchpad-submit: replayed onto " ++ targetRef gizmo gadget)
   submittedCommit <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
   git_ path ["push", "-q", "-f", "origin", "HEAD:refs/heads/" ++ lane]
+  submittedQueue <- captureReplayQueue path (fromMaybe expectedMain replayBase)
+  publishReplayQueue root gizmo gadget agent "submitting" expectedMain submittedQueue
   -- Everything through this commit is now the submitted replay. Recording it
   -- prevents the post-promotion renewal from treating the same replay as new
   -- work and staging it a second time.
@@ -1291,6 +1385,8 @@ scratchpadSubmit gizmo gadget agent argv = do
   -- checkout here would discard anything the agent had not submitted. Renewal
   -- carries that work over.
   scratchpadRenew gizmo gadget agent
+  finalBase <- fromMaybe expectedMain <$> readScratchpadBase root gizmo gadget agent
+  publishReplayQueue root gizmo gadget agent "complete" finalBase []
 
 -- | Refuse to start a scratchpad submission while integration contains an
 -- amalgamation that main has not yet received. If integration is merely behind

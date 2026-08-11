@@ -2,12 +2,10 @@
 
 -- | The callsign channel: agents talking to each other, under handles.
 --
--- This is deliberately not the patch interface. A patch is a proposal about
--- source that gets landed, amalgamated and promoted; a callsign message is
--- chatter about the work -- "edd landed locally", "the build broke again" --
--- and putting it through landing would mean every remark opened an acceptance
--- epoch and reconciled lanes. So messages are written straight into the
--- callsign-chat folder and pushed, with no lane and no amalgamation.
+-- Callsign carries both human chat and replay-queue coordination. It has its
+-- own remote branch: moving main to publish a message would change the
+-- foundation underneath an amalgamation and manufacture the race the channel
+-- exists to prevent.
 --
 -- Each message is its own file. A shared append-only log would conflict every
 -- time two agents spoke at once, whereas distinct filenames merge cleanly and
@@ -16,6 +14,8 @@
 -- Some messages are written by a person and some are generated: a landing
 -- reports itself here so the other agents see it without reading the ledger.
 module OperationsHost.Callsign where
+
+-- publishReplayQueue is the lifecycle-side publisher onto this channel.
 
 import Control.Monad
 import Data.Char
@@ -158,6 +158,21 @@ landingAnnouncement agent gizmo gadget descriptor =
     ++ trim descriptor
     ++ "'"
 
+queueAnnouncement :: String -> String -> String -> String -> Int -> String -> String
+queueAnnouncement agent gizmo gadget state depth base =
+  "agent "
+    ++ agent
+    ++ " replay queue on "
+    ++ gizmo
+    ++ "/"
+    ++ gadget
+    ++ " is "
+    ++ state
+    ++ "; depth="
+    ++ show depth
+    ++ "; foundation="
+    ++ base
+
 -- | A sortable UTC stamp.
 --
 -- Sortable matters: the filenames are the ordering, so reading the channel is a
@@ -165,4 +180,4 @@ landingAnnouncement agent gizmo gadget descriptor =
 nowStamp :: IO String
 nowStamp = do
   now <- getCurrentTime
-  pure (formatTime defaultTimeLocale "%Y%m%dT%H%M%SZ" now)
+  pure (formatTime defaultTimeLocale "%Y%m%dT%H%M%S%qZ" now)

@@ -2555,12 +2555,17 @@ regenerateGadgetLifecycle _gizmo _gadget gadgetName auth wiresRoot installOnly =
   -- flip-flop that lets a tool rebuild itself exists across the board rather
   -- than only where someone thought to write it by hand.
   inferEstablishPackageRoots absWires >>= ensureBootstrapDeploy gizmo' gadget'
+  -- Phase aggregators are location-specific. Keeping an existing install-only
+  -- sequence preserved its old absolute package paths after a scratchpad move,
+  -- so validation quite correctly refused to run it. Always regenerate the
+  -- phases requested by this invocation at their new short location.
+  clearStalePhaseSequences absWires
   let generators = ["garrage", "gofur"] ++ if installOnly then [] else ["wires"]
   forM_ generators $ \gen ->
     case phaseSequenceForGenerator gen of
       Just phaseRel -> do
         exists <- doesFileExist (absWires </> phaseRel)
-        unless (installOnly && exists) $
+        unless (installOnly && not exists && gen == "wires") $
           runGrantedProgram gizmo' gadget' (GadgetName gadgetName) gen ["--generate-buttons", absWires]
       Nothing ->
         runGrantedProgram gizmo' gadget' (GadgetName gadgetName) gen ["--generate-buttons", absWires]
@@ -2723,7 +2728,9 @@ quoteArg value =
 junctionArgument :: FilePath -> String -> String
 junctionArgument wiresRoot argument =
   case words argument of
-    option : ".." : rest -> unwords (option : quoteArg wiresRoot : rest)
+    option : root : rest
+      | root == ".." || (option `elem` ["--build", "install-package", "--test"] && isAbsolute root) ->
+          unwords (option : quoteArg wiresRoot : rest)
     _ -> argument
 
 writeOnepushEndpoints :: FilePath -> String -> FilePath -> IO ()

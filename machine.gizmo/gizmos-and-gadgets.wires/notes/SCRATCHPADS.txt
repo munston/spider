@@ -20,8 +20,8 @@ The rule
 Work in a scratchpad. Never edit the live collection tree.
 
 A scratchpad is a persistent git worktree checked out on the agent's own lane,
-under .forks/scratchpads/<gizmo>/<gadget>/<agent>. Because the work sits on a
-branch, when amalgamation moves the accepted target underneath it the diff is
+in the short sibling .pads store. Because the work sits on a branch, when
+amalgamation moves the accepted target underneath it the ordered patch queue is
 captured and replayed rather than lost.
 
 Landing enforces the productive end of that rule, not only the destructive end.
@@ -41,7 +41,15 @@ Commands
       protect.
 
   scratchpad-list
-      Every open scratchpad, its lane, and whether it holds uncommitted work.
+      Every open scratchpad, its lane, and whether it holds a current replay.
+
+  scratchpad-enqueue <gizmo> <gadget> <agent> [--message <text>]
+      Checkpoint the current top patch without submitting it. The checkpoint is
+      pushed to the agent lane and its queue depth is published through Callsign.
+
+  scratchpad-queue <gizmo> <gadget> <agent>
+      Snapshot and publish the current ordered replay queue without changing
+      main.
 
   scratchpad-submit <gizmo> <gadget> <agent> [--message <text>]
       Commit what is in the scratchpad, push the lane, accept the current epoch,
@@ -73,6 +81,26 @@ Visibility
 
 Replay
 ------
+
+The replay is an ordered queue of patches, not one widening aggregate diff.
+Agent checkpoints extend its top. When another agent's amalgamation advances
+main, that accepted diff is entry zero beneath the existing queue. Renewal tests
+and applies each agent patch in order, so a failure identifies one layer and
+does not erase or conflate the layers above it.
+
+Each foundation produces a durable snapshot under
+.forks/scratchpad-queues/<gizmo>_<gadget>_<agent>/<target>. The snapshot contains
+the accepted underlay and the ordered agent patches. Callsign carries the queue
+state on its independent remote branch, so chat or queue coordination cannot
+move main during amalgamation.
+
+Accelerator is the planning stage for parallel replay queues. Each active agent
+cell may declare --queue-position, --queue-after and --replay-steps. Lower queue
+positions and named predecessors are foundations: scratchpad-submit refuses to
+advance a lane until those cells are accepted or skipped. Queue snapshots sent
+through Callsign include the active Accelerator slot, ordering, foundations,
+planned replay steps and blockers, so every lane coordinates against the same
+durable plan while main changes underneath it.
 
   replay-plan
       Classifies refs as replay-needed, no-replay-needed, missing-replay-payload

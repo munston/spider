@@ -47,6 +47,8 @@ main = do
       scenario "first scratchpad submit opens the initial acceptance epoch" scratchpadSubmitInitialEpoch
       scenario "successive JSON receipts stack beneath every current scratchpad replay" scratchpadJsonLanding
       scenario "conflicting underlay preserves the current scratchpad and both patches" scratchpadJsonConflict
+      scenario "Callsign brokers an ordered replay queue over a changing foundation" scratchpadReplayQueue
+      scenario "Accelerator plans replay queue foundations before submission" acceleratorReplayPlanning
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
       scenario "worktree-guard refuses live-tree governed edits without an open scratchpad" worktreeGuardRequiresScratchpad
       scenario "worktree-guard refuses unreachable committed content" unreachableCommittedContent
@@ -66,6 +68,18 @@ scenario title body = do
     RW.putStrLnErr (show e)
     exitFailure
   RW.putStrLn "PASS"
+
+acceleratorReplayPlanning :: IO ()
+acceleratorReplayPlanning = do
+  let ed = Accelerator.emptyCell {Accelerator.cellQueuePosition = 1, Accelerator.cellReplaySteps = ["implementation", "verification"]}
+      edd = Accelerator.emptyCell {Accelerator.cellQueuePosition = 2, Accelerator.cellQueueAfter = ["ed"]}
+      slot = (Accelerator.emptySlot 1 []) {Accelerator.slotAgents = [("ed", ed), ("edd", edd)]}
+  assertEqual "ordered predecessor" ["ed"] (Accelerator.plannedPredecessors slot "edd")
+  assertEqual "open predecessor blocks submission" ["ed"] (Accelerator.queuePredecessorBlockers slot "edd")
+  assertEqual "valid queue plan" [] (Accelerator.queuePlanIssues slot)
+  let acceptedEd = ed {Accelerator.cellAccepted = Accelerator.JObject [("status", Accelerator.JString "accepted")]}
+      readySlot = slot {Accelerator.slotAgents = [("ed", acceptedEd), ("edd", edd)]}
+  assertEqual "accepted foundation unblocks replay" [] (Accelerator.queuePredecessorBlockers readySlot "edd")
 
 withSandbox :: String -> [(FilePath, String)] -> (Sandbox -> IO a) -> IO a
 withSandbox name seed body = bracket (createSandbox name seed) cleanup body
@@ -797,10 +811,42 @@ scratchpadJsonConflict = withSandbox "scratchpad-json-conflict" [("shared.txt", 
   underlays <- filter ((== ".patch") . takeExtension) <$> listDirectory underlayDir
   assertEqual "accepted underlay patch is provided for reconciliation" "True" (show (not (null underlays)))
 
+scratchpadReplayQueue :: IO ()
+scratchpadReplayQueue = withSandbox "scratchpad-replay-queue" [] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  foundation <- rev sb "origin/main"
+  writeText (scratchpadIn sb "ed") "queued/first.txt" "first\n"
+  ops_ sb ["forks", "scratchpad-enqueue", "sbx", "core", "ed", "--message", "queue first"]
+  assertEqual "enqueue does not move main" foundation =<< rev sb "origin/main"
+  writeText (scratchpadIn sb "ed") "queued/second.txt" "second\n"
+  ops_ sb ["forks", "scratchpad-enqueue", "sbx", "core", "ed", "--message", "queue second"]
+  assertEqual "second enqueue still does not move main" foundation =<< rev sb "origin/main"
+  git_ (sbClone sb) ["fetch", "-q", "origin"]
+  callsignRef <- git (sbClone sb) ["rev-parse", "--verify", "origin/callsign"]
+  when (null callsignRef) (fail "replay queue was not published on the Callsign branch")
+  let incoming = sbBase sb </> "underlay.json"
+  RW.writeFileTextAs incoming "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"edd\",\"title\":\"new foundation\",\"files\":[{\"op\":\"upsert\",\"path\":\"accepted/foundation.txt\",\"content\":\"underlay\\n\"}]}\n"
+  ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "edd", incoming]
+  assertEqual "accepted foundation reaches main" "underlay\n" =<< showFile sb "origin/main" "accepted/foundation.txt"
+  assertEqual "first queued patch remains above foundation" "first\n" =<< readText (scratchpadIn sb "ed") "queued/first.txt"
+  assertEqual "second queued patch remains above foundation" "second\n" =<< readText (scratchpadIn sb "ed") "queued/second.txt"
+  assertEqual "accepted foundation is installed beneath queue" "underlay\n" =<< readText (scratchpadIn sb "ed") "accepted/foundation.txt"
+  assertEqual "queued first is not swept into main" "" =<< showFile sb "origin/main" "queued/first.txt"
+  assertEqual "queued second is not swept into main" "" =<< showFile sb "origin/main" "queued/second.txt"
+  base <- trim <$> readText (sbClone sb) (".forks" </> "scratchpad-bases" </> "sbx_core_ed.base")
+  let snapshot = sbClone sb </> ".forks" </> "scratchpad-queues" </> "sbx_core_ed" </> base
+  assertAtLeastThreePatches "queue snapshot keeps underlay plus two ordered replay patches" snapshot
+
 assertAtLeastTwoPatches :: String -> FilePath -> IO ()
 assertAtLeastTwoPatches label dir = do
   patches <- filter ((== ".patch") . takeExtension) <$> listDirectory dir
   assertEqual label "True" (show (length patches >= 2))
+
+assertAtLeastThreePatches :: String -> FilePath -> IO ()
+assertAtLeastThreePatches label dir = do
+  patches <- filter ((== ".patch") . takeExtension) <$> listDirectory dir
+  assertEqual label "True" (show (length patches >= 3))
 
 scratchpadIn :: Sandbox -> String -> FilePath
 scratchpadIn sb agent =

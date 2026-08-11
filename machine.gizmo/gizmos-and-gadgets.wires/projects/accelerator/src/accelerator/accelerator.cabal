@@ -12,6 +12,7 @@ library
   exposed-modules:
       Accelerator
     , Accelerator.DexterPlan
+    , Accelerator.Gearbox
     , Accelerator.Runtime
   other-modules:      Paths_accelerator
   autogen-modules:    Paths_accelerator

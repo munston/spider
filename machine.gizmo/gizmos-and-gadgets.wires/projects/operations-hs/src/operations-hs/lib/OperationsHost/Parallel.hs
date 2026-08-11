@@ -16,10 +16,9 @@
 -- else's. The answers go onto the callsign channel, where the other agents are
 -- already listening, and into the landing result the browser uploads.
 --
--- It reports rather than refuses. Forks is explicitly designed to let any agent
--- overwrite and to reconcile by replay, so blocking a landing here would fight
--- that design. Making the collision loud and immediate is what the plan asks
--- for; deciding what to do about it stays with the agents.
+-- Path ownership reports rather than refuses. Replay ordering is different:
+-- an explicit Accelerator predecessor is a foundation, so submission must wait
+-- until that predecessor is accepted or skipped.
 module OperationsHost.Parallel where
 
 import qualified Accelerator
@@ -41,6 +40,11 @@ data PlanView = PlanView
     planSlot :: Int,
     planObjective :: String,
     planOwnPaths :: [String],
+    planQueuePosition :: Int,
+    planQueueAfter :: [String],
+    planReplaySteps :: [String],
+    planQueueBlockers :: [String],
+    planQueueIssues :: [String],
     planTrespasses :: [Trespass],
     planCollisions :: [(String, [String])]
   }
@@ -112,6 +116,11 @@ landingViews gizmo gadget agent touched = do
                           planSlot = Accelerator.slotIndex slot,
                           planObjective = Accelerator.slotObjective slot,
                           planOwnPaths = ownedBy slot agent,
+                          planQueuePosition = maybe 0 Accelerator.cellQueuePosition (lookup agent (Accelerator.slotAgents slot)),
+                          planQueueAfter = Accelerator.plannedPredecessors slot agent,
+                          planReplaySteps = maybe [] Accelerator.cellReplaySteps (lookup agent (Accelerator.slotAgents slot)),
+                          planQueueBlockers = Accelerator.queuePredecessorBlockers slot agent,
+                          planQueueIssues = Accelerator.queuePlanIssues slot,
                           planTrespasses = trespassesFor slot agent touched,
                           planCollisions = Accelerator.detectPathCollisions slot
                         }
@@ -177,11 +186,36 @@ announcement agent gizmo gadget view =
                ]
          )
 
+-- | Accelerator context attached to every Callsign replay-queue update.
+queueAnnouncement :: PlanView -> String
+queueAnnouncement view =
+  intercalate "\n" $
+    [ "accelerator: " ++ planName view ++ " slot " ++ show (planSlot view),
+      "planned queue position: " ++ if planQueuePosition view <= 0 then "unplanned" else show (planQueuePosition view),
+      "planned foundations: " ++ if null (planQueueAfter view) then "none" else intercalate ", " (planQueueAfter view),
+      "planned replay steps: " ++ if null (planReplaySteps view) then "none" else intercalate ", " (planReplaySteps view)
+    ]
+      ++ ["waiting for: " ++ intercalate ", " (planQueueBlockers view) | not (null (planQueueBlockers view))]
+      ++ ["queue-plan issue: " ++ issue | issue <- planQueueIssues view]
+
+submissionBlockers :: [PlanView] -> [String]
+submissionBlockers views =
+  concat
+    [ [ planName view ++ " slot " ++ show (planSlot view) ++ " waits for " ++ predecessor
+        | predecessor <- planQueueBlockers view
+      ]
+        ++ [planName view ++ " slot " ++ show (planSlot view) ++ ": " ++ issue | issue <- planQueueIssues view]
+      | view <- views
+    ]
+
 -- | Lines for the landing result, so the same warning reaches llambda.
 diagnostics :: PlanView -> [String]
 diagnostics view =
   [ "plan: " ++ planName view ++ " slot " ++ show (planSlot view) ++ " " ++ planObjective view
   ]
+    ++ ["queue: position " ++ show (planQueuePosition view) ++ " after " ++ intercalate ", " (planQueueAfter view)]
+    ++ ["queue blocker: " ++ blocker | blocker <- planQueueBlockers view]
+    ++ ["queue-plan issue: " ++ issue | issue <- planQueueIssues view]
     ++ [ "trespass: " ++ trespassPath t ++ " owned by " ++ intercalate ", " (trespassOwners t)
          | t <- planTrespasses view
        ]

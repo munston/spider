@@ -20,15 +20,18 @@ data GearboxMaturity = GearboxMaturity
   }
 
 gearFloor :: Int
-gearFloor = 6
+gearFloor = 9
 
 governanceGears :: [Gear]
 governanceGears =
-  [ Gear "lifecycle" "lib/OperationsHost.hs" ["survivingGuardRefs", "refreshPatchDeletions", "landingViews", "renewOpenScratchpads", "saveScratchpadUnderlay"],
-    Gear "parallel" "lib/OperationsHost/Parallel.hs" ["landingViews", "workflowCandidates", "trespassesFor"],
+  [ Gear "lifecycle" "lib/OperationsHost.hs" ["survivingGuardRefs", "refreshPatchDeletions", "landingViews", "renewOpenScratchpads", "captureReplayQueue", "publishReplayQueue", "Parallel.submissionBlockers"],
+    Gear "parallel" "lib/OperationsHost/Parallel.hs" ["landingViews", "workflowCandidates", "trespassesFor", "planQueueBlockers", "submissionBlockers"],
+    Gear "queue" "lib/OperationsHost/ReplayQueue.hs" ["LS_SCRATCHPAD_REPLAY_QUEUE_V1", "accepted-underlay", "writeSnapshot"],
+    Gear "callsign" "lib/OperationsHost/Callsign.hs" ["queueAnnouncement", "own remote branch", "replay-queue coordination"],
     Gear "refs" "lib/OperationsHost/Base.hs" ["targetRef", "gadgetAgentBranch", "mainRef"],
-    Gear "contract" "test/Spec.hs" ["unreachable committed content", "explicit patch deletion", "all active workflow names", "misspelled ownership option", "second scratchpad open is rejected", "successive JSON receipts stack beneath every current scratchpad replay", "conflicting underlay preserves the current scratchpad"],
-    Gear "accelerator-options" "../../../accelerator/src/accelerator/lib/Accelerator.hs" ["requireOptions", "unknown accelerator option", "cog-option-refusal"],
+    Gear "contract" "test/Spec.hs" ["unreachable committed content", "explicit patch deletion", "all active workflow names", "misspelled ownership option", "second scratchpad open is rejected", "successive JSON receipts stack beneath every current scratchpad replay", "conflicting underlay preserves the current scratchpad", "Callsign brokers an ordered replay queue", "Accelerator plans replay queue foundations"],
+    Gear "accelerator-options" "../../../accelerator/src/accelerator/lib/Accelerator.hs" ["requireOptions", "unknown accelerator option", "cog-option-refusal", "queuePredecessorBlockers", "queuePlanIssues"],
+    Gear "accelerator-gearbox" "../../../accelerator/src/accelerator/lib/Accelerator/Gearbox.hs" ["accelerator-replay-gearbox", "lane-lifecycle", "mutationDetected"],
     Gear "gearbox" "lib/OperationsHost/Gearbox.hs" ["decisionClosureFailures", "mutationDetected", "GOV-GEARBOX-MATURITY"]
   ]
 
@@ -59,6 +62,10 @@ coherenceFailures texts =
     ++ mutual "lifecycle" "parallel" "landingViews" texts
     ++ mutual "lifecycle" "refs" "targetRef" texts
     ++ mutual "lifecycle" "refs" "gadgetAgentBranch" texts
+    ++ mutual "lifecycle" "queue" "captureReplayQueue" texts
+    ++ mutual "lifecycle" "callsign" "publishReplayQueue" texts
+    ++ mutual "lifecycle" "parallel" "submissionBlockers" texts
+    ++ mutual "parallel" "accelerator-options" "queuePredecessorBlockers" texts
 
 -- LLAMBDA-DESIGN:GOV-GEARBOX-MATURITY
 decisionClosureFailures :: [(Gear, String)] -> [String]
