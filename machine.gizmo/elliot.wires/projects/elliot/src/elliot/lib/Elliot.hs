@@ -164,7 +164,7 @@ routeOptouts =
     RouteOptout { routeOptoutOption = "land", routeOptoutReason = "governed landing; pushes to the origin, promotes, and copies over the live tree, so it must not be exercised with placeholder args" },
     RouteOptout { routeOptoutOption = "crash", routeOptoutReason = "governed lane landing; pushes to the origin and copies over the live tree, so it must not be exercised with placeholder args" },
     RouteOptout { routeOptoutOption = "ship", routeOptoutReason = "lifecycle op; stages the whole collection and cleans every gadget in the copy" },
-    RouteOptout { routeOptoutOption = "safety-advance", routeOptoutReason = "records fingerprint stamp only; waives the source-change guard and builds nothing" }
+    RouteOptout { routeOptoutOption = "safety-advance", routeOptoutReason = "records fingerprint stamp then lands all live-tree drift via forks scratchpads" }
   ]
 
 -- Gate invocations: CLI uses runRuntime (exit on failure); REPL uses runRuntimeCapture.
@@ -435,11 +435,13 @@ dispatch _ "crash" _ =
   pure "usage: elliot crash <gizmo> <gadget> <agent> <patch.json> [--profile <profile>]\n"
 dispatch config "ship" args =
   ship [] (gizmosRoot config) (listToMaybe args)
--- Only waives the guard that source may change solely through patch submission
--- or an Elliot editing command; it records the fingerprint stamp and builds
--- nothing, leaving a normal buttons build to rebuild only what changed.
-dispatch config "safety-advance" [] =
-  advanceCodebaseSafety runRuntime config
+-- Accept everything: record the fingerprint stamp that waives the
+-- source-change guard, then capture all governed live-tree drift into the
+-- agent's scratchpads and land it, gadget by gadget. Builds nothing.
+dispatch config "safety-advance" [] = do
+  stamped <- advanceCodebaseSafety runRuntime config
+  accepted <- acceptDrift runRuntime config
+  pure (stamped ++ accepted)
 dispatch _ "safety-advance" _ = pure "usage: elliot safety-advance\n"
 dispatch config "submit" [jsonFile] =
   requireRepo config >>= \repo -> submit config repo jsonFile
@@ -1184,6 +1186,20 @@ advanceCodebaseSafety runner config =
       gizmosRoot config
     ]
 
+-- | Land every governed live-tree edit through the forks scratchpad route.
+acceptDrift :: Runner -> Config -> IO String
+acceptDrift runner config =
+  runner
+    config
+    [ "run-program-in",
+      cfgAuthority config,
+      cfgConsumer config,
+      "operations-hs",
+      gizmosRoot config,
+      "drift-accept",
+      cfgAgent config
+    ]
+
 workspaceParent :: Config -> FilePath
 workspaceParent config = takeDirectory (gizmosRoot config)
 
@@ -1713,7 +1729,7 @@ replHelp =
       "  ship [outdir]          stage, clean and archive the collection as source only",
       "  land <gizmo> <gadget> <agent> <patch.json> [--profile p]   governed landing",
       "  crash <gizmo> <gadget> <agent> <patch.json> [--profile p]  land onto one lane only",
-      "  safety-advance         record the .hs fingerprint stamp only (waive source-change guard)",
+      "  safety-advance         record the waiver stamp, then land all live-tree drift",
       "forks (repo/gizmo/gadget/agent from elliot.config unless noted):",
       "  submit <json-file>     land LS_FORK_JSON_PATCH_V1 via gadget-land-json-file",
       "  submit-paste           paste multiline JSON; end with a lone '.' or 'EOF'",
