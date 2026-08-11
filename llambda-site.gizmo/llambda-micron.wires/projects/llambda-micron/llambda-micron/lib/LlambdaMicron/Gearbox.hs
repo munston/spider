@@ -37,9 +37,9 @@ inspect = do
 
 canonicalGears :: FilePath -> [Gear]
 canonicalGears root =
-  [ Gear "micron" (root </> "llambda-site.gizmo/llambda-micron.wires/projects/llambda-micron/llambda-micron/lib/LlambdaMicron.hs") ["OperationsHost.gadgetLand", "GizmoRuntime.dispatch", "landed and built", "llambda-micron.exe"],
+  [ Gear "micron" (root </> "llambda-site.gizmo/llambda-micron.wires/projects/llambda-micron/llambda-micron/lib/LlambdaMicron.hs") ["OperationsHost.scratchpadLandJsonFile", "GizmoRuntime.dispatch", "landed and built", "llambda-micron.exe"],
     Gear "connector" (root </> "llambda-site.gizmo/aws-host.wires/projects/aws-host/local-connector/app/Landing.hs") ["landed and built", "landed, promoted, and synchronized:", "build_ok"],
-    Gear "governance" (root </> "machine.gizmo/gizmos-and-gadgets.wires/projects/operations-hs/src/operations-hs/lib/OperationsHost.hs") ["gadgetLand", "gadgetPromote", "worktreeGuardCli"],
+    Gear "governance" (root </> "machine.gizmo/gizmos-and-gadgets.wires/projects/operations-hs/src/operations-hs/lib/OperationsHost.hs") ["scratchpadLandJsonFile", "scratchpadSubmit", "gadgetPromote", "worktreeGuardCli"],
     Gear "runtime" (root </> "machine.gizmo/gizmos-and-gadgets.wires/projects/gizmo-runtime/src/gizmo-runtime/lib/GizmoRuntime.hs") ["gadget-onepush", "createGizmosRoot", "llambda-micron.exe"],
     Gear "shipping" (root </> "machine.gizmo/elliot.wires/projects/elliot/src/elliot/lib/Elliot/Ship.hs") ["GizmoRuntime.cleanGadget", "tar", "shipStaged"],
     Gear "cog" (root </> "llambda-site.gizmo/llambda-micron.wires/projects/llambda-micron/llambda-micron/lib/LlambdaMicron/Cog.hs") ["cog-micron-command-surface", "cog-micron-build-dispatch", "cog-micron-gearbox"],
@@ -59,7 +59,7 @@ failures texts =
       not (token `isInfixOf` text)
   ]
     ++ mutual "micron" "connector" "landed and built" texts
-    ++ mutual "micron" "governance" "gadgetLand" texts
+    ++ mutual "micron" "governance" "scratchpadLandJsonFile" texts
     ++ mutual "micron" "runtime" "gadget-onepush" texts
     ++ mutual "micron" "runtime" "llambda-micron.exe" texts
 

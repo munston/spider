@@ -25,7 +25,6 @@ import qualified Elliot.Ship as Ship
 import qualified GizmoRuntime
 import qualified LlambdaMicron.Cog as Cog
 import qualified OperationsHost
-import qualified OperationsHost.Parallel as Parallel
 import System.Directory
 import System.Environment
 import System.FilePath
@@ -58,7 +57,7 @@ routeOptouts =
   [ RouteOptout {routeOptoutOption = "ship", routeOptoutReason = "stages and archives a real collection"},
     RouteOptout {routeOptoutOption = "land", routeOptoutReason = "mutates the governed origin and live tree"},
     RouteOptout {routeOptoutOption = "crash", routeOptoutReason = "mutates a governed lane and live tree"},
-    RouteOptout {routeOptoutOption = "receive", routeOptoutReason = "selects the governed land or crash composite and mutates its target"},
+    RouteOptout {routeOptoutOption = "receive", routeOptoutReason = "applies and submits through the named lane's governed scratchpad"},
     RouteOptout {routeOptoutOption = "safety-advance", routeOptoutReason = "records the live collection safety stamp"}
   ]
 
@@ -108,18 +107,17 @@ dispatch chosen ("safety-advance" : _) = do
   Wires.go "--codebase-safety-advance" [root]
 dispatch _ (command : _) = pure (unknown command)
 
--- | Select the governed landing composite for a received patch.
+-- | Receive through the conventional persistent scratchpad route.
 --
--- Active Accelerator views mean other lanes are working in parallel, so the
--- patch takes the full acceptance, amalgamation and promotion route. Without
--- an active workflow it crashes onto the named lane and builds that lane.
+-- Whether another lane happens to be active is not a permission boundary. A
+-- downloaded patch is always opened or applied in the named lane's clean
+-- scratchpad, then submitted through renewal, amalgamation and promotion.
 receiveLanding :: Maybe FilePath -> String -> String -> String -> FilePath -> [String] -> IO String
-receiveLanding chosen gizmo gadget agent patch rest = do
+receiveLanding chosen gizmo gadget agent patch _rest = do
   root <- resolveCollection chosen
-  views <- withCurrentDirectory root (Parallel.landingViews gizmo gadget agent [])
-  if null views
-    then landing OperationsHost.gadgetCrash (Just root) gizmo gadget agent patch rest
-    else landing OperationsHost.gadgetLand (Just root) gizmo gadget agent patch rest
+  absolutePatch <- makeAbsolute patch
+  withCurrentDirectory root (OperationsHost.scratchpadLandJsonFile gizmo gadget agent absolutePatch)
+  buildLanded root gizmo gadget
 
 -- | Pull @--collection-root PATH@ out of the argument list.
 --
@@ -262,7 +260,7 @@ usage =
       "  ship [outdir]          stage, clean and archive the collection as source only",
       "  land <gizmo> <gadget> <agent> <patch.json> [--profile p]   governed landing",
       "  crash <gizmo> <gadget> <agent> <patch.json> [--profile p]  land onto one lane only",
-      "  receive <gizmo> <gadget> <agent> <patch.json> [--profile p] land if parallel; crash otherwise",
+      "  receive <gizmo> <gadget> <agent> <patch.json> [--profile p] submit through a clean scratchpad",
       "  safety-advance         record the .hs fingerprint stamp",
       "",
       "  --collection-root P    operate on the collection at P, rather than the one",
