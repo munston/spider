@@ -24,10 +24,10 @@ gearFloor = 6
 
 governanceGears :: [Gear]
 governanceGears =
-  [ Gear "lifecycle" "lib/OperationsHost.hs" ["survivingGuardRefs", "refreshPatchDeletions", "landingViews"],
+  [ Gear "lifecycle" "lib/OperationsHost.hs" ["survivingGuardRefs", "refreshPatchDeletions", "landingViews", "renewOpenScratchpads", "saveScratchpadUnderlay"],
     Gear "parallel" "lib/OperationsHost/Parallel.hs" ["landingViews", "workflowCandidates", "trespassesFor"],
     Gear "refs" "lib/OperationsHost/Base.hs" ["targetRef", "gadgetAgentBranch", "mainRef"],
-    Gear "contract" "test/Spec.hs" ["unreachable committed content", "explicit patch deletion", "all active workflow names", "misspelled ownership option", "second scratchpad open is rejected"],
+    Gear "contract" "test/Spec.hs" ["unreachable committed content", "explicit patch deletion", "all active workflow names", "misspelled ownership option", "second scratchpad open is rejected", "successive JSON receipts stack beneath every current scratchpad replay", "conflicting underlay preserves the current scratchpad"],
     Gear "accelerator-options" "../../../accelerator/src/accelerator/lib/Accelerator.hs" ["requireOptions", "unknown accelerator option", "cog-option-refusal"],
     Gear "gearbox" "lib/OperationsHost/Gearbox.hs" ["decisionClosureFailures", "mutationDetected", "GOV-GEARBOX-MATURITY"]
   ]

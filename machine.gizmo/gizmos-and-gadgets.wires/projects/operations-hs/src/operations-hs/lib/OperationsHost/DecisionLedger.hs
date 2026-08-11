@@ -15,6 +15,7 @@ decisions =
     Decision "GOV-ACTIVE-WORKFLOWS" "OperationsHost.Parallel.landingViews" "cog-governance-workflows" ["lifecycle", "parallel", "contract"],
     Decision "GOV-STRICT-OPTIONS" "Accelerator.requireOptions" "cog-option-refusal" ["accelerator-options", "contract"],
     Decision "GOV-SCRATCHPAD-EXCLUSIVE" "OperationsHost.refuseExistingScratchpad" "cog-scratchpad-exclusive" ["lifecycle", "contract"],
+    Decision "GOV-SCRATCHPAD-UNDERLAY" "OperationsHost.renewOpenScratchpads" "cog-governance-gearbox" ["lifecycle", "contract"],
     Decision "GOV-GEARBOX-MATURITY" "OperationsHost.Gearbox" "cog-governance-gearbox" ["lifecycle", "parallel", "refs", "contract", "accelerator-options", "gearbox"]
   ]
 

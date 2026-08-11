@@ -539,12 +539,14 @@ gadgetLandJsonFile gizmo gadget agent file = do
   git_ root ["fetch", "-q", "--prune", "origin"]
   RW.putStrLn ("gadget-land-json-file: ok lane=" ++ laneBranch)
 
--- | Receive a JSON patch through the same persistent scratchpad route used by
--- an interactive agent. Unlike 'gadgetLandJsonFile', this is a complete
--- governed landing: apply in the scratchpad, submit the lane, amalgamate, and
--- promote. A pre-existing scratchpad is reusable only when it is clean; this
--- prevents an unattended connector receipt from absorbing somebody else's
--- staged, unstaged, or untracked work.
+-- | Land a received JSON patch underneath the current scratchpad replay.
+--
+-- The downloaded patch belongs on main, while anything already in the pad is
+-- the agent's current replay and must stay above it. Applying the JSON directly
+-- in the pad would reverse that order and submitting would accidentally sweep
+-- the current replay into the receipt. Instead the pad is first brought onto
+-- the current accepted base, the JSON is landed on the named lane, and normal
+-- amalgamation distributes that accepted underlay to every open scratchpad.
 scratchpadLandJsonFile :: String -> String -> String -> FilePath -> IO ()
 scratchpadLandJsonFile gizmo gadget agent file = do
   root <- getCurrentDirectory
@@ -563,26 +565,25 @@ scratchpadLandJsonFile gizmo gadget agent file = do
     _ -> pure ()
   open <- scratchpadIsOpen root gizmo gadget agentName
   if open
-    then RW.putStrLn ("scratchpad-land-json-file: found scratchpad for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agentName)
+    then RW.putStrLn ("scratchpad-land-json-file: preserving current replay in " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agentName)
     else do
       RW.putStrLn ("scratchpad-land-json-file: opening scratchpad for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agentName)
       scratchpadOpen gizmo gadget agentName
-  path <- activeScratchpadPath root gizmo gadget agentName
-  dirty <- git path ["status", "--porcelain", "-uall"]
-  unless (null (trimWhitespace dirty)) $
-    fail
-      ( "scratchpad-land-json-file: scratchpad is not clean; refusing to mix an incoming patch with existing work: "
-          ++ path
-          ++ "\n"
-          ++ dirty
-      )
-  RW.putStrLn ("scratchpad-land-json-file: applying " ++ file)
-  applyPayload path payload
-  changed <- git path ["status", "--porcelain", "-uall"]
-  when (null (trimWhitespace changed)) (fail "JSON patch produced no file changes")
-  RW.putStrLn ("scratchpad-land-json-file: applied " ++ show (length (lines changed)) ++ " path(s); submitting")
-  scratchpadSubmit gizmo gadget agentName ["--message", "Import " ++ agentName ++ " JSON submission"]
-  RW.putStrLn ("scratchpad-land-json-file: complete; promoted " ++ gizmo ++ "/" ++ gadget)
+  expectedMain <- requireMainAtLatestAmalgamation root gizmo gadget
+  renewScratchpadOnto gizmo gadget agentName (targetRef gizmo gadget)
+  forceAlign root (gadgetAgentBranch gizmo gadget agentName) (targetRef gizmo gadget)
+  RW.putStrLn ("scratchpad-land-json-file: landing accepted underlay " ++ file)
+  gadgetLandJsonFile gizmo gadget agentName file
+  requireUnchangedSubmissionBase root gizmo gadget expectedMain
+  epochOpen <- gadgetAcceptanceEpochOpen root gizmo gadget
+  if epochOpen
+    then gadgetAcceptEpoch gizmo gadget agentName
+    else RW.putStrLn "scratchpad-land-json-file: no acceptance epoch yet; first amalgamation will open it"
+  requireMainCommit root expectedMain
+  amalgamateGadget ["--agents", agentName, "--apply"] gizmo gadget
+  requireMainCommit root expectedMain
+  gadgetPromote gizmo gadget
+  RW.putStrLn ("scratchpad-land-json-file: complete; accepted underlay promoted and current replays retained")
 
 gadgetAcceptEpoch :: String -> String -> String -> IO ()
 gadgetAcceptEpoch gizmo gadget agent = do
@@ -1085,10 +1086,10 @@ renewScratchpadOnto :: String -> String -> String -> String -> IO ()
 renewScratchpadOnto gizmo gadget agent laneRef = do
   root <- getCurrentDirectory
   path <- activeScratchpadPath root gizmo gadget agent
-  let lane = laneRef
   present <- doesDirectoryExist path
   unless present (fail ("no scratchpad open for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agent ++ ": " ++ path))
   git_ root ["fetch", "-q", "--prune", "origin"]
+  targetCommit <- commitOf root laneRef
   -- The replay is everything the scratchpad holds beyond the point at which it
   -- last agreed with the accepted line.
   recorded <- readScratchpadBase root gizmo gadget agent
@@ -1101,61 +1102,55 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
   -- gitRaw, not git: a patch must keep its trailing newline, and the trimming
   -- helper strips it, which makes git reject the result as corrupt at EOF.
   replay <- normalizeLf <$> gitRaw path ["diff", "--binary", base]
+  underlay <- normalizeLf <$> gitRaw root ["diff", "--binary", base, targetCommit]
+  unless (null (trimWhitespace underlay)) $
+    saveScratchpadUnderlay root gizmo gadget agent base targetCommit underlay
   if null (trimWhitespace replay)
     then do
-      git_ path ["checkout", "-q", "--detach", laneRef]
-      rebasedEmpty <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
-      recordScratchpadBase root gizmo gadget agent rebasedEmpty
-      RW.putStrLn ("scratchpad-renew: nothing to replay; moved onto " ++ lane)
+      git_ path ["checkout", "-q", "--detach", "-f", targetCommit]
+      recordScratchpadBase root gizmo gadget agent targetCommit
+      RW.putStrLn ("scratchpad-renew: accepted underlay installed; no current replay to restack")
     else do
-      -- Save first. Everything after this discards the working copy of the
-      -- replay, and if the naive landing fails the saved patch is the only
-      -- record of it.
+      -- Save the current replay before testing the new underlay. On conflict
+      -- the real pad remains present as the primary copy and this patch is the
+      -- portable reconciliation copy.
       saveScratchpadReplay root gizmo gadget agent replay
-      -- Land on a pristine lane. A checkout alone carries staged and untracked
-      -- files across, so the replay's own content would still be present and
-      -- the patch would fail to apply against itself.
-      git_ path ["checkout", "-q", "--detach", laneRef]
-      git_ path ["reset", "-q", "--hard", laneRef]
-      git_ path ["clean", "-qfd"]
-      applied <- tryGitApply path replay
+      -- Prove the stack away from the real pad. A failed apply must not replace
+      -- the agent's working copy with the new lane; both layers remain
+      -- available for reconciliation in place and as saved patch artefacts.
+      git_ root ["worktree", "prune"]
+      check <- worktree root ("scratchpad-stacks" </> gizmo ++ "-" ++ gadget ++ "-" ++ agent) targetCommit
+      applied <- tryGitApply check replay
       if applied
         then do
-          -- The scratchpad now sits on the new base, so that is what its next
-          -- replay must be measured from.
-          rebased <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
-          recordScratchpadBase root gizmo gadget agent rebased
-          RW.putStrLn ("scratchpad-renew: replay applied on top of " ++ lane)
+          removeWorktree root check
+          git_ path ["checkout", "-q", "--detach", "-f", targetCommit]
+          git_ path ["clean", "-qfd"]
+          appliedForReal <- tryGitApply path replay
+          unless appliedForReal (fail "scratchpad-renew: proven replay unexpectedly failed in the real scratchpad")
+          recordScratchpadBase root gizmo gadget agent targetCommit
+          RW.putStrLn ("scratchpad-renew: accepted underlay installed beneath current replay")
         else do
           -- A replay the target already contains fails to apply forward but
           -- reverses cleanly. That is a no-op, not a conflict: reporting it as
           -- manual reconciliation handed agents a redundant preserved patch for
           -- work that was already landed.
-          contained <- gitApplyWith ["apply", "--check", "--reverse", "--ignore-whitespace", "--binary", "-"] path replay
+          git_ check ["reset", "-q", "--hard", targetCommit]
+          git_ check ["clean", "-qfd"]
+          contained <- gitApplyWith ["apply", "--check", "--reverse", "--ignore-whitespace", "--binary", "-"] check replay
+          removeWorktree root check
           if contained
             then do
-              rebased <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
-              recordScratchpadBase root gizmo gadget agent rebased
-              RW.putStrLn ("scratchpad-renew: replay already contained in " ++ lane ++ "; nothing to do")
+              git_ path ["checkout", "-q", "--detach", "-f", targetCommit]
+              git_ path ["clean", "-qfd"]
+              recordScratchpadBase root gizmo gadget agent targetCommit
+              RW.putStrLn ("scratchpad-renew: current replay already contained in accepted underlay")
             else do
-              -- Record the base even though the replay failed. The checkout, reset
-              -- and clean above have already moved the scratchpad onto the lane, so
-              -- leaving the old base recorded would make HEAD and the base disagree
-              -- permanently. The next replay would then be measured from a commit
-              -- the scratchpad left long ago and would carry every change landed in
-              -- between -- other agents' work included -- back onto a target that
-              -- already has it, which cannot apply. One failure would guarantee the
-              -- next, with a wider patch each time. Recording here keeps the failure
-              -- to the single replay that actually failed.
-              rebased <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
-              recordScratchpadBase root gizmo gadget agent rebased
-              RW.putStrLn ("scratchpad-renew: replay did NOT apply on top of " ++ lane)
-              RW.putStrLn ("  preserved: " ++ scratchpadReplayPath root gizmo gadget agent)
-              -- The clean above emptied the scratchpad, so there is nothing in it to
-              -- reconcile against. Say where the work actually is.
-              RW.putStrLn "  the scratchpad now holds the lane, not your work"
-              RW.putStrLn "  apply the preserved patch here, or recover it from the lane, then submit"
-              fail "scratchpad-renew: manual reconciliation required"
+              RW.putStrLn ("scratchpad-renew: accepted underlay could not be stacked automatically")
+              RW.putStrLn ("  scratchpad content retained: " ++ path)
+              RW.putStrLn ("  current replay: " ++ scratchpadReplayPath root gizmo gadget agent)
+              RW.putStrLn ("  accepted underlay: " ++ scratchpadUnderlayPatchPath root gizmo gadget agent targetCommit)
+              fail "scratchpad-renew: manual underlay reconciliation required; current work remains in place"
 
 -- | Where a scratchpad's base commit is remembered.
 scratchpadBasePath :: FilePath -> String -> String -> String -> FilePath
@@ -1193,6 +1188,23 @@ saveScratchpadReplay root gizmo gadget agent replay = do
   -- record of that work at precisely the moment it is unrecoverable elsewhere:
   -- a preserved patch that cannot be applied preserves nothing.
   RW.writeFileTextAs target replay
+
+scratchpadUnderlayDir :: FilePath -> String -> String -> String -> FilePath
+scratchpadUnderlayDir root gizmo gadget agent =
+  root </> forksDir </> "scratchpad-underlays" </> (cleanName gizmo ++ "_" ++ cleanName gadget ++ "_" ++ cleanName agent)
+
+scratchpadUnderlayPatchPath :: FilePath -> String -> String -> String -> String -> FilePath
+scratchpadUnderlayPatchPath root gizmo gadget agent targetCommit =
+  scratchpadUnderlayDir root gizmo gadget agent </> targetCommit ++ ".patch"
+
+saveScratchpadUnderlay :: FilePath -> String -> String -> String -> String -> String -> String -> IO ()
+saveScratchpadUnderlay root gizmo gadget agent base targetCommit patch = do
+  let dir = scratchpadUnderlayDir root gizmo gadget agent
+      patchPath = scratchpadUnderlayPatchPath root gizmo gadget agent targetCommit
+      receiptPath = dir </> targetCommit ++ ".txt"
+  createDirectoryIfMissing True dir
+  RW.writeRaw patchPath patch
+  RW.writeFileTextAs receiptPath ("base=" ++ base ++ "\ntarget=" ++ targetCommit ++ "\n")
 
 -- | Submit the work in an agent's scratchpad, all the way to main.
 --
@@ -1384,7 +1396,7 @@ activeScratchpadPath root gizmo gadget agent = do
       pure current
     (False, False) -> pure current
 
--- | Existing scratchpads and whether each has uncommitted work.
+-- | Existing scratchpads and whether each carries a current replay.
 scratchpadList :: IO ()
 scratchpadList = do
   root <- getCurrentDirectory
@@ -1413,12 +1425,12 @@ reportScratchpad :: FilePath -> FilePath -> IO ()
 reportScratchpad root path = do
   status <- git path ["status", "--porcelain", "-uall"] `catch` \(_ :: SomeException) -> pure ""
   branch <- git path ["rev-parse", "--abbrev-ref", "HEAD"] `catch` \(_ :: SomeException) -> pure "?"
-  let dirty = length [row | row <- lines status, not (null (trimWhitespace row))]
+  let replayPaths = length [row | row <- lines status, not (null (trimWhitespace row))]
   RW.putStrLn ("  " ++ makeRelative root path)
   RW.putStrLn ("    lane:      " ++ trimWhitespace branch)
   RW.putStrLn
-    ( "    uncommitted: "
-        ++ (if dirty == 0 then "none" else show dirty ++ " path(s)")
+    ( "    current replay: "
+        ++ (if replayPaths == 0 then "none" else show replayPaths ++ " path(s)")
     )
 
 -- | Accept every governed live-tree edit into governed history, one gadget at
@@ -1935,7 +1947,32 @@ amalgamateGadget argv gizmo gadget = do
     openGadgetAcceptanceEpoch root gizmo gadget (parseAgents roster argv)
     git_ root ["fetch", "-q", "--prune", "origin"]
   forM_ roster $ \agent -> forceAlign root (gadgetAgentBranch gizmo gadget agent) (targetRef gizmo gadget)
+  renewOpenScratchpads gizmo gadget roster
   RW.putStrLn "amalgamate-all complete"
+
+-- | Distribute the newly accepted lane state underneath every open pad.
+--
+-- A conflict in one agent's current replay cannot hold the accepted patch
+-- hostage after integration has already advanced. 'renewScratchpadOnto' leaves
+-- that pad untouched and saves both layers, while the remaining pads continue
+-- to receive and stack the underlay.
+-- LLAMBDA-DESIGN:GOV-SCRATCHPAD-UNDERLAY
+renewOpenScratchpads :: String -> String -> [String] -> IO ()
+renewOpenScratchpads gizmo gadget roster = do
+  root <- getCurrentDirectory
+  failures <- fmap catMaybes $ forM roster $ \agent -> do
+    open <- scratchpadIsOpen root gizmo gadget agent
+    if not open
+      then pure Nothing
+      else do
+        RW.putStrLn ("amalgamate-all: stacking accepted underlay for " ++ agent)
+        result <- try (renewScratchpadOnto gizmo gadget agent ("origin/" ++ gadgetAgentBranch gizmo gadget agent)) :: IO (Either SomeException ())
+        pure $ case result of
+          Right () -> Nothing
+          Left problem -> Just (agent, show problem)
+  unless (null failures) $ do
+    RW.putStrLn ("amalgamate-all: accepted underlay needs manual reconciliation in " ++ show (length failures) ++ " scratchpad(s)")
+    forM_ failures $ \(agent, problem) -> RW.putStrLn ("  " ++ agent ++ ": " ++ problem)
 
 requireAmalgamatePush :: FilePath -> String -> String -> String -> String -> IO ()
 requireAmalgamatePush root gizmo gadget agent laneRef = do

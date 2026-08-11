@@ -45,7 +45,8 @@ main = do
       scenario "scratchpad submit refuses an unpromoted amalgamation" scratchpadSubmitPendingAmalgamation
       scenario "scratchpad submit renews onto current main without replaying twice" scratchpadSubmitFreshReplay
       scenario "first scratchpad submit opens the initial acceptance epoch" scratchpadSubmitInitialEpoch
-      scenario "JSON receipt lands repeatedly through a clean persistent scratchpad" scratchpadJsonLanding
+      scenario "successive JSON receipts stack beneath every current scratchpad replay" scratchpadJsonLanding
+      scenario "conflicting underlay preserves the current scratchpad and both patches" scratchpadJsonConflict
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
       scenario "worktree-guard refuses live-tree governed edits without an open scratchpad" worktreeGuardRequiresScratchpad
       scenario "worktree-guard refuses unreachable committed content" unreachableCommittedContent
@@ -630,6 +631,9 @@ writeText root p text = do
   createDirectoryIfMissing True (takeDirectory target)
   RW.writeFileTextAs target text
 
+readText :: FilePath -> FilePath -> IO String
+readText root p = normalizeLf <$> RW.readFileStrict (root </> p)
+
 assertEqual :: String -> String -> String -> IO ()
 assertEqual label expected actual =
   unless (expected == actual) $
@@ -745,18 +749,55 @@ scratchpadSubmitInitialEpoch = withSandbox "scratchpad-submit-initial" [] $ \sb 
 scratchpadJsonLanding :: IO ()
 scratchpadJsonLanding = withSandbox "scratchpad-json-landing" [] $ \sb -> do
   ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "edd"]
+  writeText (scratchpadIn sb "ed") "current/ed.txt" "ed current\n"
+  writeText (scratchpadIn sb "edd") "current/edd.txt" "edd current\n"
   let first = sbBase sb </> "first.json"
       second = sbBase sb </> "second.json"
   RW.writeFileTextAs first "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"first receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"received/first.txt\",\"content\":\"first\\n\"}]}\n"
   ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", first]
   assertEqual "first connector receipt reaches main" "first\n" =<< showFile sb "origin/main" "received/first.txt"
-  firstStatus <- git (scratchpadIn sb "ed") ["status", "--porcelain", "-uall"]
-  assertEqual "first receipt leaves the persistent scratchpad clean" "" firstStatus
+  assertEqual "ed current replay is not swept into main" "" =<< showFile sb "origin/main" "current/ed.txt"
+  assertEqual "edd current replay is not swept into main" "" =<< showFile sb "origin/main" "current/edd.txt"
+  assertEqual "accepted underlay appears beneath ed current replay" "first\n" =<< readText (scratchpadIn sb "ed") "received/first.txt"
+  assertEqual "accepted underlay appears beneath edd current replay" "first\n" =<< readText (scratchpadIn sb "edd") "received/first.txt"
+  assertEqual "ed current replay survives first underlay" "ed current\n" =<< readText (scratchpadIn sb "ed") "current/ed.txt"
+  assertEqual "edd current replay survives first underlay" "edd current\n" =<< readText (scratchpadIn sb "edd") "current/edd.txt"
   RW.writeFileTextAs second "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"second receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"received/second.txt\",\"content\":\"second\\n\"}]}\n"
   ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", second]
   assertEqual "second connector receipt reaches main" "second\n" =<< showFile sb "origin/main" "received/second.txt"
-  secondStatus <- git (scratchpadIn sb "ed") ["status", "--porcelain", "-uall"]
-  assertEqual "reused scratchpad remains clean" "" secondStatus
+  edStatus <- git (scratchpadIn sb "ed") ["status", "--porcelain", "-uall"]
+  eddStatus <- git (scratchpadIn sb "edd") ["status", "--porcelain", "-uall"]
+  assertContains "ed status names only its current replay" "current/ed.txt" edStatus
+  assertContains "edd status names only its current replay" "current/edd.txt" eddStatus
+  unless (not ("received/" `isInfixOf` edStatus) && not ("received/" `isInfixOf` eddStatus)) $
+    fail "accepted underlays were incorrectly reported as current replay"
+  let edUnderlays = sbClone sb </> ".forks" </> "scratchpad-underlays" </> "sbx_core_ed"
+      eddUnderlays = sbClone sb </> ".forks" </> "scratchpad-underlays" </> "sbx_core_edd"
+  assertAtLeastTwoPatches "ed receives successive underlay patches" edUnderlays
+  assertAtLeastTwoPatches "edd receives successive underlay patches" eddUnderlays
+
+scratchpadJsonConflict :: IO ()
+scratchpadJsonConflict = withSandbox "scratchpad-json-conflict" [("shared.txt", "base\n")] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  writeText (scratchpadIn sb "ed") "shared.txt" "current replay\n"
+  let patch = sbBase sb </> "conflict.json"
+  RW.writeFileTextAs patch "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"conflicting receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"shared.txt\",\"content\":\"accepted underlay\\n\"}]}\n"
+  ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", patch]
+  assertEqual "conflicting accepted underlay still reaches main" "accepted underlay\n" =<< showFile sb "origin/main" "shared.txt"
+  assertEqual "conflicting current replay remains in its real scratchpad" "current replay\n" =<< readText (scratchpadIn sb "ed") "shared.txt"
+  replayExists <- doesFileExist (sbClone sb </> ".forks" </> "scratchpad-replays" </> "sbx_core_ed.patch")
+  assertEqual "current replay patch is provided for reconciliation" "True" (show replayExists)
+  let underlayDir = sbClone sb </> ".forks" </> "scratchpad-underlays" </> "sbx_core_ed"
+  underlays <- filter ((== ".patch") . takeExtension) <$> listDirectory underlayDir
+  assertEqual "accepted underlay patch is provided for reconciliation" "True" (show (not (null underlays)))
+
+assertAtLeastTwoPatches :: String -> FilePath -> IO ()
+assertAtLeastTwoPatches label dir = do
+  patches <- filter ((== ".patch") . takeExtension) <$> listDirectory dir
+  assertEqual label "True" (show (length patches >= 2))
 
 scratchpadIn :: Sandbox -> String -> FilePath
 scratchpadIn sb agent =
