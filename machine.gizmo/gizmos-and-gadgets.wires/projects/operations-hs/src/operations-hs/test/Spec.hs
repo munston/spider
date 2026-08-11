@@ -15,6 +15,7 @@ import ReadWriteAndType.CommandProcessor
 import qualified Data.ByteString as BS
 import qualified OperationsHost
 import qualified OperationsHost.Parallel as Parallel
+import qualified OperationsHost.ScratchpadPath as Scratchpad
 import qualified Accelerator
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
@@ -51,6 +52,7 @@ main = do
       scenario "workflow discovery keeps all active workflow names" workflowDiscoveryNames
       scenario "misspelled ownership option is refused" misspelledOwnershipOption
       scenario "second scratchpad open is rejected without changing first content" scratchpadExclusiveOpen
+      scenario "legacy scratchpad worktrees migrate into the flat sibling store" scratchpadLegacyMigration
       {- scenario "gadget-sync-all refuses dirty uncaptured lane" dirtySyncRefused -}
       RW.putStrLn "operations-hs native contract passed"
 
@@ -547,6 +549,20 @@ scratchpadExclusiveOpen = withSandbox "scratchpad-exclusive" [] $ \sb -> do
   after <- RW.readFileStrict marker
   assertEqual "second scratchpad open leaves first content unchanged" "first process bytes\n" after
 
+scratchpadLegacyMigration :: IO ()
+scratchpadLegacyMigration = withSandbox "scratchpad-migration" [] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  let current = scratchpadIn sb "ed"
+      legacy = Scratchpad.legacyScratchpadPath (sbClone sb) "sbx" "core" "ed"
+  writeText current "migration.txt" "preserved\n"
+  createDirectoryIfMissing True (takeDirectory legacy)
+  git_ (sbClone sb) ["worktree", "move", current, legacy]
+  ops_ sb ["forks", "scratchpad-renew", "sbx", "core", "ed"]
+  preserved <- RW.readFileStrict (current </> "migration.txt")
+  assertEqual "migration preserves uncommitted work" "preserved\n" preserved
+  assertEqual "legacy location is removed" "False" . show =<< doesDirectoryExist legacy
+
 ops :: Sandbox -> [String] -> IO Result
 ops sb args = do
   result@(Result code out err) <- opsAllowFailure sb args
@@ -727,7 +743,7 @@ scratchpadSubmitInitialEpoch = withSandbox "scratchpad-submit-initial" [] $ \sb 
 
 scratchpadIn :: Sandbox -> String -> FilePath
 scratchpadIn sb agent =
-  sbClone sb </> ".forks" </> "scratchpads" </> "sbx" </> "core" </> agent
+  Scratchpad.scratchpadPath (sbClone sb) "sbx" "core" agent
 
 
 agents :: [String]

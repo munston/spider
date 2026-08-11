@@ -10,6 +10,7 @@ library
                       OperationsHost.DecisionLedger
                       OperationsHost.Gearbox
                       OperationsHost.Parallel
+                      OperationsHost.ScratchpadPath
   hs-source-dirs:     lib
   default-language:   Haskell2010
   build-depends:

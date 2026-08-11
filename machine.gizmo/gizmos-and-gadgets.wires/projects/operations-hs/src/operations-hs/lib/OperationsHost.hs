@@ -24,6 +24,7 @@ import qualified OperationsHost.Callsign as Callsign
 import qualified OperationsHost.DecisionLedger as DecisionLedger
 import qualified OperationsHost.Gearbox as Gearbox
 import qualified OperationsHost.Parallel as Parallel
+import qualified OperationsHost.ScratchpadPath as Scratchpad
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
 
@@ -935,9 +936,9 @@ scratchpadOpen :: String -> String -> String -> IO ()
 scratchpadOpen gizmo gadget agent = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
+  path <- activeScratchpadPath root gizmo gadget agent
   let lane = gadgetAgentBranch gizmo gadget agent
       laneRef = "origin/" ++ lane
-      path = scratchpadPath root gizmo gadget agent
   laneExists <- refExists root laneRef
   unless laneExists $ forceAlign root lane (targetRef gizmo gadget)
   exists <- doesDirectoryExist path
@@ -1036,8 +1037,8 @@ scratchpadRenew gizmo gadget agent =
 renewScratchpadOnto :: String -> String -> String -> String -> IO ()
 renewScratchpadOnto gizmo gadget agent laneRef = do
   root <- getCurrentDirectory
-  let path = scratchpadPath root gizmo gadget agent
-      lane = laneRef
+  path <- activeScratchpadPath root gizmo gadget agent
+  let lane = laneRef
   present <- doesDirectoryExist path
   unless present (fail ("no scratchpad open for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agent ++ ": " ++ path))
   git_ root ["fetch", "-q", "--prune", "origin"]
@@ -1161,8 +1162,8 @@ saveScratchpadReplay root gizmo gadget agent replay = do
 scratchpadSubmit :: String -> String -> String -> [String] -> IO ()
 scratchpadSubmit gizmo gadget agent argv = do
   root <- getCurrentDirectory
-  let path = scratchpadPath root gizmo gadget agent
-      lane = gadgetAgentBranch gizmo gadget agent
+  path <- activeScratchpadPath root gizmo gadget agent
+  let lane = gadgetAgentBranch gizmo gadget agent
   present <- doesDirectoryExist path
   unless present (fail ("no scratchpad open for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agent ++ ": " ++ path))
   -- A pending amalgamation must be promoted before another scratchpad can be
@@ -1304,16 +1305,43 @@ gadgetAcceptanceEpochOpen root gizmo gadget = do
     Just _ -> True
     Nothing -> False
 
-scratchpadPath :: FilePath -> String -> String -> String -> FilePath
-scratchpadPath root gizmo gadget agent =
-  root </> forksDir </> "scratchpads" </> gizmo </> gadget </> agent
+-- | Prefer the short sibling location and migrate a legacy worktree safely.
+--
+-- git owns worktree relocation: moving the directory directly would leave the
+-- repository's worktree registry pointing at a path that no longer exists.
+activeScratchpadPath :: FilePath -> String -> String -> String -> IO FilePath
+activeScratchpadPath root gizmo gadget agent = do
+  let current = Scratchpad.scratchpadPath root gizmo gadget agent
+      legacy = Scratchpad.legacyScratchpadPath root gizmo gadget agent
+  currentExists <- doesDirectoryExist current
+  legacyExists <- doesDirectoryExist legacy
+  case (currentExists, legacyExists) of
+    (True, True) ->
+      fail
+        ( "scratchpad exists at both current and legacy locations for "
+            ++ gizmo
+            ++ "/"
+            ++ gadget
+            ++ "/"
+            ++ agent
+            ++ "\n  current: "
+            ++ current
+            ++ "\n  legacy:  "
+            ++ legacy
+        )
+    (True, False) -> pure current
+    (False, True) -> do
+      createDirectoryIfMissing True (takeDirectory current)
+      git_ root ["worktree", "move", legacy, current]
+      RW.putStrLn ("scratchpad: migrated to short path " ++ current)
+      pure current
+    (False, False) -> pure current
 
 -- | Existing scratchpads and whether each has uncommitted work.
 scratchpadList :: IO ()
 scratchpadList = do
   root <- getCurrentDirectory
-  let base = root </> forksDir </> "scratchpads"
-  paths <- scratchpadRoots base
+  paths <- nub . concat <$> mapM scratchpadRoots (Scratchpad.scratchpadSearchRoots root)
   if null paths
     then RW.putStrLn "scratchpads: none open"
     else do
@@ -1371,7 +1399,7 @@ driftAccept agent = do
     RW.putStrLn ("drift-accept: " ++ gizmo ++ "/" ++ gadget ++ " (" ++ show (length paths) ++ " path(s))")
     open <- scratchpadIsOpen root gizmo gadget agent
     unless open (scratchpadOpen gizmo gadget agent)
-    let pad = scratchpadPath root gizmo gadget agent
+    pad <- activeScratchpadPath root gizmo gadget agent
     forM_ paths $ \(status, path) -> do
       let source = root </> path
           target = pad </> path
@@ -1516,14 +1544,19 @@ statusAgainstRef root ref = do
 -- was routed onto a lane rather than into the live tree.
 scratchpadIsOpen :: FilePath -> String -> String -> String -> IO Bool
 scratchpadIsOpen root gizmo gadget agent = do
-  let path = scratchpadPath root gizmo gadget agent
-  isDir <- doesDirectoryExist path
-  if not isDir
-    then pure False
-    else do
-      hasGitDir <- doesDirectoryExist (path </> ".git")
-      hasGitFile <- doesFileExist (path </> ".git")
-      pure (hasGitDir || hasGitFile)
+  anyM isScratchpad (Scratchpad.scratchpadCandidates root gizmo gadget agent)
+  where
+    isScratchpad path = do
+      isDir <- doesDirectoryExist path
+      if not isDir
+        then pure False
+        else do
+          hasGitDir <- doesDirectoryExist (path </> ".git")
+          hasGitFile <- doesFileExist (path </> ".git")
+          pure (hasGitDir || hasGitFile)
+
+anyM :: Monad m => (a -> m Bool) -> [a] -> m Bool
+anyM predicate values = or <$> mapM predicate values
 
 -- | Paths landing actually refreshes, and therefore the only live-tree surfaces
 -- the productive-end discipline must police. Build noise and forks working
