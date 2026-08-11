@@ -1,10 +1,10 @@
 {
   "accepted_at": "",
   "agent": "edd",
-  "epoch": 3,
+  "epoch": 4,
   "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
   "gadget": "self",
   "gizmo": "machine",
-  "required_commit": "4f0292abf301bf5bf2d102b2997256d217ca18fa",
+  "required_commit": "e5b0c279c85c10a627e550a0a420c776e0b31859",
   "status": "pending"
 }
