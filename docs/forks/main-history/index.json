@@ -593,6 +593,12 @@
       "gadget": "llambda-micron",
       "gizmo": "llambda-site",
       "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-11T16:15:16Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
     }
   ],
   "format": "LS_MAIN_HISTORY_INDEX_V1"
