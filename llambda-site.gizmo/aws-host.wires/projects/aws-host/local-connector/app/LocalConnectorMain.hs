@@ -698,14 +698,15 @@ healthValue = do
   active <- activeProvider
   configured <- providerConfigured
   allConfigured <- configuredProviders
+  micron <- siblingExists "llambda-micron"
   atlas <- siblingExists "atlas"
   nemotron <- siblingExists "nemotron"
-  let missing = [name | (name, present) <- packageSiblings atlas nemotron, not present]
+  let missing = [name | (name, present) <- packageSiblings micron, not present]
   pure $ object
     [ "ok" .= True
     , "runtime" .= ("llambda-local-connector" :: String)
     , "version" .= ("0.2.0" :: String)
-    , "product" .= ("atlas-token-broker" :: String)
+    , "product" .= ("llambda-patch-connector" :: String)
     , "chatAdapter" .= ("atlas llm-chat token broker" :: String)
     , "activeProvider" .= active
     , "configuredProviders" .= allConfigured
@@ -713,10 +714,12 @@ healthValue = do
     , "nemotronConfigured" .= ("nemotron" `elem` allConfigured)
     , "packageComplete" .= null missing
     , "missingSiblings" .= missing
+    , "micronAvailable" .= micron
     , "atlasAvailable" .= atlas
     , "nemotronAvailable" .= nemotron
     , "providerBridgeAvailable" .= atlas
-    , "vendored" .= (["atlas", "nemotron"] :: [String])
+    , "vendored" .= (["llambda-micron"] :: [String])
+    , "optionalChatSiblings" .= (["atlas", "nemotron"] :: [String])
     , "notVendored" .= (["dexter", "gremlins", "llambda-agent", "batman", "llambda-foundation"] :: [String])
     , "atlasMonitorRoutes"
         .= (["/atlas/monitor", "/atlas/monitor-tail", "/atlas/monitor-tail/<n>", "/atlas/monitor-job/<job-id>"] :: [String])
@@ -962,13 +965,12 @@ unique = go []
 configDirectory :: IO FilePath
 configDirectory = getXdgDirectory XdgConfig "llambda"
 
--- | Product package siblings: Atlas token broker only.
--- Dexter, gremlins, llambda-agent and related stack are not vendored.
-packageSiblings :: Bool -> Bool -> [(String, Bool)]
-packageSiblings atlas nemotron =
-  [ ("atlas", atlas)
-  , ("nemotron", nemotron)
-  ]
+-- | Required compiler-connector package siblings. Atlas and Nemotron remain
+-- optional chat capabilities: BYOK configuration stays available, but their
+-- absence cannot make the patch connector's deliberately minimal MSIX look
+-- incomplete.
+packageSiblings :: Bool -> [(String, Bool)]
+packageSiblings micron = [("llambda-micron", micron)]
 
 siblingProgram :: String -> IO (Maybe FilePath)
 siblingProgram name = do
