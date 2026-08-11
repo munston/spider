@@ -1,7 +1,10 @@
 module Spoons.Recovery where
 
+import qualified Accelerator
 import Control.Monad
 import Data.List
+import qualified OperationsHost
+import qualified ReadWriteAndType as RW
 import Spoons.Surface
 import System.Directory
 import System.Exit
@@ -9,6 +12,9 @@ import System.FilePath
 import System.Process
 
 data ToolChoice = Isolated | Installed | Missing
+  deriving (Eq, Show)
+
+data SporkRoute = Target | Fallback
   deriving (Eq, Show)
 
 recoveryRoot :: FilePath -> FilePath
@@ -48,11 +54,39 @@ runRecoveryTool root name args =
     Nothing -> pure ("unknown recovery tool: " ++ name)
     Just tool -> do
       chosen <- chooseTool root tool
-      case chosen of
-        Nothing -> pure ("recovery tool unavailable: " ++ name)
-        Just path -> do
-          (code, out, err) <- readProcessWithExitCode path args ""
-          pure ("spoons tool: " ++ path ++ "\nexit: " ++ showCode code ++ "\n" ++ out ++ err)
+      maybe (pure ("recovery tool unavailable: " ++ name)) (runProcessTool args) chosen
+
+runSporkTarget :: FilePath -> String -> [String] -> IO String
+runSporkTarget root name args =
+  case find ((== name) . sporkName) sporks of
+    Nothing -> pure ("unknown spork: " ++ name)
+    Just spork ->
+      case find ((== sporkTargetTool spork) . toolName) recoveryTools of
+        Nothing -> pure ("spork target unknown: " ++ sporkTargetTool spork)
+        Just tool -> do
+          target <- firstPresent (installedCandidates root tool)
+          maybe (pure ("spork target unavailable: " ++ name)) (runProcessTool args) target
+
+runSporkFallback :: FilePath -> String -> [String] -> IO String
+runSporkFallback root name args =
+  case find ((== name) . sporkName) sporks of
+    Nothing -> pure ("unknown spork: " ++ name)
+    Just spork -> withCurrentDirectory root (runLinked (sporkTargetTool spork) args)
+
+runSpork :: SporkRoute -> FilePath -> String -> [String] -> IO String
+runSpork Target = runSporkTarget
+runSpork Fallback = runSporkFallback
+
+runLinked :: String -> [String] -> IO String
+runLinked "operations-hs" (option : args) = OperationsHost.go option args
+runLinked "accelerator" (option : args) = Accelerator.go option args
+runLinked name [] = pure ("spork fallback missing option: " ++ name)
+runLinked name _ = pure ("spork fallback unavailable: " ++ name)
+
+runProcessTool :: [String] -> FilePath -> IO String
+runProcessTool args path = do
+  (code, out, err) <- readProcessWithExitCode path args ""
+  pure ("spoons tool: " ++ path ++ "\nexit: " ++ showCode code ++ "\n" ++ out ++ err)
 
 chooseTool :: FilePath -> Tool -> IO (Maybe FilePath)
 chooseTool root tool = do
@@ -70,6 +104,13 @@ selectTool :: Bool -> Bool -> ToolChoice
 selectTool True _ = Isolated
 selectTool False True = Installed
 selectTool False False = Missing
+
+fallbackSurvivesMissingTargets :: IO Bool
+fallbackSurvivesMissingTargets =
+  RW.withTempDirectory "spoons-spork-" $ \emptyRoot -> do
+    landing <- runSporkFallback emptyRoot "landing" ["cog-drift-ignored"]
+    planning <- runSporkFallback emptyRoot "planning" ["--list"]
+    pure ("cog-drift-ignored: ok" `isInfixOf` landing && "advance" `isInfixOf` planning)
 
 stageDistribution :: FilePath -> FilePath -> IO String
 stageDistribution root destination = do

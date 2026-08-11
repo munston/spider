@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-11T22:54:39Z",
+  "created_at": "2026-08-11T22:55:31Z",
   "entries": [
     {
       "agent": "ed",
@@ -16,13 +16,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Define Spork target fallback pairs"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:55:31Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "3b6d66671bfbcbb878f935a8568f319e26c5463b7df34feb7e6d816871757412",
+      "payload_path": "forks/replay-ledger/payloads/3b/3b6d66671bfbcbb878f935a8568f319e26c5463b7df34feb7e6d816871757412.json",
+      "sequence": 2,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Link fallback runtime gears"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 2,
+  "next_sequence": 3,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-11T22:54:39Z"
+  "updated_at": "2026-08-11T22:55:31Z"
 }
