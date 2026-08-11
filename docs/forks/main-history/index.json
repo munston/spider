@@ -485,6 +485,12 @@
       "gadget": "cloudflare",
       "gizmo": "llambda-site",
       "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-11T07:48:32Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
     }
   ],
   "format": "LS_MAIN_HISTORY_INDEX_V1"
