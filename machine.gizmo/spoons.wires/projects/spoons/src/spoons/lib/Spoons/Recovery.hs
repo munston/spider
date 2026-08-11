@@ -19,10 +19,10 @@ snapshot root = do
   let destination = recoveryRoot root
   createDirectoryIfMissing True destination
   copied <- forM recoveryTools $ \tool -> do
-    let source = root </> toolInstalled tool
-        target = destination </> toolRecovery tool
-    present <- doesFileExist source
-    when present (copyFile source target)
+    source <- firstPresent (installedCandidates root tool)
+    let target = destination </> toolRecovery tool
+        present = maybe False (const True) source
+    forM_ source (`copyFile` target)
     pure (toolName tool, present)
   pure (unlines (["spoons snapshot: " ++ tag (all snd copied)] ++ map render copied))
   where
@@ -97,6 +97,14 @@ firstPresent [] = pure Nothing
 firstPresent (path : rest) = do
   present <- doesFileExist path
   if present then pure (Just path) else firstPresent rest
+
+installedCandidates :: FilePath -> Tool -> [FilePath]
+installedCandidates root tool =
+  (root </> toolInstalled tool) :
+    [ root </> "machine.gizmo" </> "gizmos-and-gadgets.wires" </> "projects" </> package </> "src" </> package </> "bin" </> exe "accelerator"
+      | toolName tool == "accelerator",
+        package <- ["operations-hs", "gizmo-runtime", "merlin"]
+    ]
 
 showCode :: ExitCode -> String
 showCode ExitSuccess = "0"

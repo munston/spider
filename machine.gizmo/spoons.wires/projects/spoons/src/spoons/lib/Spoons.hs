@@ -42,7 +42,7 @@ go "distribute" [root, destination] = stageDistribution root destination
 go "cog-spoons-gearbox" [] = pure Gearbox.report
 go "cog-spoons-surface" [] =
   pure $
-    if distributionNames == ["spoons", "metalgear", "llambda-micron"] && map toolName (take 2 recoveryTools) == ["operations-hs", "accelerator"]
+    if distributionNames == ["spoons", "metalgear", "llambda-micron"] && map toolName (take 2 recoveryTools) == ["operations-hs", "accelerator"] && length (installedCandidates "." (recoveryTools !! 1)) == 4
       then "cog-spoons-surface: ok"
       else "cog-spoons-surface: failed"
 go "cog-spoons-failure" [] =
