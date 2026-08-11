@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-11T12:35:58Z",
+  "agent": "buildlayout",
+  "epoch": 2,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "self",
+  "gizmo": "machine",
+  "required_commit": "d04225e64c9af59936953d708de91bd69d5c05d8",
+  "status": "accepted"
+}
