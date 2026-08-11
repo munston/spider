@@ -6,6 +6,7 @@
 -- compiler path from inheriting @.forks/scratchpads/...@.
 module OperationsHost.ScratchpadPath where
 
+import Data.List
 import System.FilePath
 
 scratchpadStore :: FilePath -> FilePath
@@ -33,3 +34,18 @@ scratchpadCandidates root gizmo gadget agent =
 scratchpadSearchRoots :: FilePath -> [FilePath]
 scratchpadSearchRoots root =
   [scratchpadStore root, root </> ".forks" </> "scratchpads"]
+
+-- | Recover the agent identity from either supported scratchpad layout.
+scratchpadAgentFromPath :: FilePath -> String -> String -> FilePath -> Maybe String
+scratchpadAgentFromPath root gizmo gadget path
+  | equalFilePath (takeDirectory normalPath) (normalise (scratchpadStore root)) =
+      nonEmpty =<< stripPrefix shortPrefix (takeFileName normalPath)
+  | equalFilePath (takeDirectory normalPath) legacyParent =
+      nonEmpty (takeFileName normalPath)
+  | otherwise = Nothing
+  where
+    normalPath = normalise path
+    shortPrefix = flatScratchpadName gizmo gadget ""
+    legacyParent = normalise (root </> ".forks" </> "scratchpads" </> gizmo </> gadget)
+    nonEmpty "" = Nothing
+    nonEmpty value = Just value

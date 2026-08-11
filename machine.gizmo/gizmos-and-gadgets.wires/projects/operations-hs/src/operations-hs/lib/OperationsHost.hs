@@ -1912,7 +1912,10 @@ amalgamateGadget argv gizmo gadget = do
   integrationStart <- commitOf root (targetRef gizmo gadget)
   let verifyCmd = option "--verify-command" argv
   roster <- readRoster root
-  forM_ (parseAgents roster argv) $ \agent -> do
+  openAgents <- openScratchpadAgents root gizmo gadget
+  let submittedAgents = parseAgents roster argv
+      laneAgents = nub (roster ++ submittedAgents ++ openAgents)
+  forM_ submittedAgents $ \agent -> do
     let laneBranch = gadgetAgentBranch gizmo gadget agent
         laneRef = "origin/" ++ laneBranch
         integration = targetRef gizmo gadget
@@ -1946,8 +1949,8 @@ amalgamateGadget argv gizmo gadget = do
   when (integrationEnd /= integrationStart) $ do
     openGadgetAcceptanceEpoch root gizmo gadget (parseAgents roster argv)
     git_ root ["fetch", "-q", "--prune", "origin"]
-  forM_ roster $ \agent -> forceAlign root (gadgetAgentBranch gizmo gadget agent) (targetRef gizmo gadget)
-  renewOpenScratchpads gizmo gadget roster
+  forM_ laneAgents $ \agent -> forceAlign root (gadgetAgentBranch gizmo gadget agent) (targetRef gizmo gadget)
+  renewOpenScratchpads gizmo gadget openAgents
   RW.putStrLn "amalgamate-all complete"
 
 -- | Distribute the newly accepted lane state underneath every open pad.
@@ -1958,9 +1961,9 @@ amalgamateGadget argv gizmo gadget = do
 -- to receive and stack the underlay.
 -- LLAMBDA-DESIGN:GOV-SCRATCHPAD-UNDERLAY
 renewOpenScratchpads :: String -> String -> [String] -> IO ()
-renewOpenScratchpads gizmo gadget roster = do
+renewOpenScratchpads gizmo gadget agents = do
   root <- getCurrentDirectory
-  failures <- fmap catMaybes $ forM roster $ \agent -> do
+  failures <- fmap catMaybes $ forM agents $ \agent -> do
     open <- scratchpadIsOpen root gizmo gadget agent
     if not open
       then pure Nothing
@@ -1973,6 +1976,11 @@ renewOpenScratchpads gizmo gadget roster = do
   unless (null failures) $ do
     RW.putStrLn ("amalgamate-all: accepted underlay needs manual reconciliation in " ++ show (length failures) ++ " scratchpad(s)")
     forM_ failures $ \(agent, problem) -> RW.putStrLn ("  " ++ agent ++ ": " ++ problem)
+
+openScratchpadAgents :: FilePath -> String -> String -> IO [String]
+openScratchpadAgents root gizmo gadget = do
+  paths <- nub . concat <$> mapM scratchpadRoots (Scratchpad.scratchpadSearchRoots root)
+  pure (nub (mapMaybe (Scratchpad.scratchpadAgentFromPath root gizmo gadget) paths))
 
 requireAmalgamatePush :: FilePath -> String -> String -> String -> String -> IO ()
 requireAmalgamatePush root gizmo gadget agent laneRef = do

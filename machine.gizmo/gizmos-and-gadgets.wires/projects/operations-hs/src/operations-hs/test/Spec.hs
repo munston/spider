@@ -750,33 +750,36 @@ scratchpadJsonLanding :: IO ()
 scratchpadJsonLanding = withSandbox "scratchpad-json-landing" [] $ \sb -> do
   ops_ sb ["forks", "gadget-init", "sbx", "core"]
   ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "edd"]
+  -- sidecar is intentionally outside the configured roster. Open scratchpads
+  -- are participants in underlay distribution even when their agent name was
+  -- introduced dynamically.
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "sidecar"]
   writeText (scratchpadIn sb "ed") "current/ed.txt" "ed current\n"
-  writeText (scratchpadIn sb "edd") "current/edd.txt" "edd current\n"
+  writeText (scratchpadIn sb "sidecar") "current/sidecar.txt" "sidecar current\n"
   let first = sbBase sb </> "first.json"
       second = sbBase sb </> "second.json"
   RW.writeFileTextAs first "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"first receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"received/first.txt\",\"content\":\"first\\n\"}]}\n"
   ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", first]
   assertEqual "first connector receipt reaches main" "first\n" =<< showFile sb "origin/main" "received/first.txt"
   assertEqual "ed current replay is not swept into main" "" =<< showFile sb "origin/main" "current/ed.txt"
-  assertEqual "edd current replay is not swept into main" "" =<< showFile sb "origin/main" "current/edd.txt"
+  assertEqual "non-roster current replay is not swept into main" "" =<< showFile sb "origin/main" "current/sidecar.txt"
   assertEqual "accepted underlay appears beneath ed current replay" "first\n" =<< readText (scratchpadIn sb "ed") "received/first.txt"
-  assertEqual "accepted underlay appears beneath edd current replay" "first\n" =<< readText (scratchpadIn sb "edd") "received/first.txt"
+  assertEqual "accepted underlay appears beneath non-roster current replay" "first\n" =<< readText (scratchpadIn sb "sidecar") "received/first.txt"
   assertEqual "ed current replay survives first underlay" "ed current\n" =<< readText (scratchpadIn sb "ed") "current/ed.txt"
-  assertEqual "edd current replay survives first underlay" "edd current\n" =<< readText (scratchpadIn sb "edd") "current/edd.txt"
+  assertEqual "non-roster current replay survives first underlay" "sidecar current\n" =<< readText (scratchpadIn sb "sidecar") "current/sidecar.txt"
   RW.writeFileTextAs second "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"second receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"received/second.txt\",\"content\":\"second\\n\"}]}\n"
   ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", second]
   assertEqual "second connector receipt reaches main" "second\n" =<< showFile sb "origin/main" "received/second.txt"
   edStatus <- git (scratchpadIn sb "ed") ["status", "--porcelain", "-uall"]
-  eddStatus <- git (scratchpadIn sb "edd") ["status", "--porcelain", "-uall"]
+  sidecarStatus <- git (scratchpadIn sb "sidecar") ["status", "--porcelain", "-uall"]
   assertContains "ed status names only its current replay" "current/ed.txt" edStatus
-  assertContains "edd status names only its current replay" "current/edd.txt" eddStatus
-  unless (not ("received/" `isInfixOf` edStatus) && not ("received/" `isInfixOf` eddStatus)) $
+  assertContains "non-roster status names only its current replay" "current/sidecar.txt" sidecarStatus
+  unless (not ("received/" `isInfixOf` edStatus) && not ("received/" `isInfixOf` sidecarStatus)) $
     fail "accepted underlays were incorrectly reported as current replay"
   let edUnderlays = sbClone sb </> ".forks" </> "scratchpad-underlays" </> "sbx_core_ed"
-      eddUnderlays = sbClone sb </> ".forks" </> "scratchpad-underlays" </> "sbx_core_edd"
+      sidecarUnderlays = sbClone sb </> ".forks" </> "scratchpad-underlays" </> "sbx_core_sidecar"
   assertAtLeastTwoPatches "ed receives successive underlay patches" edUnderlays
-  assertAtLeastTwoPatches "edd receives successive underlay patches" eddUnderlays
+  assertAtLeastTwoPatches "non-roster pad receives successive underlay patches" sidecarUnderlays
 
 scratchpadJsonConflict :: IO ()
 scratchpadJsonConflict = withSandbox "scratchpad-json-conflict" [("shared.txt", "base\n")] $ \sb -> do
