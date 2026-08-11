@@ -32,7 +32,67 @@ computeProjectStageFingerprint root packageRelative stampName = do
   absolutePkgRoot <- canonicalizePath pkgDir
   packageFiles <- fmap L.sort (stagePackageFiles stampName absolutePkgRoot)
   chunks <- mapM (fingerprintChunk absolutePkgRoot) packageFiles
-  return (show (hashText (concat chunks)))
+  -- The stage fingerprint must move when a junctioned dependency moves.
+  -- Hashing only the package's own sources let a dependency change leave every
+  -- dependent's stamp current, so the skip fired and a stale binary shipped
+  -- (micron kept enforcing a guard operations-hs had already relaxed). The
+  -- generated cabal.project already names the package's whole junction
+  -- closure, so its build-relevant sources join the hash here and the change
+  -- percolates to dependents with no separate dependency tree to maintain.
+  closureChunks <- junctionClosureChunks absolutePkgRoot
+  return (show (hashText (concat (chunks ++ closureChunks))))
+
+-- | Fingerprint chunks for every foreign package the enclosing cabal.project
+-- grants build visibility to. The consumer's own directory is excluded; a
+-- missing or unparseable project contributes nothing rather than failing.
+junctionClosureChunks :: FilePath -> IO [String]
+junctionClosureChunks absolutePkgRoot = do
+  projectRoot <- locateCabalProjectRoot absolutePkgRoot
+  let projectFile = projectRoot </> "cabal.project"
+  present <- doesFileExist projectFile
+  if not present
+    then return []
+    else do
+      text <- RW.readFileStrict projectFile
+      entries <- mapM (resolveClosureDir projectRoot) (cabalProjectPackageDirs text)
+      let foreign' = [dir | Just dir <- entries, not (equalFilePath dir absolutePkgRoot)]
+      fmap concat $ forM (L.sort foreign') $ \dir -> do
+        files <- fmap L.sort (closurePackageFiles dir)
+        mapM (fingerprintChunk dir) files
+
+-- | Build-relevant sources of a closure package: descriptors and library
+-- trees. Exe/test trees stay out; a dependent links libraries only.
+closurePackageFiles :: FilePath -> IO [FilePath]
+closurePackageFiles pkgDir = do
+  cabalFiles <- findImmediateFilesByExtension pkgDir ".cabal"
+  nutFiles <- findImmediateFilesByExtension pkgDir ".nut"
+  garrageFiles <- findImmediateFilesByExtension pkgDir ".garrage"
+  libFiles <- sourceTreeFiles pkgDir ["lib", "src"] [".hs"]
+  return (cabalFiles ++ nutFiles ++ garrageFiles ++ libFiles)
+
+resolveClosureDir :: FilePath -> FilePath -> IO (Maybe FilePath)
+resolveClosureDir projectRoot entry = do
+  let raw = if isAbsolute entry then entry else projectRoot </> entry
+  exists <- doesDirectoryExist raw
+  if not exists then return Nothing else Just <$> canonicalizePath raw
+
+-- | The package directories a cabal.project names, in file order.
+cabalProjectPackageDirs :: String -> [FilePath]
+cabalProjectPackageDirs text = go False (lines text)
+  where
+    go _ [] = []
+    go inPackages (line : rest)
+      | isComment stripped = go inPackages rest
+      | stripped == "packages:" = go True rest
+      | Just entry <- L.stripPrefix "packages:" stripped = trimEnd entry : go True rest
+      | inPackages && not (null stripped) && isIndented line = trimEnd stripped : go True rest
+      | null stripped = go inPackages rest
+      | otherwise = go False rest
+      where
+        stripped = dropWhile (`elem` " \t") line
+    isComment value = take 2 value == "--"
+    isIndented line = case line of (c : _) -> c `elem` " \t"; [] -> False
+    trimEnd = reverse . dropWhile (`elem` " \t\r") . reverse
 
 -- | Determine whether the recorded stamp matches the current fingerprint.
 isProjectVerificationCurrent :: FilePath -> FilePath -> IO Bool
