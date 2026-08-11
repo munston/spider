@@ -11,24 +11,22 @@ library
     Merlin.Report
     Merlin.Scan
     Merlin.Scan.Gearbox
-    Merlin.Scan.ForeignRoot
-    Merlin.Scan.CommittedRoot
     Merlin.Scan.Guards
     Merlin.Scan.Shielding
     Merlin.Types
   hs-source-dirs: lib
-  build-depends: base >=4.14 && <5, directory, filepath, process, read-write-and-type
+  build-depends: base >=4.14 && <5, directory, filepath, process
   default-language: Haskell2010
 
 executable merlin
   main-is: Main.hs
   hs-source-dirs: exe
-  build-depends: base >=4.14 && <5, merlin, read-write-and-type
+  build-depends: base >=4.14 && <5, merlin
   default-language: Haskell2010
 
 test-suite merlin-cog
   type: exitcode-stdio-1.0
   main-is: CogMain.hs
   hs-source-dirs: cog
-  build-depends: base >=4.14 && <5, merlin, read-write-and-type
+  build-depends: base >=4.14 && <5, merlin
   default-language: Haskell2010

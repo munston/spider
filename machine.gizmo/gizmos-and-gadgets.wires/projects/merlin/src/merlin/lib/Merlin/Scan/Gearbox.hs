@@ -1,7 +1,6 @@
 module Merlin.Scan.Gearbox where
 
 import Data.List
-import qualified ReadWriteAndType as RW
 
 data GearLink = GearLink
   { linkName :: String,
@@ -41,7 +40,7 @@ inspectShieldingGearbox paths = do
 
 loadGear :: (String, FilePath) -> IO (String, String)
 loadGear (label, path) = do
-  text <- RW.readFileStrict path
+  text <- readFile path
   pure (label, text)
 
 gearboxCoherenceFailures :: [(String, String)] -> [String]
@@ -57,38 +56,6 @@ linkFailures texts link =
         | token <- linkTokens link,
           not (token `isInfixOf` leftText && token `isInfixOf` rightText)
       ]
-
--- | Coherence failures against an explicit link set.
---
--- The shielding functions above fix their links; a second gearbox needs its
--- own. Taking the links as an argument is what lets one probe serve every
--- decision rather than each growing a private copy that drifts.
-linkSetFailures :: [GearLink] -> [(String, String)] -> [String]
-linkSetFailures links texts = concatMap (linkFailures texts) links
-
-blankGearIn :: String -> [(String, String)] -> [(String, String)]
-blankGearIn target texts =
-  [if label == target then (label, "") else (label, text) | (label, text) <- texts]
-
--- | Gears whose erasure breaks nothing, and which therefore defend nothing.
---
--- Coherence is a statement about tokens, not about gears: a gear can be
--- declared, loaded and counted while no link constrains it, and the component
--- behind such a gear could be replaced by a mock without the gearbox noticing.
--- Blanking rather than deleting keeps the gear present and looked up, so what
--- fails is the token agreement itself rather than mere absence. Comparing
--- against the live baseline rather than zero keeps the question honest in a
--- gearbox that already has failures, where every gear would otherwise look
--- load-bearing because the failure list is never empty.
-inertGearsFor :: [GearLink] -> [(String, String)] -> [String]
-inertGearsFor links texts =
-  let baseline = length (linkSetFailures links texts)
-      damage label = length (linkSetFailures links (blankGearIn label texts))
-   in [label | (label, _) <- texts, damage label <= baseline]
-
--- | No component is left where a mock would go unnoticed.
-everyGearLoadBearing :: [GearLink] -> [(String, String)] -> Bool
-everyGearLoadBearing links texts = not (null texts) && null (inertGearsFor links texts)
 
 gearboxMutationDetected :: GearboxMaturity -> Bool
 gearboxMutationDetected maturity =

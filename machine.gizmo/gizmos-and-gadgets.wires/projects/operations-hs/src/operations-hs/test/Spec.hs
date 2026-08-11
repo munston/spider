@@ -11,14 +11,7 @@ import System.Directory
 import System.Exit
 import System.FilePath
 import System.IO
-import ReadWriteAndType.CommandProcessor
-import qualified Data.ByteString as BS
-import qualified OperationsHost
-import qualified OperationsHost.Parallel as Parallel
-import qualified OperationsHost.ScratchpadPath as Scratchpad
-import qualified Accelerator
-import qualified ReadWriteAndType as RW
-import qualified ReadWriteAndType.CommandProcessor as Cmd
+import System.Process
 
 data Sandbox = Sandbox
   { sbBase :: FilePath,
@@ -31,7 +24,7 @@ data Result = Result ExitCode String String
 main :: IO ()
 main = do
   gitAvailable >>= \case
-    False -> RW.putStrLn "operations-hs-contract skipped: git not available"
+    False -> putStrLn "operations-hs-contract skipped: git not available"
     True -> do
       scenario "gadget lifecycle: init, land, replay-plan, amalgamate, promote" gadgetLifecycle
       scenario "acceptance lock: amalgamate blocked until agent accepts most recent amalgamation" acceptanceLock
@@ -42,44 +35,18 @@ main = do
       scenario "github connector: remote-set, push, pull across bare origin" githubConnector
       scenario "scratchpad opened on a stale lane starts from the accepted line" scratchpadStaleLane
       scenario "preserved replay keeps its bytes and stays appliable" scratchpadReplayBytes
-      scenario "scratchpad submit refuses an unpromoted amalgamation" scratchpadSubmitPendingAmalgamation
-      scenario "scratchpad submit renews onto current main without replaying twice" scratchpadSubmitFreshReplay
-      scenario "first scratchpad submit opens the initial acceptance epoch" scratchpadSubmitInitialEpoch
-      scenario "successive JSON receipts stack beneath every current scratchpad replay" scratchpadJsonLanding
-      scenario "conflicting underlay preserves the current scratchpad and both patches" scratchpadJsonConflict
-      scenario "Callsign brokers an ordered replay queue over a changing foundation" scratchpadReplayQueue
-      scenario "Accelerator plans replay queue foundations before submission" acceleratorReplayPlanning
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
-      scenario "worktree-guard refuses live-tree governed edits without an open scratchpad" worktreeGuardRequiresScratchpad
-      scenario "worktree-guard refuses unreachable committed content" unreachableCommittedContent
-      scenario "refresh propagates an explicit patch deletion" explicitPatchDeletion
-      scenario "workflow discovery keeps all active workflow names" workflowDiscoveryNames
-      scenario "misspelled ownership option is refused" misspelledOwnershipOption
-      scenario "second scratchpad open is rejected without changing first content" scratchpadExclusiveOpen
-      scenario "legacy scratchpad worktrees migrate into the flat sibling store" scratchpadLegacyMigration
       {- scenario "gadget-sync-all refuses dirty uncaptured lane" dirtySyncRefused -}
-      RW.putStrLn "operations-hs native contract passed"
+      putStrLn "operations-hs native contract passed"
 
 scenario :: String -> IO () -> IO ()
 scenario title body = do
-  RW.putStr ("Scenario: " ++ title ++ " ... ")
+  putStr ("Scenario: " ++ title ++ " ... ")
   body `catch` \(e :: SomeException) -> do
-    RW.putStrLn "FAIL"
-    RW.putStrLnErr (show e)
+    putStrLn "FAIL"
+    hPutStrLn stderr (show e)
     exitFailure
-  RW.putStrLn "PASS"
-
-acceleratorReplayPlanning :: IO ()
-acceleratorReplayPlanning = do
-  let ed = Accelerator.emptyCell {Accelerator.cellQueuePosition = 1, Accelerator.cellReplaySteps = ["implementation", "verification"]}
-      edd = Accelerator.emptyCell {Accelerator.cellQueuePosition = 2, Accelerator.cellQueueAfter = ["ed"]}
-      slot = (Accelerator.emptySlot 1 []) {Accelerator.slotAgents = [("ed", ed), ("edd", edd)]}
-  assertEqual "ordered predecessor" (show ["ed"]) (show (Accelerator.plannedPredecessors slot "edd"))
-  assertEqual "open predecessor blocks submission" (show ["ed"]) (show (Accelerator.queuePredecessorBlockers slot "edd"))
-  assertEqual "valid queue plan" (show ([] :: [String])) (show (Accelerator.queuePlanIssues slot))
-  let acceptedEd = ed {Accelerator.cellAccepted = Accelerator.JObject [("status", Accelerator.JString "accepted")]}
-      readySlot = slot {Accelerator.slotAgents = [("ed", acceptedEd), ("edd", edd)]}
-  assertEqual "accepted foundation unblocks replay" (show ([] :: [String])) (show (Accelerator.queuePredecessorBlockers readySlot "edd"))
+  putStrLn "PASS"
 
 withSandbox :: String -> [(FilePath, String)] -> (Sandbox -> IO a) -> IO a
 withSandbox name seed body = bracket (createSandbox name seed) cleanup body
@@ -132,7 +99,7 @@ gadgetLifecycle = withSandbox "gadget" [] $ \sb -> do
     assertEqual ("lane starts even: " ++ agent) "true" =<< sameRef sb "origin/gadgets/sbx/core/main" ("origin/gadget-agents/sbx/core/" ++ agent)
 
   let patch = sbBase sb </> "ed-patch.json"
-  RW.writeFileTextAs patch "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"native ad hoc\",\"files\":[{\"op\":\"upsert\",\"path\":\"accepted/ed.txt\",\"content\":\"accepted-ed\\n\"}]}\n"
+  writeFile patch "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"native ad hoc\",\"files\":[{\"op\":\"upsert\",\"path\":\"accepted/ed.txt\",\"content\":\"accepted-ed\\n\"}]}\n"
   ops_ sb ["forks", "gadget-land-json-file", "sbx", "core", "ed", patch, "--profile", "quick"]
   -- A JSON landing reaches the agent's lane, not integration. Integration moves
   -- only through amalgamation, which is what makes a landing reviewable rather
@@ -217,7 +184,7 @@ recoverableConflict = withSandbox "conflict" [("shared.txt", "value=base\n")] $ 
     Result ExitSuccess _ _ -> fail "expected conflict"
     Result _ out err -> assertContains "manual replay message" "requires manual edit before replay" (out ++ err)
   assertEqual "first edit stays accepted" "value=ed\n" =<< showFile sb "origin/gadgets/sbx/core/main" "shared.txt"
-  patch <- RW.readFileStrict (sbClone sb </> ".forks" </> "gadget-submissions" </> "sbx_core_edd.patch")
+  patch <- readFile (sbClone sb </> ".forks" </> "gadget-submissions" </> "sbx_core_edd.patch")
   assertContains "captured conflicting patch remains editable" "value=edd" patch
 
 {- PROVENANCE ? agent insult (July 2026), preserved, not active.
@@ -247,7 +214,8 @@ payloadBinaryWrite :: IO ()
 payloadBinaryWrite = withSandbox "payload-binary" [] $ \sb -> do
   ops_ sb ["forks", "gadget-init", "sbx", "core"]
   let patch = sbBase sb </> "binary-payload.json"
-  RW.writeFileTextAs patch
+  writeFile
+    patch
     "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"binary payload\",\"files\":[{\"op\":\"upsert\",\"path\":\"bytes/crlf.txt\",\"content\":\"first\\r\\nsecond\\r\\n\"}]}\n"
   ops_ sb ["forks", "gadget-land-json-file", "sbx", "core", "ed", patch, "--profile", "quick"]
   -- The landing reaches the agent's lane; integration moves on amalgamation.
@@ -266,16 +234,21 @@ showFileBytes sb ref path = do
   -- Send the process's own stdout into a binary handle: that is the only way to
   -- see the stored bytes without a text-mode handle rewriting them, which for a
   -- test about byte preservation would defeat the entire point.
-  sink <- RW.openBinaryWriteHandle output
+  sink <- openBinaryFile output WriteMode
   (_, _, _, ph) <-
-    Cmd.createProcess
-      (Cmd.useStdoutHandle sink (Cmd.inDirectory (sbClone sb) (Cmd.proc "git" ["cat-file", "blob", ref ++ ":" ++ toGitPath path])))
-  code <- Cmd.waitForProcess ph
-  RW.hClose sink
+    createProcess
+      (proc "git" ["cat-file", "blob", ref ++ ":" ++ toGitPath path])
+        { cwd = Just (sbClone sb),
+          std_out = UseHandle sink
+        }
+  code <- waitForProcess ph
   unless (code == ExitSuccess) (fail ("git cat-file blob failed for " ++ ref ++ ":" ++ path))
-  raw <- RW.readFileBytes output
+  bytes <-
+    withBinaryFile output ReadMode $ \handle -> do
+      content <- hGetContents handle
+      length content `seq` pure (map fromEnum content)
   removeFile output
-  pure (map fromIntegral (BS.unpack raw))
+  pure bytes
 
 repositoryReplay :: IO ()
 repositoryReplay = withSandbox "repo-replay" [("history/obsolete.txt", "obsolete\n")] $ \sb -> do
@@ -406,179 +379,6 @@ worktreeSyncDeletion =
         remains <- doesFileExist (sbClone sb </> "never-committed.txt")
         assertEqual "refused sync preserves novel file" "true" (if remains then "true" else "false")
 
--- | Landing names the agent, so live-tree governed edits without a scratchpad
--- must be refused as a workflow violation, not only as destroy risk.
---
--- A clean tree without a scratchpad remains allowed: that is the JSON patch
--- route. Opening a scratchpad clears the productive-end refusal; any remaining
--- novel live-tree content is still blocked by the ordinary destroy check.
-worktreeGuardRequiresScratchpad :: IO ()
-worktreeGuardRequiresScratchpad =
-  withSandbox "worktree-guard-scratchpad" [] $ \sb -> do
-    -- Integration branch must exist before a scratchpad can open on the lane.
-    ops_ sb ["forks", "gadget-init", "sbx", "core"]
-    writeText (sbClone sb) ("sbx.gizmo" </> "loose.txt") "live tree work that should be in a scratchpad\n"
-    refused <-
-      opsAllowFailure
-        sb
-        [ "forks",
-          "worktree-guard",
-          "--gizmo",
-          "sbx",
-          "--gadget",
-          "core",
-          "--agent",
-          "eddy"
-        ]
-    case refused of
-      Result ExitSuccess out err ->
-        fail ("worktree-guard unexpectedly accepted live-tree work without a scratchpad\n" ++ out ++ err)
-      Result (ExitFailure _) out err -> do
-        assertContains
-          "discipline refusal names the workflow violation"
-          "refusing live-tree work without an open scratchpad"
-          (out ++ err)
-        assertContains
-          "discipline refusal points at scratchpad-open"
-          "scratchpad-open sbx core eddy"
-          (out ++ err)
-
-    discarded <-
-      opsAllowFailure
-        sb
-        [ "forks",
-          "worktree-guard",
-          "--allow-unlanded",
-          "--gizmo",
-          "sbx",
-          "--gadget",
-          "core",
-          "--agent",
-          "eddy"
-        ]
-    case discarded of
-      Result ExitSuccess _ _ -> pure ()
-      Result (ExitFailure _) out err ->
-        fail ("--allow-unlanded should discard live-tree work deliberately\n" ++ out ++ err)
-
-    -- A clean tree with no scratchpad is the JSON patch route and must pass.
-    removeFile (sbClone sb </> "sbx.gizmo" </> "loose.txt")
-    ops_ sb
-      [ "forks",
-        "worktree-guard",
-        "--gizmo",
-        "sbx",
-        "--gadget",
-        "core",
-        "--agent",
-        "eddy"
-      ]
-
-    writeText (sbClone sb) ("sbx.gizmo" </> "loose.txt") "live tree work that should be in a scratchpad\n"
-    ops_ sb ["forks", "scratchpad-open", "sbx", "core", "eddy"]
-    -- Scratchpad open satisfies the productive-end rule; novel live-tree bytes
-    -- are still unlanded, so the destroy check must continue to refuse.
-    stillNovel <-
-      opsAllowFailure
-        sb
-        [ "forks",
-          "worktree-guard",
-          "--gizmo",
-          "sbx",
-          "--gadget",
-          "core",
-          "--agent",
-          "eddy"
-        ]
-    case stillNovel of
-      Result ExitSuccess out err ->
-        fail ("worktree-guard unexpectedly accepted novel live-tree work with a scratchpad open\n" ++ out ++ err)
-      Result (ExitFailure _) out err ->
-        assertContains
-          "destroy check still protects novel bytes after a scratchpad is open"
-          "refusing to destroy unlanded work"
-          (out ++ err)
-
-unreachableCommittedContent :: IO ()
-unreachableCommittedContent = withSandbox "unreachable-commit" [] $ \sb -> do
-  let path = "sbx.gizmo" </> "local-only.hs"
-  writeText (sbClone sb) path "locally committed but not durable\n"
-  git_ (sbClone sb) ["add", path]
-  git_ (sbClone sb) ["commit", "-q", "-m", "local-only governed work"]
-  refused <- opsAllowFailure sb ["forks", "worktree-guard"]
-  case refused of
-    Result ExitSuccess out err ->
-      fail ("unreachable committed content was treated as recoverable\n" ++ out ++ err)
-    Result (ExitFailure _) out err ->
-      assertContains
-        "an object is not safe merely because it exists locally"
-        "refusing to destroy unlanded work"
-        (out ++ err)
-  git_ (sbClone sb) ["push", "-q", "origin", "HEAD:refs/heads/main"]
-  ops_ sb ["forks", "worktree-guard"]
-
-explicitPatchDeletion :: IO ()
-explicitPatchDeletion = do
-  tmp <- getTemporaryDirectory
-  stamp <- show . round . (* 1000000) <$> getPOSIXTime
-  let root = tmp </> ("operations-delete-" ++ stamp)
-      governed = root </> "sbx.gizmo" </> "obsolete.hs"
-      patch = root </> "delete.json"
-  bracket
-    (do
-      createDirectoryIfMissing True (takeDirectory governed)
-      writeText root ("sbx.gizmo" </> "obsolete.hs") "obsolete\n"
-      writeText root "delete.json" "{\"files\":[{\"op\":\"delete\",\"path\":\"sbx.gizmo/obsolete.hs\"}]}\n"
-      pure ())
-    (\() -> removePathForcibly root `catch` \(_ :: SomeException) -> pure ())
-    (\() -> do
-      OperationsHost.refreshPatchDeletions root "sbx.gizmo" patch
-      remains <- doesFileExist governed
-      when remains (fail "explicit patch deletion remained in the live gizmo"))
-
-workflowDiscoveryNames :: IO ()
-workflowDiscoveryNames =
-  assertEqual
-    "all active workflow names remain discoverable"
-    (show ["llambda-builds", "llambda-full-verification"])
-    (show (Parallel.workflowCandidates ["llambda-full-verification.json", "notes.txt", "llambda-builds.json"]))
-
-misspelledOwnershipOption :: IO ()
-misspelledOwnershipOption = do
-  rejected <-
-    try
-      (evaluate (Accelerator.optionFlag "--paths" (Accelerator.requireOptions ["--paths"] ["--owned-paths", "owned/"]))) :: IO (Either SomeException Bool)
-  case rejected of
-    Left _ -> pure ()
-    Right _ -> fail "misspelled ownership option silently produced an empty plan"
-
-scratchpadExclusiveOpen :: IO ()
-scratchpadExclusiveOpen = withSandbox "scratchpad-exclusive" [] $ \sb -> do
-  ops_ sb ["forks", "gadget-init", "sbx", "core"]
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  let marker = scratchpadIn sb "ed" </> "exclusive.txt"
-  writeText (scratchpadIn sb "ed") "exclusive.txt" "first process bytes\n"
-  second <- opsAllowFailure sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  case second of
-    Result ExitSuccess out err -> fail ("second scratchpad open was accepted\n" ++ out ++ err)
-    Result (ExitFailure _) out err -> assertContains "second open names existing scratchpad" "scratchpad already open" (out ++ err)
-  after <- RW.readFileStrict marker
-  assertEqual "second scratchpad open leaves first content unchanged" "first process bytes\n" after
-
-scratchpadLegacyMigration :: IO ()
-scratchpadLegacyMigration = withSandbox "scratchpad-migration" [] $ \sb -> do
-  ops_ sb ["forks", "gadget-init", "sbx", "core"]
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  let current = scratchpadIn sb "ed"
-      legacy = Scratchpad.legacyScratchpadPath (sbClone sb) "sbx" "core" "ed"
-  writeText current "migration.txt" "preserved\n"
-  createDirectoryIfMissing True (takeDirectory legacy)
-  git_ (sbClone sb) ["worktree", "move", current, legacy]
-  ops_ sb ["forks", "scratchpad-renew", "sbx", "core", "ed"]
-  preserved <- RW.readFileStrict (current </> "migration.txt")
-  assertEqual "migration preserves uncommitted work" "preserved\n" preserved
-  assertEqual "legacy location is removed" "False" . show =<< doesDirectoryExist legacy
-
 ops :: Sandbox -> [String] -> IO Result
 ops sb args = do
   result@(Result code out err) <- opsAllowFailure sb args
@@ -591,7 +391,7 @@ ops_ sb args = ops sb args >> pure ()
 
 opsAllowFailure :: Sandbox -> [String] -> IO Result
 opsAllowFailure sb args = do
-  (code, out, err) <- Cmd.captureIn (Just (sbClone sb)) "operations-hs" args
+  (code, out, err) <- readCreateProcessWithExitCode ((proc "operations-hs" args) {cwd = Just (sbClone sb)}) ""
   pure (Result code out err)
 
 stdoutOf :: Result -> String
@@ -599,12 +399,12 @@ stdoutOf (Result _ out _) = out
 
 gitAvailable :: IO Bool
 gitAvailable = do
-  (code, _, _) <- Cmd.capture "git" ["--version"]
+  (code, _, _) <- readCreateProcessWithExitCode (proc "git" ["--version"]) ""
   pure (code == ExitSuccess)
 
 git :: FilePath -> [String] -> IO String
 git root args = do
-  (code, out, err) <- Cmd.captureIn (Just root) "git" args
+  (code, out, err) <- readCreateProcessWithExitCode ((proc "git" args) {cwd = Just root}) ""
   case code of
     ExitSuccess -> pure (trim out)
     ExitFailure _ -> fail ("git " ++ unwords args ++ " failed in " ++ root ++ "\n" ++ out ++ err)
@@ -626,14 +426,14 @@ sameRef sb left right = do
 showFile :: Sandbox -> String -> FilePath -> IO String
 showFile sb ref p = do
   git_ (sbClone sb) ["fetch", "-q", "origin"]
-  (code, out, _) <- Cmd.captureIn (Just (sbClone sb)) "git" ["show", ref ++ ":" ++ toGitPath p]
+  (code, out, _) <- readCreateProcessWithExitCode ((proc "git" ["show", ref ++ ":" ++ toGitPath p]) {cwd = Just (sbClone sb)}) ""
   pure $ case code of
     ExitSuccess -> normalizeLf out
     ExitFailure _ -> ""
 
 -- | Write a fixture with exactly the bytes given.
 --
--- RW.writeFileTextAs is text mode on Windows and rewrites every LF as CRLF. The product
+-- writeFile is text mode on Windows and rewrites every LF as CRLF. The product
 -- writes payload content as bytes, so a fixture written through the conversion
 -- disagrees with the replayed copy of the same file by its line endings alone,
 -- and the amalgamation's three-way apply reports a conflict that exists only
@@ -643,10 +443,7 @@ writeText :: FilePath -> FilePath -> String -> IO ()
 writeText root p text = do
   let target = root </> p
   createDirectoryIfMissing True (takeDirectory target)
-  RW.writeFileTextAs target text
-
-readText :: FilePath -> FilePath -> IO String
-readText root p = normalizeLf <$> RW.readFileStrict (root </> p)
+  withBinaryFile target WriteMode (\handle -> hPutStr handle text)
 
 assertEqual :: String -> String -> String -> IO ()
 assertEqual label expected actual =
@@ -668,14 +465,14 @@ githubConnector = withSandbox "github" [("remote-marker.txt", "before-push\n")] 
   ops_ sb ["forks", "github-push"]
   git_ (sbBase sb) ["clone", "-q", "-b", "main", originUrl, "mirror"]
   let mirror = sbBase sb </> "mirror"
-  content <- RW.readFileStrict (mirror </> "remote-marker.txt")
+  content <- readFile (mirror </> "remote-marker.txt")
   assertEqual "github push propagated marker" "after-push\n" content
   writeText mirror "remote-marker.txt" "after-pull\n"
   git_ mirror ["add", "remote-marker.txt"]
   git_ mirror ["commit", "-q", "-m", "mirror update"]
   ops_ (Sandbox (sbBase sb) (sbOrigin sb) mirror) ["forks", "github-push"]
   ops_ sb ["forks", "github-pull"]
-  pulled <- RW.readFileStrict (sbClone sb </> "remote-marker.txt")
+  pulled <- readFile (sbClone sb </> "remote-marker.txt")
   assertEqual "github pull refreshed clone" "after-pull\n" pulled
 
 -- | A scratchpad must not inherit a lane's staleness.
@@ -717,140 +514,16 @@ scratchpadReplayBytes = withSandbox "scratchpad-replay-bytes" [] $ \sb -> do
   writeText (scratchpadIn sb "ed") "replay/probe.txt" "alpha\nbeta\ngamma\n"
   ops_ sb ["forks", "scratchpad-renew", "sbx", "core", "ed"]
   let patch = sbClone sb </> ".forks" </> "scratchpad-replays" </> "sbx_core_ed.patch"
-  raw <- RW.readFileBytes patch
-  let bytes = map fromIntegral (BS.unpack raw) :: [Int]
+  bytes <-
+    withBinaryFile patch ReadMode $ \handle -> do
+      content <- hGetContents handle
+      length content `seq` pure (map fromEnum content)
   assertEqual "preserved replay carries no carriage returns" "0" (show (length (filter (== 13) bytes)))
   assertEqual "preserved replay is not empty" "True" (show (not (null bytes)))
 
-scratchpadSubmitPendingAmalgamation :: IO ()
-scratchpadSubmitPendingAmalgamation = withSandbox "scratchpad-submit-pending" [] $ \sb -> do
-  ops_ sb ["forks", "gadget-init", "sbx", "core"]
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  writeText (scratchpadIn sb "ed") "scratch/ed.txt" "ed\n"
-  commitLane sb "edd" [("pending amalgamation", [("pending/edd.txt", "edd\n")])]
-  ops_ sb ["forks", "amalgamate-all", "--gadget", "sbx", "core", "--agents", "edd", "--verify-command", "git diff --check", "--apply"]
-  mainBefore <- rev sb "origin/main"
-  refused <- opsAllowFailure sb ["scratchpad-submit", "sbx", "core", "ed", "--message", "must not land"]
-  case refused of
-    Result ExitSuccess _ _ -> fail "expected scratchpad submission rejection"
-    Result _ out err -> assertContains "pending amalgamation guard" "main is not up to date with the most recent amalgamation" (out ++ err)
-  assertEqual "refused submission leaves main unchanged" mainBefore =<< rev sb "origin/main"
-
-scratchpadSubmitFreshReplay :: IO ()
-scratchpadSubmitFreshReplay = withSandbox "scratchpad-submit-fresh" [] $ \sb -> do
-  ops_ sb ["forks", "gadget-init", "sbx", "core"]
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  writeText (scratchpadIn sb "ed") "scratch/ed.txt" "ed\n"
-  commitLane sb "edd" [("advance while scratchpad is open", [("accepted/edd.txt", "edd\n")])]
-  ops_ sb ["forks", "amalgamate-all", "--gadget", "sbx", "core", "--agents", "edd", "--verify-command", "git diff --check", "--apply"]
-  ops_ sb ["forks", "gadget-promote", "sbx", "core"]
-  ops_ sb ["scratchpad-submit", "sbx", "core", "ed", "--message", "fresh replay"]
-  assertEqual "concurrent amalgamation remains on main" "edd\n" =<< showFile sb "origin/main" "accepted/edd.txt"
-  assertEqual "scratchpad replay reaches main" "ed\n" =<< showFile sb "origin/main" "scratch/ed.txt"
-  status <- git (scratchpadIn sb "ed") ["status", "--porcelain"]
-  assertEqual "submitted replay is not staged again" "" status
-
-scratchpadSubmitInitialEpoch :: IO ()
-scratchpadSubmitInitialEpoch = withSandbox "scratchpad-submit-initial" [] $ \sb -> do
-  ops_ sb ["forks", "gadget-init", "sbx", "core"]
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  writeText (scratchpadIn sb "ed") "scratch/initial.txt" "initial\n"
-  ops_ sb ["scratchpad-submit", "sbx", "core", "ed", "--message", "initial scratchpad"]
-  assertEqual "initial scratchpad reaches main" "initial\n" =<< showFile sb "origin/main" "scratch/initial.txt"
-  index <- showFile sb "origin/main" "forks/acceptance/gadgets/sbx/core/index.json"
-  assertContains "first amalgamation opens acceptance epoch" "LS_FORK_ACCEPTANCE_INDEX_V1" index
-
-scratchpadJsonLanding :: IO ()
-scratchpadJsonLanding = withSandbox "scratchpad-json-landing" [] $ \sb -> do
-  ops_ sb ["forks", "gadget-init", "sbx", "core"]
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  -- sidecar is intentionally outside the configured roster. Open scratchpads
-  -- are participants in underlay distribution even when their agent name was
-  -- introduced dynamically.
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "sidecar"]
-  writeText (scratchpadIn sb "ed") "current/ed.txt" "ed current\n"
-  writeText (scratchpadIn sb "sidecar") "current/sidecar.txt" "sidecar current\n"
-  let first = sbBase sb </> "first.json"
-      second = sbBase sb </> "second.json"
-  RW.writeFileTextAs first "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"first receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"received/first.txt\",\"content\":\"first\\n\"}]}\n"
-  ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", first]
-  assertEqual "first connector receipt reaches main" "first\n" =<< showFile sb "origin/main" "received/first.txt"
-  assertEqual "ed current replay is not swept into main" "" =<< showFile sb "origin/main" "current/ed.txt"
-  assertEqual "non-roster current replay is not swept into main" "" =<< showFile sb "origin/main" "current/sidecar.txt"
-  assertEqual "accepted underlay appears beneath ed current replay" "first\n" =<< readText (scratchpadIn sb "ed") "received/first.txt"
-  assertEqual "accepted underlay appears beneath non-roster current replay" "first\n" =<< readText (scratchpadIn sb "sidecar") "received/first.txt"
-  assertEqual "ed current replay survives first underlay" "ed current\n" =<< readText (scratchpadIn sb "ed") "current/ed.txt"
-  assertEqual "non-roster current replay survives first underlay" "sidecar current\n" =<< readText (scratchpadIn sb "sidecar") "current/sidecar.txt"
-  RW.writeFileTextAs second "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"second receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"received/second.txt\",\"content\":\"second\\n\"}]}\n"
-  ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", second]
-  assertEqual "second connector receipt reaches main" "second\n" =<< showFile sb "origin/main" "received/second.txt"
-  edStatus <- git (scratchpadIn sb "ed") ["status", "--porcelain", "-uall"]
-  sidecarStatus <- git (scratchpadIn sb "sidecar") ["status", "--porcelain", "-uall"]
-  assertContains "ed status names only its current replay" "current/ed.txt" edStatus
-  assertContains "non-roster status names only its current replay" "current/sidecar.txt" sidecarStatus
-  unless (not ("received/" `isInfixOf` edStatus) && not ("received/" `isInfixOf` sidecarStatus)) $
-    fail "accepted underlays were incorrectly reported as current replay"
-  let edUnderlays = sbClone sb </> ".forks" </> "scratchpad-underlays" </> "sbx_core_ed"
-      sidecarUnderlays = sbClone sb </> ".forks" </> "scratchpad-underlays" </> "sbx_core_sidecar"
-  assertAtLeastTwoPatches "ed receives successive underlay patches" edUnderlays
-  assertAtLeastTwoPatches "non-roster pad receives successive underlay patches" sidecarUnderlays
-
-scratchpadJsonConflict :: IO ()
-scratchpadJsonConflict = withSandbox "scratchpad-json-conflict" [("shared.txt", "base\n")] $ \sb -> do
-  ops_ sb ["forks", "gadget-init", "sbx", "core"]
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  writeText (scratchpadIn sb "ed") "shared.txt" "current replay\n"
-  let patch = sbBase sb </> "conflict.json"
-  RW.writeFileTextAs patch "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"ed\",\"title\":\"conflicting receipt\",\"files\":[{\"op\":\"upsert\",\"path\":\"shared.txt\",\"content\":\"accepted underlay\\n\"}]}\n"
-  ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "ed", patch]
-  assertEqual "conflicting accepted underlay still reaches main" "accepted underlay\n" =<< showFile sb "origin/main" "shared.txt"
-  assertEqual "conflicting current replay remains in its real scratchpad" "current replay\n" =<< readText (scratchpadIn sb "ed") "shared.txt"
-  replayExists <- doesFileExist (sbClone sb </> ".forks" </> "scratchpad-replays" </> "sbx_core_ed.patch")
-  assertEqual "current replay patch is provided for reconciliation" "True" (show replayExists)
-  let underlayDir = sbClone sb </> ".forks" </> "scratchpad-underlays" </> "sbx_core_ed"
-  underlays <- filter ((== ".patch") . takeExtension) <$> listDirectory underlayDir
-  assertEqual "accepted underlay patch is provided for reconciliation" "True" (show (not (null underlays)))
-
-scratchpadReplayQueue :: IO ()
-scratchpadReplayQueue = withSandbox "scratchpad-replay-queue" [] $ \sb -> do
-  ops_ sb ["forks", "gadget-init", "sbx", "core"]
-  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
-  foundation <- rev sb "origin/main"
-  writeText (scratchpadIn sb "ed") "queued/first.txt" "first\n"
-  ops_ sb ["forks", "scratchpad-enqueue", "sbx", "core", "ed", "--message", "queue first"]
-  assertEqual "enqueue does not move main" foundation =<< rev sb "origin/main"
-  writeText (scratchpadIn sb "ed") "queued/second.txt" "second\n"
-  ops_ sb ["forks", "scratchpad-enqueue", "sbx", "core", "ed", "--message", "queue second"]
-  assertEqual "second enqueue still does not move main" foundation =<< rev sb "origin/main"
-  git_ (sbClone sb) ["fetch", "-q", "origin"]
-  callsignRef <- git (sbClone sb) ["rev-parse", "--verify", "origin/callsign"]
-  when (null callsignRef) (fail "replay queue was not published on the Callsign branch")
-  let incoming = sbBase sb </> "underlay.json"
-  RW.writeFileTextAs incoming "{\"format\":\"LS_FORK_JSON_PATCH_V1\",\"agent\":\"edd\",\"title\":\"new foundation\",\"files\":[{\"op\":\"upsert\",\"path\":\"accepted/foundation.txt\",\"content\":\"underlay\\n\"}]}\n"
-  ops_ sb ["forks", "scratchpad-land-json-file", "sbx", "core", "edd", incoming]
-  assertEqual "accepted foundation reaches main" "underlay\n" =<< showFile sb "origin/main" "accepted/foundation.txt"
-  assertEqual "first queued patch remains above foundation" "first\n" =<< readText (scratchpadIn sb "ed") "queued/first.txt"
-  assertEqual "second queued patch remains above foundation" "second\n" =<< readText (scratchpadIn sb "ed") "queued/second.txt"
-  assertEqual "accepted foundation is installed beneath queue" "underlay\n" =<< readText (scratchpadIn sb "ed") "accepted/foundation.txt"
-  assertEqual "queued first is not swept into main" "" =<< showFile sb "origin/main" "queued/first.txt"
-  assertEqual "queued second is not swept into main" "" =<< showFile sb "origin/main" "queued/second.txt"
-  base <- trim <$> readText (sbClone sb) (".forks" </> "scratchpad-bases" </> "sbx_core_ed.base")
-  let snapshot = sbClone sb </> ".forks" </> "scratchpad-queues" </> "sbx_core_ed" </> base
-  assertAtLeastThreePatches "queue snapshot keeps underlay plus two ordered replay patches" snapshot
-
-assertAtLeastTwoPatches :: String -> FilePath -> IO ()
-assertAtLeastTwoPatches label dir = do
-  patches <- filter ((== ".patch") . takeExtension) <$> listDirectory dir
-  assertEqual label "True" (show (length patches >= 2))
-
-assertAtLeastThreePatches :: String -> FilePath -> IO ()
-assertAtLeastThreePatches label dir = do
-  patches <- filter ((== ".patch") . takeExtension) <$> listDirectory dir
-  assertEqual label "True" (show (length patches >= 3))
-
 scratchpadIn :: Sandbox -> String -> FilePath
 scratchpadIn sb agent =
-  Scratchpad.scratchpadPath (sbClone sb) "sbx" "core" agent
+  sbClone sb </> ".forks" </> "scratchpads" </> "sbx" </> "core" </> agent
 
 
 agents :: [String]

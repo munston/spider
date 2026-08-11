@@ -5,7 +5,6 @@ import Data.List
 import Merlin.Types
 import System.Directory
 import System.FilePath
-import qualified ReadWriteAndType as RW
 
 data GuardSpec = GuardSpec
   { guardLabel :: String,
@@ -118,7 +117,7 @@ scanGuardBypassLine root file n line
 scanGuardBypassFile :: FilePath -> IO [Issue]
 scanGuardBypassFile file = do
   root <- makeAbsolute "."
-  text <- RW.readFileStrict file
+  text <- readFile file
   let fileLines = lines text
   pure (concat (zipWith (scanGuardBypassLine root file) [1 ..] fileLines))
 
@@ -164,7 +163,7 @@ guardSpecIssues spec = do
         [ Issue (guardLabel spec) 0 Error "shielding-guard-missing" ("canonical file not found: " ++ guardLabel spec)
         ]
     Just path -> do
-      text <- RW.readFileStrict path
+      text <- readFile path
       let rel = normalise path
           missingTokens = [token | token <- guardRequired spec, not (token `isInfixOf` text)]
           activeMissing =
