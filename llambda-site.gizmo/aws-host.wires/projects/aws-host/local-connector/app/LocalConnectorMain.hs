@@ -582,6 +582,11 @@ route manager conn "POST" "/interaction-authorizations" headers body =
 -- needs no credentials and no outbound reach of its own.
 route _ conn "GET" "/results" headers _ = do
   results <- Landing.readPendingResults
+  forM_ results $ \result ->
+    Landing.progress
+      (Landing.resultPatch result)
+      "browser-collect"
+      ("result=" ++ show (Landing.resultId result) ++ " handed to llambda.net")
   sendJson conn 200 (ConnectorOrigin.allowedOrigin headers) (object ["ok" .= True, "results" .= results])
 route _ conn "GET" "/messages" headers _ = do
   messages <- SignedMessages.readPendingMessages
@@ -599,6 +604,13 @@ route _ conn "GET" path headers _
 route _ conn "POST" path headers _
   | Just theId <- resultAckId path = do
       acknowledged <- Landing.acknowledgeResult theId
+      when acknowledged $ do
+        results <- Landing.readResults
+        let patchId =
+              case [Landing.resultPatch result | result <- results, Landing.resultId result == theId] of
+                (value : _) -> value
+                [] -> Nothing
+        Landing.progress patchId "browser-ack" ("result=" ++ show theId ++ " uploaded and acknowledged")
       sendJson conn (if acknowledged then 200 else 404) (allowedOrigin headers) (object ["ok" .= acknowledged, "result_id" .= theId])
   | Just theId <- messageAckId path = do
       acknowledged <- SignedMessages.acknowledgeMessage theId
