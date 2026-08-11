@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-11T13:31:54Z",
+  "agent": "stacking",
+  "epoch": 27,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "gizmos-and-gadgets",
+  "gizmo": "machine",
+  "required_commit": "4cd5473db2a5b0c04d2ccaad9dc8bae3bd5520eb",
+  "status": "accepted"
+}
