@@ -41,6 +41,7 @@ import System.IO
 import ReadWriteAndType.CommandProcessor
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
+import qualified Wires.ShortBuildPath as ShortBuildPath
 
 data StreamTag = StdOut | StdErr
   deriving (Eq, Show)
@@ -146,6 +147,7 @@ parseCopyFlags = go []
 runBuildExe :: CabalExecRequest -> IO ExitCode
 runBuildExe request = do
   createDirectoryIfMissing True (cerLogDir request)
+  (buildDir, cabalArgs) <- ShortBuildPath.prepareCabalArgs (cerWorkDir request) (cerCabalArgs request)
   let rawPath = cerLogDir request </> "cabal-raw.log"
       eventPath = cerLogDir request </> "cabal-events.log"
       hasCopies = not (null (cerCopies request))
@@ -153,21 +155,24 @@ runBuildExe request = do
         if hasCopies
           then "wires:cabal:begin:build-exe"
           else "wires:cabal:begin:build-only"
-  when (not hasCopies) $ emitLine beginTag
-  (exitCode, out, err, taggedLines) <- runCabalTagged (cerWorkDir request) (cerCabalArgs request)
+      buildDirEvent = "wires:cabal:builddir\t" ++ encodePayload buildDir
+  when (not hasCopies) $ do
+    emitLine beginTag
+    emitLine buildDirEvent
+  (exitCode, out, err, taggedLines) <- runCabalTagged (cerWorkDir request) cabalArgs
   RW.writeFileTextAs rawPath (renderRawLog taggedLines)
   let (finalState, events) = classifyBuildExeTagged taggedLines
       footer =
         [ "wires:cabal:unclassified:" ++ show (csUnclassified finalState),
           "wires:cabal:end:" ++ showProcessExit exitCode
         ]
-      fullLog = beginTag : events ++ footer
+      fullLog = beginTag : buildDirEvent : events ++ footer
   RW.writeFileTextAs eventPath (renderEvents fullLog)
   case exitCode of
     ExitSuccess ->
       if hasCopies
         then do
-          copyResult <- tryCopyBuiltExes request
+          copyResult <- tryCopyBuiltExes buildDir request
           case copyResult of
             Left message -> do
               emitLine ("wires:cabal:copy-failed\t" ++ encodePayload message)
@@ -640,12 +645,12 @@ installedToolLine base = "installed tool: " ++ toolExe base
 
 -- One cabal build, then one copy per requested pair; the first missing built
 -- exe aborts with Left so a partial install cannot be reported as success.
-tryCopyBuiltExes :: CabalExecRequest -> IO (Either String [FilePath])
-tryCopyBuiltExes request = go (cerCopies request) []
+tryCopyBuiltExes :: FilePath -> CabalExecRequest -> IO (Either String [FilePath])
+tryCopyBuiltExes buildDir request = go (cerCopies request) []
   where
     go [] done = pure (Right (reverse done))
     go ((exeBase, destBin) : rest) done = do
-      source <- findBuiltExe (cerWorkDir request) exeBase
+      source <- findBuiltExe buildDir (cerWorkDir request) exeBase
       case source of
         Nothing ->
           pure
@@ -698,10 +703,10 @@ freeAsideName base n = do
     renameFile base candidate
     pure candidate
 
-findBuiltExe :: FilePath -> String -> IO (Maybe FilePath)
-findBuiltExe workDir exeBase = do
+findBuiltExe :: FilePath -> FilePath -> String -> IO (Maybe FilePath)
+findBuiltExe buildDir workDir exeBase = do
   cabalExe <- resolveCabalExe
-  let spec = Cmd.inDirectory workDir (Cmd.proc cabalExe ["list-bin", "exe:" ++ exeBase, "--project-file=cabal.project"])
+  let spec = Cmd.inDirectory workDir (Cmd.proc cabalExe ["list-bin", "exe:" ++ exeBase, "--project-file=cabal.project", "--builddir=" ++ buildDir])
   (code, out, _) <- Cmd.readCreateProcessWithExitCode spec ""
   case code of
     ExitFailure _ -> pure Nothing

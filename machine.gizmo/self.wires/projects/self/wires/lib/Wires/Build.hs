@@ -41,6 +41,7 @@ import ReadWriteAndType.CommandProcessor
 import qualified Garrage.Verification as GarrageVerification
 import qualified Wires.Check as Check
 import qualified Wires.Object as Object
+import qualified Wires.ShortBuildPath as ShortBuildPath
 -- prefer invoking the Cmd.system `robocopy` utility rather than depending
 -- on the `robocop` library so this package stays lightweight
 import Data.Time.Clock
@@ -566,7 +567,7 @@ removeProjectBin binDir = do
 
 removeCabalBuildCache :: FilePath -> IO Bool
 removeCabalBuildCache root = do
-  let cache = root </> "projects" </> "dist-newstyle"
+  cache <- ShortBuildPath.shortBuildDirFor (root </> "projects")
   exists <- doesDirectoryExist cache
   if exists
     then do
@@ -590,7 +591,7 @@ cabalInstallProject root package = do
             , "--installdir=" ++ packageRelativePath package </> "bin"
             , "--overwrite-policy=always"
             ]
-      code <- Cmd.withCreateProcess (Cmd.inDirectory (root </> "projects") (Cmd.proc "cabal" args)) waitForCreatedProcess
+      code <- runCabalAt (root </> "projects") args
       return (packageDir package, code)
 
 cabalInstallSingleProjectBin :: FilePath -> FilePath -> IO String
@@ -621,7 +622,7 @@ cabalHaddockSingleProject root packageRelative = do
         then return ("haddock skipped for dependency-heavy project: " ++ packageRelative)
         else do
           let args = ["v2-haddock", cabalPackageName (packageName pkgLocation)]
-          code <- Cmd.withCreateProcess (Cmd.inDirectory (root </> "projects") (Cmd.proc "cabal" args)) waitForCreatedProcess
+          code <- runCabalAt (root </> "projects") args
           case code of
             ExitSuccess -> return ("haddock generated for project: " ++ packageRelative)
             _ -> error ("haddock failed for project: " ++ packageRelative)
@@ -1177,7 +1178,7 @@ cabalTestProject root package = do
     Nothing -> return (packageDir package, ExitSuccess)
     Just _ -> do
       let args = ["v2-test", cabalPackageName (packageName package) ++ ":" ++ cabalPackageName (packageName package) ++ "-cog"]
-      code <- Cmd.withCreateProcess (Cmd.inDirectory (root </> "projects") (Cmd.proc "cabal" args)) waitForCreatedProcess
+      code <- runCabalAt (root </> "projects") args
       return (packageDir package, code)
 
 findHaddockHtmlDir :: FilePath -> String -> IO FilePath
@@ -1189,12 +1190,18 @@ findHaddockHtmlDir root packageCabalName = do
 
 findMaybeHaddockHtmlDir :: FilePath -> String -> IO (Maybe FilePath)
 findMaybeHaddockHtmlDir root packageCabalName = do
-  let buildRoot = root </> "projects" </> "dist-newstyle" </> "build"
+  cabalBuildRoot <- ShortBuildPath.shortBuildDirFor (root </> "projects")
+  let buildRoot = cabalBuildRoot </> "build"
   candidates <- findDirectoriesNamed buildRoot packageCabalName
   withIndex <- filterM (\dir -> doesFileExist (dir </> "index.html")) candidates
   case withIndex of
     path:_ -> return (Just path)
     [] -> return Nothing
+
+runCabalAt :: FilePath -> [String] -> IO ExitCode
+runCabalAt workDir args = do
+  (_, preparedArgs) <- ShortBuildPath.prepareCabalArgs workDir args
+  Cmd.withCreateProcess (Cmd.inDirectory workDir (Cmd.proc "cabal" preparedArgs)) waitForCreatedProcess
 
 findDirectoriesNamed :: FilePath -> String -> IO [FilePath]
 findDirectoriesNamed root name = do

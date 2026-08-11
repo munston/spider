@@ -45,7 +45,10 @@ goto verify
 if not exist "%TOP%" mkdir "%TOP%"
 if not exist "%PROJECTS%" mkdir "%PROJECTS%"
 pushd "%SEED%"
-cabal install all:exes --project-file=cabal.project --install-method=copy --installdir="%TOP%" --overwrite-policy=always
+call "%ROOT%\short-cabal-builddir.bat" "%ROOT%\..\.." "%SEED%" CABAL_BUILD_DIR
+if errorlevel 1 exit /b !ERRORLEVEL!
+echo [bootstrap] cabal build directory: !CABAL_BUILD_DIR!
+cabal install all:exes --project-file=cabal.project --builddir="!CABAL_BUILD_DIR!" --install-method=copy --installdir="%TOP%" --overwrite-policy=always
 set "RC=!ERRORLEVEL!"
 popd
 if not "!RC!"=="0" exit /b !RC!

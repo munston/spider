@@ -17,6 +17,7 @@ import Folders.Routes
 import qualified Garrage.Descriptor as Descriptor
 import qualified Garrage.Buttons as GButtons
 import qualified Garrage.Verification as Verification
+import qualified Garrage.ShortBuildPath as ShortBuildPath
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
  
@@ -604,7 +605,8 @@ runCapturedBuild program args mcwd = do
 
 runQuietCabal :: FilePath -> [String] -> IO ExitCode
 runQuietCabal projectRoot cabalArgs = do
-  let spec = Cmd.pipeOutput (Cmd.inDirectory projectRoot (Cmd.proc "cabal" cabalArgs))
+  preparedArgs <- ShortBuildPath.prepareCabalArgs projectRoot cabalArgs
+  let spec = Cmd.pipeOutput (Cmd.inDirectory projectRoot (Cmd.proc "cabal" preparedArgs))
   (mbOut, mbErr, _, processHandle) <- Cmd.createProcess spec
   case (mbOut, mbErr) of
     (Just out, Just err) -> do

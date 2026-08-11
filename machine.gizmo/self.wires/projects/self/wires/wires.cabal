@@ -35,6 +35,7 @@ library
       Wires.Extensions.WireProject
       Wires.GofurAdvance
       Wires.CabalEmit
+      Wires.ShortBuildPath
       Wires.CodebaseSafety
       Wires.ShieldingScan
     Wires.Extensions.GofurCompat
@@ -86,6 +87,22 @@ test-suite wires-cog
     , process
     , wires
 
+  default-language:
+      Haskell2010
+  ghc-options: -Wall
+
+test-suite short-build-path-contract
+  type:
+      exitcode-stdio-1.0
+  main-is:
+      ShortBuildPathSpec.hs
+  hs-source-dirs:
+      test
+  build-depends:
+      base >=4.14 && <5
+    , directory
+    , filepath
+    , wires
   default-language:
       Haskell2010
   ghc-options: -Wall

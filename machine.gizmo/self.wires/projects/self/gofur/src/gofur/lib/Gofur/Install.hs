@@ -18,6 +18,7 @@ import qualified Gofur.Codegen as Codegen
 import qualified Gofur.Verification as Verification
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
+import qualified Garrage.ShortBuildPath as ShortBuildPath
 
 garrageToNutFile :: FilePath -> FilePath -> IO String
 garrageToNutFile root packageRelative = do
@@ -173,17 +174,18 @@ installWithRetry wiresRoot projectRoot packageName installDir target = do
       runQuietInstall wiresRoot projectRoot packageName installDir
 
 runQuietInstall :: FilePath -> FilePath -> String -> FilePath -> IO ExitCode
-runQuietInstall _ projectRoot packageName installDir =
-  runCapturedProcess
-    "cabal"
-    [ "install",
-      "exe:" ++ packageName,
-      "--project-file=cabal.project",
-      "--install-method=copy",
-      "--installdir=" ++ installDir,
-      "--overwrite-policy=always"
-    ]
-    (Just projectRoot)
+runQuietInstall _ projectRoot packageName installDir = do
+  args <-
+    ShortBuildPath.prepareCabalArgs
+      projectRoot
+      [ "install",
+        "exe:" ++ packageName,
+        "--project-file=cabal.project",
+        "--install-method=copy",
+        "--installdir=" ++ installDir,
+        "--overwrite-policy=always"
+      ]
+  runCapturedProcess "cabal" args (Just projectRoot)
 
 runCapturedProcess :: FilePath -> [String] -> Maybe FilePath -> IO ExitCode
 runCapturedProcess program args mcwd = do
@@ -583,5 +585,4 @@ cleanupStalePhaseArtifacts buttonsDir phase keep = do
       when (phase `List.isPrefixOf` entry && entry `notElem` keep && takeExtension entry `elem` [".button", ".buttons"]) $ do
         fileExists <- doesFileExist (buttonsDir </> entry)
         when fileExists (removeFile (buttonsDir </> entry))
-
 

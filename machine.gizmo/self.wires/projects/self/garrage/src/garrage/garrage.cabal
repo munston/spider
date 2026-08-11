@@ -10,6 +10,7 @@ library
       Garrage.Buttons
       Garrage.Verification
       Garrage.Check
+      Garrage.ShortBuildPath
 
   hs-source-dirs:
       lib
