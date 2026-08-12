@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-12T06:54:55Z",
+  "created_at": "2026-08-12T07:02:59Z",
   "entries": [
     {
       "agent": "ed",
@@ -151,13 +151,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "descriptor add spoons"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:02:59Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "b9fed5d0651a2a8560eabcdd2b394ab874af1f9d1696308334a804cc39d749af",
+      "payload_path": "forks/replay-ledger/payloads/b9/b9fed5d0651a2a8560eabcdd2b394ab874af1f9d1696308334a804cc39d749af.json",
+      "sequence": 11,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Fix Spock authority prefix predicates"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 11,
+  "next_sequence": 12,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-12T06:54:55Z"
+  "updated_at": "2026-08-12T07:02:59Z"
 }
