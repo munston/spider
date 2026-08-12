@@ -1321,464 +1321,6 @@ writeEffectiveCabalFor file gadget = do
 -- its buttons/onepush regenerate at the new home. Reverse junctions (another gadget
 -- junctioning TO this one) are not handled; the split gadget is expected to be a
 -- consumer, not a provider.
-renameGizmo :: FilePath -> String -> IO String
-renameGizmo file newName = do
-  source <- load file
-  validateSimpleName "gizmo" newName
-  let oldName = unGizmoName (gizmoName source)
-      oldRoot = gizmoRoot source
-      collectionRoot = takeDirectory oldRoot
-      newRoot = collectionRoot </> newName ++ ".gizmo"
-      oldAuthority = file
-      newAuthority = newRoot </> newName ++ ".gadgets"
-  when (oldName == newName) (fail "rename-gizmo requires a different name")
-  exists <- doesPathExist newRoot
-  when exists (fail ("rename-gizmo target already exists: " ++ newRoot))
-  authorities <- collectionAuthorityFiles collectionRoot
-  let touchedRoots = nub (oldRoot : newRoot : map takeDirectory authorities)
-  withGizmoTransaction ("rename-gizmo-" ++ oldName ++ "-" ++ newName) touchedRoots $ do
-    renamePath oldRoot newRoot
-    renamePath
-      (newRoot </> oldName ++ ".gadgets")
-      newAuthority
-    forM_ authorities $ \authority -> do
-      let actual =
-            if normalise authority == normalise oldAuthority
-              then newAuthority
-              else authority
-      raw <- RW.readFileStrict actual
-      RW.writeFileTextAs actual (renameGizmoAuthority oldName newName raw)
-    moveIfExists
-      (newRoot </> oldName ++ ".bat")
-      (newRoot </> newName ++ ".bat")
-    moveIfExists
-      (newRoot </> oldName ++ ".config")
-      (newRoot </> newName ++ ".config")
-    checkResult <- load newAuthority >>= checkGizmo
-    collectionResult <- checkCollectionIntegrity newAuthority
-    pure $
-      unlines
-        [ "renamed gizmo " ++ oldName ++ " -> " ++ newName,
-          "  root: " ++ oldRoot ++ " -> " ++ newRoot,
-          RW.trimTrailing checkResult,
-          RW.trimTrailing collectionResult
-        ]
-
-renameGadget :: FilePath -> String -> String -> IO String
-renameGadget file oldName newName = do
-  source <- load file
-  validateSimpleName "gadget" oldName
-  validateSimpleName "gadget" newName
-  when (oldName == newName) (fail "rename-gadget requires a different name")
-  oldGadget <- either fail pure (lookupGadget (GadgetName oldName) source)
-  when (M.member (GadgetName newName) (gizmoGadgets source)) $
-    fail ("rename-gadget target already exists: " ++ newName)
-  let sourceGizmo = unGizmoName (gizmoName source)
-      oldRoot = gadgetRoot oldGadget
-      newRoot = takeDirectory oldRoot </> newName ++ ".wires"
-      collectionRoot = takeDirectory (gizmoRoot source)
-  exists <- doesPathExist newRoot
-  when exists (fail ("rename-gadget target root already exists: " ++ newRoot))
-  authorities <- collectionAuthorityFiles collectionRoot
-  let touchedRoots = nub (map takeDirectory authorities)
-  withGizmoTransaction ("rename-gadget-" ++ oldName ++ "-" ++ newName) touchedRoots $ do
-    renamePath oldRoot newRoot
-    renameRootStageDescriptor newRoot oldName newName
-    moveIfExists
-      (gizmoRoot source </> oldName ++ ".bat")
-      (gizmoRoot source </> newName ++ ".bat")
-    moveIfExists
-      (gizmoRoot source </> oldName ++ ".config")
-      (gizmoRoot source </> newName ++ ".config")
-    forM_ authorities $ \authority -> do
-      raw <- RW.readFileStrict authority
-      RW.writeFileTextAs authority (renameGadgetAuthority sourceGizmo oldName newName raw)
-    _ <- writeEffectiveCabalFor file newName
-    checkResult <- load file >>= checkGizmo
-    collectionResult <- checkCollectionIntegrity file
-    pure $
-      unlines
-        [ "renamed gadget " ++ sourceGizmo ++ ":" ++ oldName ++ " -> " ++ sourceGizmo ++ ":" ++ newName,
-          "  root: " ++ oldRoot ++ " -> " ++ newRoot,
-          RW.trimTrailing checkResult,
-          RW.trimTrailing collectionResult
-        ]
-
-renamePackage :: FilePath -> String -> String -> String -> IO String
-renamePackage file gadgetName oldName newName = do
-  source <- load file
-  validateSimpleName "gadget" gadgetName
-  validateSimpleName "package" oldName
-  validateSimpleName "package" newName
-  when (oldName == newName) (fail "rename-package requires a different name")
-  gadget <- either fail pure (lookupGadget (GadgetName gadgetName) source)
-  let root = gadgetRoot gadget
-      projectsRoot = root </> "projects"
-      oldRoot = projectsRoot </> oldName
-      newRoot = projectsRoot </> newName
-  oldExists <- doesDirectoryExist oldRoot
-  unless oldExists (fail ("rename-package source does not exist: " ++ oldRoot))
-  newExists <- doesPathExist newRoot
-  when newExists (fail ("rename-package target already exists: " ++ newRoot))
-  withGizmoTransaction ("rename-package-" ++ oldName ++ "-" ++ newName) [gizmoRoot source] $ do
-    renamePath oldRoot newRoot
-    renamePackageCabalFile newRoot oldName newName
-    descriptorFiles <- packageDescriptorFiles root
-    forM_ descriptorFiles $ \descriptor -> do
-      raw <- RW.readFileStrict descriptor
-      RW.writeFileTextAs descriptor (renamePackageDescriptor oldName newName raw)
-    _ <- writeEffectiveCabalFor file gadgetName
-    checkResult <- load file >>= checkGizmo
-    collectionResult <- checkCollectionIntegrity file
-    pure $
-      unlines
-        [ "renamed package " ++ oldName ++ " -> " ++ newName,
-          "  gadget: " ++ unGizmoName (gizmoName source) ++ ":" ++ gadgetName,
-          "  root: " ++ oldRoot ++ " -> " ++ newRoot,
-          RW.trimTrailing checkResult,
-          RW.trimTrailing collectionResult
-        ]
-
--- | Move a package from one gadget's projects folder into another's.
---
--- Packages may move freely between gadgets, which is a project-folder level
--- rearrangement. They may not move between gizmos that are not junctioned --
--- that boundary is what an unjunctioned gizmo exists to assert, and this is the
--- only layer that can see the junction graph to enforce it. Both authorities are
--- rewritten and both lifecycles regenerated inside one transaction, so a failure
--- cannot leave the package owned by neither gadget.
-movePackage :: FilePath -> String -> String -> String -> IO String
-movePackage file packageName fromGadget toGadget = do
-  source <- load file
-  validateSimpleName "gadget" fromGadget
-  validateSimpleName "gadget" toGadget
-  validateSimpleName "package" packageName
-  when (fromGadget == toGadget) (fail "move-package requires a different destination gadget")
-  from <- either fail pure (lookupGadget (GadgetName fromGadget) source)
-  to <- either fail pure (lookupGadget (GadgetName toGadget) source)
-  let oldRoot = gadgetRoot from </> "projects" </> packageName
-      newRoot = gadgetRoot to </> "projects" </> packageName
-  oldExists <- doesDirectoryExist oldRoot
-  unless oldExists (fail ("move-package source does not exist: " ++ oldRoot))
-  newExists <- doesPathExist newRoot
-  when newExists (fail ("move-package target already exists: " ++ newRoot))
-  -- The destination must be reachable from the moving gadget. Without this a
-  -- package could be dropped into a gizmo that never declared a relationship.
-  fromContext <- loadContext file fromGadget
-  case Context.guardReachablePath fromContext (gadgetRoot to) of
-    Left e -> fail ("move-package refused: " ++ e)
-    Right _ -> pure ()
-  withGizmoTransaction ("move-package-" ++ packageName) [gizmoRoot source] $ do
-    renamePath oldRoot newRoot
-    _ <- writeEffectiveCabalFor file fromGadget
-    _ <- writeEffectiveCabalFor file toGadget
-    reloaded <- load file
-    fromGadget' <- either fail pure (lookupGadget (GadgetName fromGadget) reloaded)
-    toGadget' <- either fail pure (lookupGadget (GadgetName toGadget) reloaded)
-    _ <- regenerateGadgetLifecycle reloaded fromGadget' fromGadget file (gadgetRoot fromGadget') False
-    _ <- regenerateGadgetLifecycle reloaded toGadget' toGadget file (gadgetRoot toGadget') False
-    checkResult <- load file >>= checkGizmo
-    collectionResult <- checkCollectionIntegrity file
-    pure $
-      unlines
-        [ "moved package " ++ packageName,
-          "  from: " ++ fromGadget ++ " (" ++ oldRoot ++ ")",
-          "  into: " ++ toGadget ++ " (" ++ newRoot ++ ")",
-          "  note: expose-lib entries for " ++ packageName ++ " must name the new gadget",
-          RW.trimTrailing checkResult,
-          RW.trimTrailing collectionResult
-        ]
-
-collectionAuthorityFiles :: FilePath -> IO [FilePath]
-collectionAuthorityFiles collectionRoot = do
-  entries <- sort <$> listDirectory collectionRoot
-  filterM doesFileExist (mapMaybe (collectionAuthorityPath collectionRoot) entries)
-
-renameGizmoAuthority :: String -> String -> String -> String
-renameGizmoAuthority oldName newName =
-  unlines . map renameLine . lines
-  where
-    renameLine raw =
-      case words (takeWhile (/= '#') raw) of
-        ["gizmo", declared]
-          | declared == oldName -> preserveComment raw ("gizmo " ++ newName)
-        ("use-gizmo" : alias : rest)
-          | alias == oldName ->
-              preserveComment raw
-                (unwords ("use-gizmo" : newName : map renamePathToken rest))
-        ("junction" : consumer : provider : rest) ->
-          preserveComment raw
-            (unwords ("junction" : consumer : renameProvider provider : rest))
-        _ -> raw
-    renamePathToken token =
-      replaceText
-        (oldName ++ ".gizmo/" ++ oldName ++ ".gadgets")
-        (newName ++ ".gizmo/" ++ newName ++ ".gadgets")
-        ( replaceText
-            (oldName ++ ".gizmo\\" ++ oldName ++ ".gadgets")
-            (newName ++ ".gizmo\\" ++ newName ++ ".gadgets")
-            token
-        )
-    renameProvider provider =
-      case break (== ':') provider of
-        (alias, ':' : name)
-          | alias == oldName -> newName ++ ":" ++ name
-        _ -> provider
-
-renameGadgetAuthority :: String -> String -> String -> String -> String
-renameGadgetAuthority gizmo oldName newName =
-  unlines . map renameLine . lines
-  where
-    renameLine raw =
-      case words (takeWhile (/= '#') raw) of
-        ("gadget" : name : rest)
-          | name == oldName ->
-              preserveComment raw
-                (unwords ("gadget" : newName : map renameRootToken rest))
-        ("expose-lib" : name : rest)
-          | name == oldName ->
-              preserveComment raw
-                (unwords ("expose-lib" : newName : map renameRootToken rest))
-        ("expose-bin" : name : rest)
-          | name == oldName ->
-              preserveComment raw
-                (unwords ("expose-bin" : newName : map renameRootToken rest))
-        ("junction" : consumer : provider : rest) ->
-          preserveComment raw
-            ( unwords
-                ( "junction"
-                    : renameConsumer consumer
-                    : renameProvider provider
-                    : map renameRootToken rest
-                )
-            )
-        _ -> raw
-    renameConsumer value
-      | value == oldName = newName
-      | otherwise = value
-    renameProvider value
-      | value == oldName = newName
-      | value == gizmo ++ ":" ++ oldName = gizmo ++ ":" ++ newName
-      | otherwise = value
-    renameRootToken =
-      replaceText
-        (oldName ++ ".wires")
-        (newName ++ ".wires")
-
-renameRootStageDescriptor :: FilePath -> String -> String -> IO ()
-renameRootStageDescriptor root oldName newName = do
-  let oldDescriptor = root </> oldName ++ ".wire"
-      newDescriptor = root </> newName ++ ".wire"
-  oldExists <- doesFileExist oldDescriptor
-  newExists <- doesFileExist newDescriptor
-  when newExists (fail ("rename-gadget target descriptor already exists: " ++ newDescriptor))
-  when oldExists $ do
-    raw <- RW.readFileStrict oldDescriptor
-    RW.writeFileTextAs oldDescriptor (renameStageName oldName newName raw)
-    renamePath oldDescriptor newDescriptor
-  descriptors <- filter ((== ".wire") . takeExtension) <$> listDirectory root
-  when (not oldExists && length descriptors == 1) $ do
-    let descriptor = root </> head descriptors
-    raw <- RW.readFileStrict descriptor
-    RW.writeFileTextAs descriptor (renameStageName oldName newName raw)
-
-renameStageName :: String -> String -> String -> String
-renameStageName oldName newName =
-  unlines . map renameLine . lines
-  where
-    renameLine raw =
-      case break (== ':') raw of
-        (key, ':' : value)
-          | trim key == "name" && trim value == oldName ->
-              "name: " ++ newName
-        _ -> raw
-
-renamePackageCabalFile :: FilePath -> String -> String -> IO ()
-renamePackageCabalFile root oldName newName = do
-  let oldCabal = root </> oldName ++ ".cabal"
-      newCabal = root </> newName ++ ".cabal"
-  exists <- doesFileExist oldCabal
-  when exists $ do
-    raw <- RW.readFileStrict oldCabal
-    RW.writeFileTextAs oldCabal (renamePackageDescriptor oldName newName raw)
-    renamePath oldCabal newCabal
-
-packageDescriptorFiles :: FilePath -> IO [FilePath]
-packageDescriptorFiles root = do
-  entries <- listDirectory root
-  concat <$> mapM walk entries
-  where
-    walk entry = do
-      let path = root </> entry
-      isDir <- doesDirectoryExist path
-      if isDir
-        then
-          if entry `elem` generatedNames
-            then pure []
-            else packageDescriptorFiles path
-        else
-          pure
-            [ path
-            | takeExtension path `elem` [".nut", ".cog", ".project", ".wire", ".cabal"]
-            ]
-    generatedNames =
-      [ "dist-newstyle",
-        ".build",
-        ".install",
-        ".test",
-        ".buttons",
-        ".onepush",
-        "bin"
-      ]
-
-renamePackageDescriptor :: String -> String -> String -> String
-renamePackageDescriptor oldName newName =
-  replaceText ("/" ++ oldName ++ "/") ("/" ++ newName ++ "/")
-    . replaceText ("\\" ++ oldName ++ "\\") ("\\" ++ newName ++ "\\")
-    . replaceText ("name: " ++ oldName) ("name: " ++ newName)
-    . replaceText ("package: " ++ oldName) ("package: " ++ newName)
-    . replaceText ("package " ++ oldName) ("package " ++ newName)
-
-replaceText :: String -> String -> String -> String
-replaceText old new raw
-  | null old = raw
-  | otherwise =
-      case stripPrefix old raw of
-        Just rest -> new ++ replaceText old new rest
-        Nothing ->
-          case raw of
-            [] -> []
-            c : rest -> c : replaceText old new rest
-
-preserveComment :: String -> String -> String
-preserveComment original rewritten =
-  case dropWhile (/= '#') original of
-    [] -> rewritten
-    comment -> rewritten ++ " " ++ comment
-
-deleteGadget :: FilePath -> String -> IO String
-deleteGadget file gadget = do
-  source <- load file
-  assessment <- assessSplitGadget file gadget
-  unless (null (splitBlockers assessment)) $
-    fail (unlines ("delete-gadget refused:" : map ("  " ++) (splitBlockers assessment)))
-  consumers <- collectionJunctionConsumers file (unGizmoName (gizmoName source)) gadget
-  unless (null consumers) $
-    fail
-      ( unlines
-          ( ("delete-gadget refused; collection consumers still junction to "
-              ++ unGizmoName (gizmoName source)
-              ++ ":"
-              ++ gadget
-              ++ ":"
-            )
-              : map ("  " ++) consumers
-          )
-      )
-  let gadgetDir = splitSourceGizmoDir assessment </> gadget ++ ".wires"
-      authority = file
-      remainingLines = splitRemainingLines assessment
-      renderedAuthority = unlines remainingLines
-  withGizmoTransaction ("delete-gadget-" ++ gadget) [gizmoRoot source] $ do
-    removePathForcibly gadgetDir
-    RW.writeFileTextAs authority renderedAuthority
-    checkResult <- load authority >>= checkGizmo
-    collectionResult <- checkCollectionIntegrity authority
-    pure $
-      unlines
-        [ "deleted gadget " ++ unGizmoName (gizmoName source) ++ ":" ++ gadget,
-          "  removed: " ++ gadgetDir,
-          "  authority: " ++ authority,
-          RW.trimTrailing checkResult,
-          RW.trimTrailing collectionResult
-        ]
-
-collectionJunctionConsumers :: FilePath -> String -> String -> IO [String]
-collectionJunctionConsumers file providerGizmo providerGadget = do
-  source <- load file
-  let collectionRoot = takeDirectory (gizmoRoot source)
-  entries <- sort <$> listDirectory collectionRoot
-  let authorities = mapMaybe (collectionAuthorityPath collectionRoot) entries
-  concat <$> mapM consumersIn authorities
-  where
-    target = providerGizmo ++ ":" ++ providerGadget
-    consumersIn authority = do
-      exists <- doesFileExist authority
-      if not exists
-        then pure []
-        else do
-          raw <- RW.readFileStrict authority
-          pure
-            [ authority ++ ": " ++ line
-            | line <- lines raw
-            , junctionTargets target line
-            ]
-
-junctionTargets :: String -> String -> Bool
-junctionTargets target raw =
-  case words (takeWhile (/= '#') raw) of
-    ("junction" : _consumer : provider : _) -> provider == target
-    _ -> False
-
-splitGadget :: FilePath -> String -> IO String
-splitGadget file gadget = do
-  assessment <- assessSplitGadget file gadget
-  unless (splitValid assessment) $
-    fail (unlines ("refusing split:" : splitBlockers assessment))
-  let gadget = splitGadgetName assessment
-      sourceGizmoDir = splitSourceGizmoDir assessment
-      sourceGizmoName = splitHostGizmoName assessment
-      newGizmoDir = splitRestoreGizmoDir assessment
-      newAuth = splitRestoreAuthority assessment
-      sourceWires = sourceGizmoDir </> gadget ++ ".wires"
-      newWires = newGizmoDir </> gadget ++ ".wires"
-      importPath = ".." </> sourceGizmoName ++ ".gizmo" </> sourceGizmoName ++ ".gadgets"
-      gadgetLines = splitGadgetLines assessment
-      remainingLines = splitRemainingLines assessment
-      carriedImports = splitRequiredImportLines assessment
-      provenanceNote = splitProvenanceNote assessment
-  withGizmoTransaction ("split-" ++ gadget) [sourceGizmoDir, newGizmoDir] $ do
-    createDirectoryIfMissing True newGizmoDir
-    renamePath sourceWires newWires
-    moveIfExists (sourceGizmoDir </> gadget ++ ".bat") (newGizmoDir </> gadget ++ ".bat")
-    moveIfExists (sourceGizmoDir </> gadget ++ ".config") (newGizmoDir </> gadget ++ ".config")
-    let newLines =
-          [ "# split from " ++ sourceGizmoName ++ ".gizmo",
-            "gizmo " ++ gadget,
-            "",
-            "use-gizmo " ++ sourceGizmoName ++ " path=" ++ importPath
-          ]
-            ++ carriedImports
-            ++ [""]
-            ++ map (qualifyProviderLine sourceGizmoName) (filter (not . isProvenanceComment) gadgetLines)
-    RW.writeFileTextAs newAuth (unlines newLines)
-    RW.writeFileTextAs file (unlines remainingLines)
-    -- Recompute the split gadget's cabal.project so cross-gizmo deps get the correct
-    -- relative (../) path from the new location.
-    _ <- writeEffectiveCabalFor newAuth gadget
-    -- Regenerate the split gadget's button lifecycle + onepush for its new home.
-    splitGizmo <- load newAuth
-    newGadget <- either fail pure (lookupGadget (GadgetName gadget) splitGizmo)
-    absWires <- regenerateGadgetLifecycle splitGizmo newGadget gadget newAuth newWires False
-    chkNew <- load newAuth >>= checkGizmo
-    chkSrc <- load file >>= checkGizmo
-    collectionCheck <- checkCollectionIntegrity file
-    pure $
-      unlines
-        ( [ "split gadget: " ++ gadget,
-            "into new gizmo: " ++ newAuth,
-            "moved gadget: " ++ newWires,
-            "junctions qualified to: " ++ sourceGizmoName,
-            provenanceNote,
-            "phase sequences validated under: " ++ absWires,
-            RW.trimTrailing chkNew,
-            RW.trimTrailing chkSrc,
-            RW.trimTrailing collectionCheck
-          ]
-            ++ map ("note: " ++) (splitNotes assessment)
-        )
-
--- List gadgets whose merge provenance marks them as restorable gizmo divisions.
 discoverDivisions :: FilePath -> IO String
 discoverDivisions file = do
   source <- load file
@@ -1791,6 +1333,421 @@ discoverDivisions file = do
   pure $
     renderDiscoverDivisions file hostName gizmosRoot restorable other
 
+data MergeProvenance
+  = FoldedFromGizmo String
+  | MovedFromGizmo String
+  deriving (Eq, Show)
+
+data SplitAssessment = SplitAssessment
+  { splitGadgetName :: String,
+    splitHostGizmoName :: String,
+    splitSourceGizmoDir :: FilePath,
+    splitGizmosRoot :: FilePath,
+    splitRestoreGizmoDir :: FilePath,
+    splitRestoreAuthority :: FilePath,
+    splitGadgetLines :: [String],
+    splitRemainingLines :: [String],
+    splitRequiredImportLines :: [String],
+    splitProvenance :: Maybe MergeProvenance,
+    splitValid :: Bool,
+    splitBlockers :: [String],
+    splitNotes :: [String]
+  }
+
+splitProvenanceNote :: SplitAssessment -> String
+splitProvenanceNote assess =
+  case splitProvenance assess of
+    Nothing -> "division restore: manual split (no merge provenance recorded)"
+    Just (FoldedFromGizmo source) ->
+      "division restore: inverse of merge-gizmo fold from " ++ source ++ ".gizmo"
+    Just (MovedFromGizmo source) ->
+      "division restore: inverse of merge-gadget move from " ++ source ++ ".gizmo"
+
+assessSplitGadget :: FilePath -> String -> IO SplitAssessment
+assessSplitGadget file gadget = do
+  source <- load file
+  validateSimpleName "gadget" gadget
+  let sourceGizmoDir = gizmoRoot source
+      gizmosRoot = takeDirectory sourceGizmoDir
+      hostName = unGizmoName (gizmoName source)
+      newGizmoDir = gizmosRoot </> gadget ++ ".gizmo"
+      newAuth = newGizmoDir </> gadget ++ ".gadgets"
+      gadgetMissing =
+        case lookupGadget (GadgetName gadget) source of
+          Left _ -> True
+          Right _ -> False
+      blockers0 =
+        if gadgetMissing
+          then ["no such gadget in authority: " ++ gadget]
+          else []
+  sourceText <- RW.readFileStrict file
+  let sourceLines = lines sourceText
+      (gadgetLines, remainingLines) = partitionGadgetLines gadget sourceLines
+      requiredImportLines = splitImportLinesFor gadgetLines sourceLines
+      blockers1 =
+        if null gadgetLines
+          then blockers0 ++ ["no authority lines found for gadget: " ++ gadget]
+          else blockers0
+      provenance = gadgetProvenance gadget gadgetLines
+      (blockers2, notes2) = provenanceChecks gadget provenance hostName (blockers1, [])
+      reverseBlockers = map reverseJunctionMessage (reverseJunctionConsumers source gadget)
+      blockers3 = blockers2 ++ reverseBlockers
+  newExists <- doesDirectoryExist newGizmoDir
+  let blockers4
+        | gadget == hostName = blockers3 ++ ["refusing to split a gadget whose name matches its gizmo"]
+        | newExists = blockers3 ++ ["gizmo already exists: " ++ newGizmoDir]
+        | otherwise = blockers3
+  sourceNotes <- sourceGizmoNotes gizmosRoot provenance
+  pure
+    SplitAssessment
+      { splitGadgetName = gadget,
+        splitHostGizmoName = hostName,
+        splitSourceGizmoDir = sourceGizmoDir,
+        splitGizmosRoot = gizmosRoot,
+        splitRestoreGizmoDir = newGizmoDir,
+        splitRestoreAuthority = newAuth,
+        splitGadgetLines = gadgetLines,
+        splitRemainingLines = remainingLines,
+        splitRequiredImportLines = requiredImportLines,
+        splitProvenance = provenance,
+        splitValid = null blockers4,
+        splitBlockers = blockers4,
+        splitNotes = notes2 ++ sourceNotes
+      }
+
+provenanceChecks :: String -> Maybe MergeProvenance -> String -> ([String], [String]) -> ([String], [String])
+provenanceChecks gadget provenance hostName (blockers, notes) =
+  case provenance of
+    Nothing -> (blockers, notes)
+    Just (FoldedFromGizmo source)
+      | gadget == source ->
+          ( blockers,
+            notes
+              ++ [ "split recreates dissolved gizmo folder " ++ gadget ++ ".gizmo",
+                   "restores use-gizmo " ++ hostName ++ " for junctioned libs and programs"
+                 ]
+          )
+      | otherwise ->
+          ( blockers
+              ++ [ "merge-gizmo fold provenance expects gadget "
+                     ++ source
+                     ++ ", not "
+                     ++ gadget
+                 ],
+            notes
+          )
+    Just (MovedFromGizmo source) ->
+      ( blockers,
+        notes
+          ++ [ "split recreates consumer gizmo " ++ gadget ++ ".gizmo (not full " ++ source ++ ".gizmo)",
+               "restores use-gizmo " ++ hostName ++ " for junctioned libs and programs"
+             ]
+      )
+
+sourceGizmoNotes :: FilePath -> Maybe MergeProvenance -> IO [String]
+sourceGizmoNotes gizmosRoot provenance =
+  case provenance of
+    Nothing -> pure []
+    Just (FoldedFromGizmo _) -> pure ["original source gizmo folder was dissolved by merge-gizmo"]
+    Just (MovedFromGizmo source) -> do
+      let sourceDir = gizmosRoot </> source ++ ".gizmo"
+          sourceAuth = sourceDir </> source ++ ".gadgets"
+      exists <- doesFileExist sourceAuth
+      if exists
+        then do
+          names <- localAuthorityGadgetNames sourceAuth
+          pure
+            [ "source gizmo still present: "
+                ++ source
+                ++ ".gizmo ("
+                ++ show (length names)
+                ++ " gadget(s) remain there)"
+            ]
+        else pure ["source gizmo folder absent: " ++ source ++ ".gizmo was removed or never recreated"]
+
+reverseJunctionConsumers :: Gizmo -> String -> [GadgetName]
+reverseJunctionConsumers g gadget =
+  [ junctionConsumer j
+    | j <- gizmoJunctions g,
+      unGadgetName (junctionProvider j) == gadget,
+      junctionConsumer j /= GadgetName gadget
+  ]
+
+reverseJunctionMessage :: GadgetName -> String
+reverseJunctionMessage consumer =
+  unGadgetName consumer
+    ++ " junctions to this gadget as a provider (reverse junction; split not supported)"
+
+gadgetProvenance :: String -> [String] -> Maybe MergeProvenance
+gadgetProvenance _gadget authorityLines = foldr pick Nothing authorityLines
+  where
+    pick line acc = case parseProvenanceLine line of
+      Just prov -> Just prov
+      Nothing -> acc
+
+parseProvenanceLine :: String -> Maybe MergeProvenance
+parseProvenanceLine raw =
+  let trimmed = dropWhile (== ' ') raw
+   in case () of
+        _ | "# division: op=merge-gizmo source=" `isPrefixOf` trimmed ->
+              case stripSuffix ".gizmo" (drop (length "# division: op=merge-gizmo source=") trimmed) of
+                Just source -> Just (FoldedFromGizmo source)
+                Nothing -> Nothing
+        _ | "# division: op=merge-gadget source=" `isPrefixOf` trimmed ->
+              parseDivisionMoved trimmed
+        _ | "# merged from " `isPrefixOf` trimmed ->
+              case stripSuffix ".gizmo" (drop (length "# merged from ") trimmed) of
+                Just source -> Just (FoldedFromGizmo source)
+                Nothing -> Nothing
+        _ | "# merged gadget " `isPrefixOf` trimmed ->
+              parseMergedGadgetComment trimmed
+        _ -> Nothing
+
+parseDivisionMoved :: String -> Maybe MergeProvenance
+parseDivisionMoved trimmed =
+  case stripPrefix "# division: op=merge-gadget source=" trimmed of
+    Nothing -> Nothing
+    Just rest ->
+      case break (== ' ') rest of
+        (sourcePart, _) ->
+          case stripSuffix ".gizmo" sourcePart of
+            Just source -> Just (MovedFromGizmo source)
+            Nothing -> Nothing
+
+parseMergedGadgetComment :: String -> Maybe MergeProvenance
+parseMergedGadgetComment trimmed =
+  case stripPrefix "# merged gadget " trimmed of
+    Nothing -> Nothing
+    Just rest ->
+      case breakOn " from " rest of
+        (_, src) | not (null src) ->
+          case stripSuffix ".gizmo" src of
+            Just source -> Just (MovedFromGizmo source)
+            Nothing -> Nothing
+        _ -> Nothing
+
+breakOn :: String -> String -> (String, String)
+breakOn needle haystack =
+  case findSubstring needle haystack of
+    Nothing -> (haystack, "")
+    Just idx ->
+      let (before, after) = splitAt idx haystack
+          rest = drop (length needle) after
+       in (before, rest)
+
+findSubstring :: String -> String -> Maybe Int
+findSubstring needle haystack = go 0
+  where
+    go idx
+      | idx + length needle > length haystack = Nothing
+      | take (length needle) (drop idx haystack) == needle = Just idx
+      | otherwise = go (idx + 1)
+
+divisionComment :: String -> String -> Maybe String -> String
+divisionComment op source mGadget =
+  case mGadget of
+    Nothing -> "# division: op=" ++ op ++ " source=" ++ source ++ ".gizmo"
+    Just gadget -> "# division: op=" ++ op ++ " source=" ++ source ++ ".gizmo gadget=" ++ gadget
+
+renderDiscoverDivisions ::
+  FilePath ->
+  String ->
+  FilePath ->
+  [SplitAssessment] ->
+  [SplitAssessment] ->
+  String
+renderDiscoverDivisions file hostName gizmosRoot restorable other =
+  unlines
+    ( [ "gizmo divisions for " ++ file ++ ":",
+        "host gizmo: " ++ hostName,
+        ""
+      ]
+        ++ if null restorable
+          then ["no merge-restorable divisions recorded (no division/merge provenance comments).", ""]
+          else
+            ("merge-restorable divisions (split inverts a prior junction+merge):" : map renderDivision restorable)
+              ++ [""]
+        ++ restorationPlan restorable hostName
+        ++ if null other
+          then []
+          else
+            [ "other splittable gadgets (no merge provenance; manual split only):",
+              ""
+            ]
+              ++ map renderOtherDivision other
+              ++ [""]
+    )
+  where
+    renderDivision assess =
+      let gadget = splitGadgetName assess
+          status = if splitValid assess then "valid" else "blocked"
+          op =
+            case splitProvenance assess of
+              Just (FoldedFromGizmo source) -> "merge-gizmo fold from " ++ source ++ ".gizmo"
+              Just (MovedFromGizmo source) -> "merge-gadget move from " ++ source ++ ".gizmo"
+              Nothing -> "unknown"
+          cmd = "detach " ++ gadget
+       in unlines
+            ( [ "  " ++ gadget ++ "  [" ++ status ++ "]  " ++ op,
+                "    restore: " ++ takeFileName (splitRestoreGizmoDir assess),
+                "    command: " ++ cmd
+              ]
+                ++ map ("    blocker: " ++) (splitBlockers assess)
+                ++ map ("    note: " ++) (splitNotes assess)
+                ++ [""]
+            )
+    renderOtherDivision assess =
+      let gadget = splitGadgetName assess
+          status = if splitValid assess then "valid" else "blocked"
+       in unlines
+            ( [ "  " ++ gadget ++ "  [" ++ status ++ "]",
+                "    command: detach " ++ gadget
+              ]
+                ++ map ("    blocker: " ++) (splitBlockers assess)
+                ++ [""]
+            )
+    restorationPlan assesses host =
+      case assesses of
+        [] -> []
+        _ ->
+          let folds = [a | a <- assesses, isFoldProvenance (splitProvenance a)]
+              moves = [a | a <- assesses, isMoveProvenance (splitProvenance a)]
+           in
+            [ "restoration plan:",
+              ""
+            ]
+              ++ (if null folds
+                    then []
+                    else
+                      map
+                        ( \a ->
+                            "  detach "
+                              ++ splitGadgetName a
+                              ++ "  -> restores "
+                              ++ splitGadgetName a
+                              ++ ".gizmo (full merge-gizmo inverse; use-gizmo "
+                              ++ host
+                              ++ ")"
+                        )
+                        folds
+                 )
+              ++ (if null moves
+                    then []
+                    else
+                      [ "  partial merge-gadget moves restore consumer gizmos only; to reassemble a"
+                          ++ " dissolved source gizmo, detach each moved gadget then merge-gadget"
+                          ++ " them back into a recreated source authority."
+                      ]
+                        ++ map
+                          ( \a ->
+                              let source = case splitProvenance a of
+                                    Just (MovedFromGizmo s) -> s
+                                    _ -> "?"
+                               in "    detach "
+                                    ++ splitGadgetName a
+                                    ++ "  -> "
+                                    ++ splitGadgetName a
+                                    ++ ".gizmo (from "
+                                    ++ source
+                                    ++ ".gizmo)"
+                          )
+                          moves
+                 )
+              ++ [""]
+
+isFoldProvenance :: Maybe MergeProvenance -> Bool
+isFoldProvenance (Just (FoldedFromGizmo _)) = True
+isFoldProvenance _ = False
+
+isMoveProvenance :: Maybe MergeProvenance -> Bool
+isMoveProvenance (Just (MovedFromGizmo _)) = True
+isMoveProvenance _ = False
+
+localAuthorityGadgetNames :: FilePath -> IO [String]
+localAuthorityGadgetNames auth = do
+  text <- RW.readFileStrict auth
+  case Parser.parseGizmoText auth text of
+    Left _ -> pure []
+    Right g -> pure (map unGadgetName (M.keys (gizmoGadgets g)))
+
+-- Partition an authority's lines into those declaring/using a gadget (as consumer)
+-- and the rest.
+partitionGadgetLines :: String -> [String] -> ([String], [String])
+partitionGadgetLines gadget = foldr classify ([], [])
+  where
+    classify raw (mine, rest)
+      | belongsToGadget gadget raw = (raw : mine, rest)
+      | otherwise = (mine, raw : rest)
+
+isSplitFromComment :: String -> Bool
+isSplitFromComment raw =
+  let trimmed = dropWhile (== ' ') raw
+   in take 13 trimmed == "# split from "
+
+isMergedFromComment :: String -> Bool
+isMergedFromComment raw =
+  let trimmed = dropWhile (== ' ') raw
+   in take 14 trimmed == "# merged from "
+
+isProvenanceComment :: String -> Bool
+isProvenanceComment raw =
+  let trimmed = dropWhile (== ' ') raw
+   in isSplitFromComment raw
+        || isMergedFromComment raw
+        || take 15 trimmed == "# merged gadget "
+        || take 11 trimmed == "# division: "
+
+belongsToGadget :: String -> String -> Bool
+belongsToGadget gadget raw = case words (takeWhile (/= '#') raw) of
+  ("gadget" : g : _) -> g == gadget
+  ("expose-lib" : g : _) -> g == gadget
+  ("expose-bin" : g : _) -> g == gadget
+  ("junction" : c : _) -> c == gadget
+  _ -> gadgetMarker
+  where
+    trimmed = dropWhile (== ' ') raw
+    hasPrefix p s = take (length p) s == p
+    gadgetMarker =
+      hasPrefix ("# merged from " ++ gadget ++ ".gizmo") trimmed
+        || hasPrefix ("# merged gadget " ++ gadget ++ " ") trimmed
+        || hasPrefix ("# division: op=merge-gizmo source=" ++ gadget ++ ".gizmo") trimmed
+        || ( "# division: op=merge-gadget source=" `isPrefixOf` trimmed
+               && ("gadget=" ++ gadget) `isInfixOf` trimmed
+           )
+
+-- Qualify a junction's provider with the source gizmo name (self -> machine:self)
+-- so it resolves across the new gizmo boundary. Non-junction lines pass through.
+qualifyProviderLine :: String -> String -> String
+qualifyProviderLine gizmoName raw = case words raw of
+  ("junction" : consumer : provider : rest) ->
+    unwords ("junction" : consumer : qualify provider : rest)
+  _ -> raw
+  where
+    qualify p = if ':' `elem` p then p else gizmoName ++ ":" ++ p
+
+splitImportLinesFor :: [String] -> [String] -> [String]
+splitImportLinesFor gadgetLines sourceLines =
+  filter requiredImport sourceLines
+  where
+    aliases = nub (mapMaybe qualifiedProviderAlias (junctionProviders gadgetLines))
+    requiredImport raw =
+      case words (takeWhile (/= '#') raw) of
+        ("use-gizmo" : alias : _) -> alias `elem` aliases
+        _ -> False
+
+qualifiedProviderAlias :: String -> Maybe String
+qualifiedProviderAlias provider =
+  case break (== ':') provider of
+    (alias, ':' : _) -> Just alias
+    _ -> Nothing
+
+-- Move one gadget from a source gizmo into a target gizmo. Merge is only allowed
+-- between junctioned gizmos (an existing use-gizmo link); otherwise essential
+-- libraries or binaries would be lost. Junctions are requalified for the target:
+-- providers reached via an import of the target collapse to intra-target
+-- (machine:self -> self); providers that stay in the source must already be
+-- reachable from the target via use-gizmo. The gadget's lines leave the source
+-- authority; its cabal/buttons/onepush regenerate.
 mergeGadget :: FilePath -> FilePath -> String -> IO String
 mergeGadget targetFile sourceFile gadget = do
   target <- load targetFile

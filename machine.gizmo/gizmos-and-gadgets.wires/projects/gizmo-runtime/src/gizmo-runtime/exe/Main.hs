@@ -1,6 +1,6 @@
 module Main where
 
-import qualified GizmoRuntime.Divisions
+import qualified GizmoRuntime.Structure
 
 main :: IO ()
 main = GizmoRuntime.cliMain
