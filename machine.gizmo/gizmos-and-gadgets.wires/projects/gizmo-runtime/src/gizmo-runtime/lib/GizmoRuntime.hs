@@ -1791,421 +1791,405 @@ discoverDivisions file = do
   pure $
     renderDiscoverDivisions file hostName gizmosRoot restorable other
 
-data MergeProvenance
-  = FoldedFromGizmo String
-  | MovedFromGizmo String
-  deriving (Eq, Show)
-
-data SplitAssessment = SplitAssessment
-  { splitGadgetName :: String,
-    splitHostGizmoName :: String,
-    splitSourceGizmoDir :: FilePath,
-    splitGizmosRoot :: FilePath,
-    splitRestoreGizmoDir :: FilePath,
-    splitRestoreAuthority :: FilePath,
-    splitGadgetLines :: [String],
-    splitRemainingLines :: [String],
-    splitRequiredImportLines :: [String],
-    splitProvenance :: Maybe MergeProvenance,
-    splitValid :: Bool,
-    splitBlockers :: [String],
-    splitNotes :: [String]
-  }
-
-splitProvenanceNote :: SplitAssessment -> String
-splitProvenanceNote assess =
-  case splitProvenance assess of
-    Nothing -> "division restore: manual split (no merge provenance recorded)"
-    Just (FoldedFromGizmo source) ->
-      "division restore: inverse of merge-gizmo fold from " ++ source ++ ".gizmo"
-    Just (MovedFromGizmo source) ->
-      "division restore: inverse of merge-gadget move from " ++ source ++ ".gizmo"
-
-assessSplitGadget :: FilePath -> String -> IO SplitAssessment
-assessSplitGadget file gadget = do
-  source <- load file
+mergeGadget :: FilePath -> FilePath -> String -> IO String
+mergeGadget targetFile sourceFile gadget = do
+  target <- load targetFile
+  sourceParsed <- Parser.parseGizmoFile sourceFile >>= either (fail . Parser.renderParseError) pure
   validateSimpleName "gadget" gadget
-  let sourceGizmoDir = gizmoRoot source
-      gizmosRoot = takeDirectory sourceGizmoDir
-      hostName = unGizmoName (gizmoName source)
-      newGizmoDir = gizmosRoot </> gadget ++ ".gizmo"
-      newAuth = newGizmoDir </> gadget ++ ".gadgets"
-      gadgetMissing =
-        case lookupGadget (GadgetName gadget) source of
-          Left _ -> True
-          Right _ -> False
-      blockers0 =
-        if gadgetMissing
-          then ["no such gadget in authority: " ++ gadget]
-          else []
-  sourceText <- RW.readFileStrict file
-  let sourceLines = lines sourceText
-      (gadgetLines, remainingLines) = partitionGadgetLines gadget sourceLines
-      requiredImportLines = splitImportLinesFor gadgetLines sourceLines
-      blockers1 =
-        if null gadgetLines
-          then blockers0 ++ ["no authority lines found for gadget: " ++ gadget]
-          else blockers0
-      provenance = gadgetProvenance gadget gadgetLines
-      (blockers2, notes2) = provenanceChecks gadget provenance hostName (blockers1, [])
-      reverseBlockers = map reverseJunctionMessage (reverseJunctionConsumers source gadget)
-      blockers3 = blockers2 ++ reverseBlockers
-  newExists <- doesDirectoryExist newGizmoDir
-  let blockers4
-        | gadget == hostName = blockers3 ++ ["refusing to split a gadget whose name matches its gizmo"]
-        | newExists = blockers3 ++ ["gizmo already exists: " ++ newGizmoDir]
-        | otherwise = blockers3
-  sourceNotes <- sourceGizmoNotes gizmosRoot provenance
-  pure
-    SplitAssessment
-      { splitGadgetName = gadget,
-        splitHostGizmoName = hostName,
-        splitSourceGizmoDir = sourceGizmoDir,
-        splitGizmosRoot = gizmosRoot,
-        splitRestoreGizmoDir = newGizmoDir,
-        splitRestoreAuthority = newAuth,
-        splitGadgetLines = gadgetLines,
-        splitRemainingLines = remainingLines,
-        splitRequiredImportLines = requiredImportLines,
-        splitProvenance = provenance,
-        splitValid = null blockers4,
-        splitBlockers = blockers4,
-        splitNotes = notes2 ++ sourceNotes
-      }
+  unless (M.member (GadgetName gadget) (gizmoGadgets sourceParsed)) $
+    fail ("source gizmo has no gadget: " ++ gadget)
+  when (M.member (GadgetName gadget) (gizmoGadgets target)) $
+    fail ("target gizmo already has a gadget named " ++ gadget)
+  let targetGizmoDir = gizmoRoot target
+      sourceGizmoDir = gizmoRoot sourceParsed
+      sourceGizmoName = unGizmoName (gizmoName sourceParsed)
+      sourceWires = sourceGizmoDir </> gadget ++ ".wires"
+      movedWires = targetGizmoDir </> gadget ++ ".wires"
+  movedExists <- doesDirectoryExist movedWires
+  when movedExists (fail ("target already contains a gadget folder: " ++ movedWires))
+  targetAuthCanon <- canonicalizePath targetFile
+  sourceAuthCanon <- canonicalizePath sourceFile
+  when (targetAuthCanon == sourceAuthCanon) $
+    fail "refusing to merge a gadget within the same gizmo authority"
+  aliasesToTarget <-
+    map fst
+      <$> filterM
+        (\(_, p) -> importsAuthority targetAuthCanon p)
+        (M.toList (gizmoImports sourceParsed))
+  sourceText <- RW.readFileStrict sourceFile
+  let (gadgetLines, remainingLines) = partitionGadgetLines gadget (lines sourceText)
+  when (null gadgetLines) (fail ("no authority lines found for gadget: " ++ gadget))
+  let targetGadgets = M.keys (gizmoGadgets target)
+      sourceGadgets = M.keys (gizmoGadgets sourceParsed)
+      (foldedLines, needsSourceImport) =
+        requalifyMergeGadget aliasesToTarget sourceGizmoName targetGadgets sourceGadgets gadgetLines
+  requireJunctionedGizmos targetAuthCanon sourceAuthCanon (gizmoImports target) (gizmoImports sourceParsed)
+  when needsSourceImport $
+    unlessM (authorityImportedBy sourceAuthCanon (gizmoImports target)) $
+      fail
+        ( "merge-gadget refuses: gadget junctions providers still in "
+            ++ sourceGizmoName
+            ++ "; the target must already use-gizmo that source before merge"
+        )
+  when (junctionsNeedTargetImport gadgetLines targetGadgets aliasesToTarget) $
+    fail
+      ( "merge-gadget refuses: gadget junctions reference the target via a use-gizmo alias"
+          ++ " but the source gizmo does not import the target authority"
+      )
+  withGizmoTransaction ("merge-" ++ gadget) [targetGizmoDir, sourceGizmoDir] $ do
+    renamePath sourceWires movedWires
+    moveIfExists (sourceGizmoDir </> gadget ++ ".bat") (targetGizmoDir </> gadget ++ ".bat")
+    moveIfExists (sourceGizmoDir </> gadget ++ ".config") (targetGizmoDir </> gadget ++ ".config")
+    appendFile targetFile $
+      unlines
+        ( "" :
+            divisionComment "merge-gadget" sourceGizmoName (Just gadget)
+              : ("# merged gadget " ++ gadget ++ " from " ++ sourceGizmoName ++ ".gizmo")
+              : foldedLines
+        )
+    RW.writeFileTextAs sourceFile (unlines remainingLines)
+    _ <- writeEffectiveCabalFor targetFile gadget
+    folded <- load targetFile
+    movedGadget <- either fail pure (lookupGadget (GadgetName gadget) folded)
+    absWires <- regenerateGadgetLifecycle folded movedGadget gadget targetFile movedWires False
+    chkT <- load targetFile >>= checkGizmo
+    chkS <- load sourceFile >>= checkGizmo
+    collectionCheck <- checkCollectionIntegrity targetFile
+    pure $
+      unlines
+        [ "merged gadget: " ++ gadget,
+          "from: " ++ sourceFile,
+          "into: " ++ targetFile,
+          "moved gadget: " ++ movedWires,
+          "collapsed aliases: " ++ (if null aliasesToTarget then "(none)" else unwords aliasesToTarget),
+          "phase sequences validated under: " ++ absWires,
+          RW.trimTrailing chkT,
+          RW.trimTrailing chkS,
+          RW.trimTrailing collectionCheck
+        ]
 
-provenanceChecks :: String -> Maybe MergeProvenance -> String -> ([String], [String]) -> ([String], [String])
-provenanceChecks gadget provenance hostName (blockers, notes) =
-  case provenance of
-    Nothing -> (blockers, notes)
-    Just (FoldedFromGizmo source)
-      | gadget == source ->
-          ( blockers,
-            notes
-              ++ [ "split recreates dissolved gizmo folder " ++ gadget ++ ".gizmo",
-                   "restores use-gizmo " ++ hostName ++ " for junctioned libs and programs"
-                 ]
-          )
-      | otherwise ->
-          ( blockers
-              ++ [ "merge-gizmo fold provenance expects gadget "
-                     ++ source
-                     ++ ", not "
-                     ++ gadget
-                 ],
-            notes
-          )
-    Just (MovedFromGizmo source) ->
-      ( blockers,
-        notes
-          ++ [ "split recreates consumer gizmo " ++ gadget ++ ".gizmo (not full " ++ source ++ ".gizmo)",
-               "restores use-gizmo " ++ hostName ++ " for junctioned libs and programs"
-             ]
+-- Merge is only legal between gizmos that already share a use-gizmo link (either
+-- direction). Without that junction, moving a gadget can strand library/bin surfaces.
+requireJunctionedGizmos ::
+  FilePath ->
+  FilePath ->
+  M.Map String FilePath ->
+  M.Map String FilePath ->
+  IO ()
+requireJunctionedGizmos targetCanon sourceCanon targetImports sourceImports = do
+  targetImportsSource <- authorityImportedBy sourceCanon targetImports
+  sourceImportsTarget <- authorityImportedBy targetCanon sourceImports
+  unless (targetImportsSource || sourceImportsTarget) $
+    fail
+      ( "refusing merge between unjunctioned gizmos: add use-gizmo between the authorities"
+          ++ " before merge (otherwise essential libraries or binaries are lost)"
       )
 
-sourceGizmoNotes :: FilePath -> Maybe MergeProvenance -> IO [String]
-sourceGizmoNotes gizmosRoot provenance =
-  case provenance of
-    Nothing -> pure []
-    Just (FoldedFromGizmo _) -> pure ["original source gizmo folder was dissolved by merge-gizmo"]
-    Just (MovedFromGizmo source) -> do
-      let sourceDir = gizmosRoot </> source ++ ".gizmo"
-          sourceAuth = sourceDir </> source ++ ".gadgets"
-      exists <- doesFileExist sourceAuth
-      if exists
-        then do
-          names <- localAuthorityGadgetNames sourceAuth
-          pure
-            [ "source gizmo still present: "
-                ++ source
-                ++ ".gizmo ("
-                ++ show (length names)
-                ++ " gadget(s) remain there)"
-            ]
-        else pure ["source gizmo folder absent: " ++ source ++ ".gizmo was removed or never recreated"]
+importsAuthority :: FilePath -> FilePath -> IO Bool
+importsAuthority canon path = do
+  exists <- doesFileExist path
+  if not exists then pure False else (== canon) <$> canonicalizePath path
 
-reverseJunctionConsumers :: Gizmo -> String -> [GadgetName]
-reverseJunctionConsumers g gadget =
-  [ junctionConsumer j
-    | j <- gizmoJunctions g,
-      unGadgetName (junctionProvider j) == gadget,
-      junctionConsumer j /= GadgetName gadget
-  ]
+authorityImportedBy :: FilePath -> M.Map String FilePath -> IO Bool
+authorityImportedBy canon imports =
+  or <$> mapM (importsAuthority canon) (M.elems imports)
 
-reverseJunctionMessage :: GadgetName -> String
-reverseJunctionMessage consumer =
-  unGadgetName consumer
-    ++ " junctions to this gadget as a provider (reverse junction; split not supported)"
+unlessM :: IO Bool -> IO () -> IO ()
+unlessM check action = do
+  ok <- check
+  unless ok action
 
-gadgetProvenance :: String -> [String] -> Maybe MergeProvenance
-gadgetProvenance _gadget authorityLines = foldr pick Nothing authorityLines
+-- True when a moving gadget's junction lines reference target gadgets through a
+-- use-gizmo alias that the source authority does not actually import.
+junctionsNeedTargetImport :: [String] -> [GadgetName] -> [String] -> Bool
+junctionsNeedTargetImport lines targetGadgets aliasesToTarget =
+  any needsTargetImport (junctionProviders lines)
   where
-    pick line acc = case parseProvenanceLine line of
-      Just prov -> Just prov
-      Nothing -> acc
-
-parseProvenanceLine :: String -> Maybe MergeProvenance
-parseProvenanceLine raw =
-  let trimmed = dropWhile (== ' ') raw
-   in case () of
-        _ | "# division: op=merge-gizmo source=" `isPrefixOf` trimmed ->
-              case stripSuffix ".gizmo" (drop (length "# division: op=merge-gizmo source=") trimmed) of
-                Just source -> Just (FoldedFromGizmo source)
-                Nothing -> Nothing
-        _ | "# division: op=merge-gadget source=" `isPrefixOf` trimmed ->
-              parseDivisionMoved trimmed
-        _ | "# merged from " `isPrefixOf` trimmed ->
-              case stripSuffix ".gizmo" (drop (length "# merged from ") trimmed) of
-                Just source -> Just (FoldedFromGizmo source)
-                Nothing -> Nothing
-        _ | "# merged gadget " `isPrefixOf` trimmed ->
-              parseMergedGadgetComment trimmed
-        _ -> Nothing
-
-parseDivisionMoved :: String -> Maybe MergeProvenance
-parseDivisionMoved trimmed =
-  case stripPrefix "# division: op=merge-gadget source=" trimmed of
-    Nothing -> Nothing
-    Just rest ->
-      case break (== ' ') rest of
-        (sourcePart, _) ->
-          case stripSuffix ".gizmo" sourcePart of
-            Just source -> Just (MovedFromGizmo source)
-            Nothing -> Nothing
-
-parseMergedGadgetComment :: String -> Maybe MergeProvenance
-parseMergedGadgetComment trimmed =
-  case stripPrefix "# merged gadget " trimmed of
-    Nothing -> Nothing
-    Just rest ->
-      case breakOn " from " rest of
-        (_, src) | not (null src) ->
-          case stripSuffix ".gizmo" src of
-            Just source -> Just (MovedFromGizmo source)
-            Nothing -> Nothing
-        _ -> Nothing
-
-breakOn :: String -> String -> (String, String)
-breakOn needle haystack =
-  case findSubstring needle haystack of
-    Nothing -> (haystack, "")
-    Just idx ->
-      let (before, after) = splitAt idx haystack
-          rest = drop (length needle) after
-       in (before, rest)
-
-findSubstring :: String -> String -> Maybe Int
-findSubstring needle haystack = go 0
-  where
-    go idx
-      | idx + length needle > length haystack = Nothing
-      | take (length needle) (drop idx haystack) == needle = Just idx
-      | otherwise = go (idx + 1)
-
-divisionComment :: String -> String -> Maybe String -> String
-divisionComment op source mGadget =
-  case mGadget of
-    Nothing -> "# division: op=" ++ op ++ " source=" ++ source ++ ".gizmo"
-    Just gadget -> "# division: op=" ++ op ++ " source=" ++ source ++ ".gizmo gadget=" ++ gadget
-
-renderDiscoverDivisions ::
-  FilePath ->
-  String ->
-  FilePath ->
-  [SplitAssessment] ->
-  [SplitAssessment] ->
-  String
-renderDiscoverDivisions file hostName gizmosRoot restorable other =
-  unlines
-    ( [ "gizmo divisions for " ++ file ++ ":",
-        "host gizmo: " ++ hostName,
-        ""
-      ]
-        ++ if null restorable
-          then ["no merge-restorable divisions recorded (no division/merge provenance comments).", ""]
-          else
-            ("merge-restorable divisions (split inverts a prior junction+merge):" : map renderDivision restorable)
-              ++ [""]
-        ++ restorationPlan restorable hostName
-        ++ if null other
-          then []
-          else
-            [ "other splittable gadgets (no merge provenance; manual split only):",
-              ""
-            ]
-              ++ map renderOtherDivision other
-              ++ [""]
-    )
-  where
-    renderDivision assess =
-      let gadget = splitGadgetName assess
-          status = if splitValid assess then "valid" else "blocked"
-          op =
-            case splitProvenance assess of
-              Just (FoldedFromGizmo source) -> "merge-gizmo fold from " ++ source ++ ".gizmo"
-              Just (MovedFromGizmo source) -> "merge-gadget move from " ++ source ++ ".gizmo"
-              Nothing -> "unknown"
-          cmd = "detach " ++ gadget
-       in unlines
-            ( [ "  " ++ gadget ++ "  [" ++ status ++ "]  " ++ op,
-                "    restore: " ++ takeFileName (splitRestoreGizmoDir assess),
-                "    command: " ++ cmd
-              ]
-                ++ map ("    blocker: " ++) (splitBlockers assess)
-                ++ map ("    note: " ++) (splitNotes assess)
-                ++ [""]
-            )
-    renderOtherDivision assess =
-      let gadget = splitGadgetName assess
-          status = if splitValid assess then "valid" else "blocked"
-       in unlines
-            ( [ "  " ++ gadget ++ "  [" ++ status ++ "]",
-                "    command: detach " ++ gadget
-              ]
-                ++ map ("    blocker: " ++) (splitBlockers assess)
-                ++ [""]
-            )
-    restorationPlan assesses host =
-      case assesses of
-        [] -> []
-        _ ->
-          let folds = [a | a <- assesses, isFoldProvenance (splitProvenance a)]
-              moves = [a | a <- assesses, isMoveProvenance (splitProvenance a)]
-           in
-            [ "restoration plan:",
-              ""
-            ]
-              ++ (if null folds
-                    then []
-                    else
-                      map
-                        ( \a ->
-                            "  detach "
-                              ++ splitGadgetName a
-                              ++ "  -> restores "
-                              ++ splitGadgetName a
-                              ++ ".gizmo (full merge-gizmo inverse; use-gizmo "
-                              ++ host
-                              ++ ")"
-                        )
-                        folds
-                 )
-              ++ (if null moves
-                    then []
-                    else
-                      [ "  partial merge-gadget moves restore consumer gizmos only; to reassemble a"
-                          ++ " dissolved source gizmo, detach each moved gadget then merge-gadget"
-                          ++ " them back into a recreated source authority."
-                      ]
-                        ++ map
-                          ( \a ->
-                              let source = case splitProvenance a of
-                                    Just (MovedFromGizmo s) -> s
-                                    _ -> "?"
-                               in "    detach "
-                                    ++ splitGadgetName a
-                                    ++ "  -> "
-                                    ++ splitGadgetName a
-                                    ++ ".gizmo (from "
-                                    ++ source
-                                    ++ ".gizmo)"
-                          )
-                          moves
-                 )
-              ++ [""]
-
-isFoldProvenance :: Maybe MergeProvenance -> Bool
-isFoldProvenance (Just (FoldedFromGizmo _)) = True
-isFoldProvenance _ = False
-
-isMoveProvenance :: Maybe MergeProvenance -> Bool
-isMoveProvenance (Just (MovedFromGizmo _)) = True
-isMoveProvenance _ = False
-
-localAuthorityGadgetNames :: FilePath -> IO [String]
-localAuthorityGadgetNames auth = do
-  text <- RW.readFileStrict auth
-  case Parser.parseGizmoText auth text of
-    Left _ -> pure []
-    Right g -> pure (map unGadgetName (M.keys (gizmoGadgets g)))
-
--- Partition an authority's lines into those declaring/using a gadget (as consumer)
--- and the rest.
-partitionGadgetLines :: String -> [String] -> ([String], [String])
-partitionGadgetLines gadget = foldr classify ([], [])
-  where
-    classify raw (mine, rest)
-      | belongsToGadget gadget raw = (raw : mine, rest)
-      | otherwise = (mine, raw : rest)
-
-isSplitFromComment :: String -> Bool
-isSplitFromComment raw =
-  let trimmed = dropWhile (== ' ') raw
-   in take 13 trimmed == "# split from "
-
-isMergedFromComment :: String -> Bool
-isMergedFromComment raw =
-  let trimmed = dropWhile (== ' ') raw
-   in take 14 trimmed == "# merged from "
-
-isProvenanceComment :: String -> Bool
-isProvenanceComment raw =
-  let trimmed = dropWhile (== ' ') raw
-   in isSplitFromComment raw
-        || isMergedFromComment raw
-        || take 15 trimmed == "# merged gadget "
-        || take 11 trimmed == "# division: "
-
-belongsToGadget :: String -> String -> Bool
-belongsToGadget gadget raw = case words (takeWhile (/= '#') raw) of
-  ("gadget" : g : _) -> g == gadget
-  ("expose-lib" : g : _) -> g == gadget
-  ("expose-bin" : g : _) -> g == gadget
-  ("junction" : c : _) -> c == gadget
-  _ -> gadgetMarker
-  where
-    trimmed = dropWhile (== ' ') raw
-    hasPrefix p s = take (length p) s == p
-    gadgetMarker =
-      hasPrefix ("# merged from " ++ gadget ++ ".gizmo") trimmed
-        || hasPrefix ("# merged gadget " ++ gadget ++ " ") trimmed
-        || hasPrefix ("# division: op=merge-gizmo source=" ++ gadget ++ ".gizmo") trimmed
-        || ( "# division: op=merge-gadget source=" `isPrefixOf` trimmed
-               && ("gadget=" ++ gadget) `isInfixOf` trimmed
-           )
-
--- Qualify a junction's provider with the source gizmo name (self -> machine:self)
--- so it resolves across the new gizmo boundary. Non-junction lines pass through.
-qualifyProviderLine :: String -> String -> String
-qualifyProviderLine gizmoName raw = case words raw of
-  ("junction" : consumer : provider : rest) ->
-    unwords ("junction" : consumer : qualify provider : rest)
-  _ -> raw
-  where
-    qualify p = if ':' `elem` p then p else gizmoName ++ ":" ++ p
-
-splitImportLinesFor :: [String] -> [String] -> [String]
-splitImportLinesFor gadgetLines sourceLines =
-  filter requiredImport sourceLines
-  where
-    aliases = nub (mapMaybe qualifiedProviderAlias (junctionProviders gadgetLines))
-    requiredImport raw =
-      case words (takeWhile (/= '#') raw) of
-        ("use-gizmo" : alias : _) -> alias `elem` aliases
+    needsTargetImport provider =
+      case break (== ':') provider of
+        (alias, ':' : gadget) ->
+          GadgetName gadget `elem` targetGadgets && alias `notElem` aliasesToTarget
         _ -> False
 
-qualifiedProviderAlias :: String -> Maybe String
-qualifiedProviderAlias provider =
-  case break (== ':') provider of
-    (alias, ':' : _) -> Just alias
+junctionProviders :: [String] -> [String]
+junctionProviders =
+  mapMaybe
+    ( \raw -> case words (takeWhile (/= '#') raw) of
+        ("junction" : _ : provider : _) -> Just provider
+        _ -> Nothing
+    )
+
+-- Requalify a moving gadget's junction providers for the target gizmo. Returns the
+-- rewritten lines and whether a use-gizmo import back to the source is now needed.
+requalifyMergeGadget :: [String] -> String -> [GadgetName] -> [GadgetName] -> [String] -> ([String], Bool)
+requalifyMergeGadget targetAliases sourceGizmoName targetGadgets sourceGadgets = foldr step ([], False)
+  where
+    step raw (acc, imp) = case words raw of
+      ("junction" : consumer : provider : rest) ->
+        let (p', needImp) = requalify provider
+         in (unwords ("junction" : consumer : p' : rest) : acc, imp || needImp)
+      _ -> (raw : acc, imp)
+    requalify provider = case break (== ':') provider of
+      (alias, ':' : x)
+        | alias `elem` targetAliases -> (x, False)
+        | otherwise -> (provider, False)
+      _
+        | GadgetName provider `elem` targetGadgets -> (provider, False)
+        | GadgetName provider `elem` sourceGadgets -> (sourceGizmoName ++ ":" ++ provider, True)
+        | otherwise -> (provider, False)
+
+-- Rewrite a source authority's body for folding into the target: drop its gizmo
+-- header, drop the imports that pointed at the target, collapse qualified junction
+-- providers (alias:gadget -> gadget) for those aliases, and keep gadget/expose and
+-- any remaining (still cross-gizmo) lines verbatim.
+mergedAuthorityLines :: [String] -> [String] -> [String]
+mergedAuthorityLines collapsedAliases = concatMap rewrite
+  where
+    rewrite raw = case words (takeWhile (/= '#') raw) of
+      [] -> []
+      ("gizmo" : _) -> []
+      ("use-gizmo" : alias : _) | alias `elem` collapsedAliases -> []
+      ("junction" : consumer : provider : rest) ->
+        [unwords ("junction" : consumer : collapseProvider provider : rest)]
+      _ -> [raw]
+    collapseProvider provider = case break (== ':') provider of
+      (alias, ':' : gadget) | alias `elem` collapsedAliases -> gadget
+      _ -> provider
+
+resolveDeletableGizmoPath :: FilePath -> FilePath -> IO FilePath
+resolveDeletableGizmoPath file requested = do
+  source <- load file
+  let gizmosRoot = takeDirectory (gizmoRoot source)
+      target = normalise (if isRelative requested then gizmosRoot </> requested else requested)
+      base = takeFileName (dropTrailingPathSeparator target)
+  name <- case stripSuffix ".gizmo" base of
+    Just value -> do
+      validateSimpleName "gizmo" value
+      pure value
+    Nothing -> fail ("refusing to delete path that is not a .gizmo folder: " ++ requested)
+  let authority = target </> name ++ ".gadgets"
+      wiresRoot = target </> name ++ ".wires"
+  checkGizmoPathBoundary source gizmosRoot target
+  authExists <- doesFileExist authority
+  wiresExists <- doesDirectoryExist wiresRoot
+  if authExists
+    then do
+      authText <- RW.readFileStrict authority
+      entries <- listDirectory target
+      if wiresExists
+        then
+          unless (("gizmo " ++ name) `elem` lines authText && ("gadget " ++ name ++ " root=" ++ name ++ ".wires") `isPrefixOfAny` lines authText) $
+            fail ("refusing to delete gizmo whose authority does not match expected generated shape: " ++ authority)
+        else
+          unless (entries == [name ++ ".gadgets"] && emptyAuthorityOnlyGizmo name authText) $
+            fail ("refusing to delete non-agent-shaped gizmo: " ++ target)
+      pure target
+    else do
+      entries <- listDirectory target
+      unless (wiresExists && all (`elem` [name ++ ".wires"]) entries) $
+        fail ("refusing to delete authority-less gizmo unless only matching wires folder remains: " ++ target)
+      pure target
+
+emptyAuthorityOnlyGizmo :: String -> String -> Bool
+emptyAuthorityOnlyGizmo name raw =
+  hasHeader && all allowedDirective (lines raw)
+  where
+    hasHeader = ("gizmo " ++ name) `elem` lines raw
+    allowedDirective line =
+      case words (takeWhile (/= '#') line) of
+        [] -> True
+        ["gizmo", declared] -> declared == name
+        ("use-gizmo" : _) -> True
+        _ -> False
+
+resolveGeneratedGizmoPath :: FilePath -> FilePath -> IO (String, FilePath, FilePath, FilePath)
+resolveGeneratedGizmoPath file requested = do
+  source <- load file
+  let gizmosRoot = takeDirectory (gizmoRoot source)
+      target = normalise (if isRelative requested then gizmosRoot </> requested else requested)
+      base = takeFileName (dropTrailingPathSeparator target)
+  name <- case stripSuffix ".gizmo" base of
+    Just value -> do
+      validateSimpleName "gizmo" value
+      pure value
+    Nothing -> fail ("refusing to delete path that is not a .gizmo folder: " ++ requested)
+  let authority = target </> name ++ ".gadgets"
+      wiresRoot = target </> name ++ ".wires"
+  checkGizmoPathBoundary source gizmosRoot target
+  authExists <- doesFileExist authority
+  wiresExists <- doesDirectoryExist wiresRoot
+  unless (authExists && wiresExists) $
+    fail ("refusing to delete non-agent-shaped gizmo: " ++ target)
+  authText <- RW.readFileStrict authority
+  unless (("gizmo " ++ name) `elem` lines authText && ("gadget " ++ name ++ " root=" ++ name ++ ".wires") `isPrefixOfAny` lines authText) $
+    fail ("refusing to delete gizmo whose authority does not match expected generated shape: " ++ authority)
+  pure (name, target, authority, wiresRoot)
+
+checkGizmoPathBoundary :: Gizmo -> FilePath -> FilePath -> IO ()
+checkGizmoPathBoundary source gizmosRoot target = do
+  targetExists <- doesDirectoryExist target
+  unless targetExists (fail ("gizmo does not exist: " ++ target))
+  sourceRoot <- canonicalizePath (gizmoRoot source)
+  targetRoot <- canonicalizePath target
+  parentRoot <- canonicalizePath gizmosRoot
+  targetParent <- canonicalizePath (takeDirectory target)
+  unless (targetParent == parentRoot) $
+    fail ("refusing to delete outside gizmos root: " ++ target)
+  when (targetRoot == sourceRoot) $
+    fail ("refusing to delete active source gizmo: " ++ target)
+
+stripSuffix :: String -> String -> Maybe String
+stripSuffix suffix value =
+  let n = length value - length suffix
+   in if n >= 0 && drop n value == suffix
+        then Just (take n value)
+        else Nothing
+
+isPrefixOfAny :: String -> [String] -> Bool
+isPrefixOfAny prefixValue =
+  any (\line -> take (length prefixValue) line == prefixValue)
+
+agentGizmoAuthority :: String -> String -> FilePath -> String
+agentGizmoAuthority name engine cabalProject =
+  unlines
+    [ "gizmo " ++ name,
+      "",
+      "use-gizmo machine path=../machine.gizmo/machine.gadgets",
+      "",
+      "gadget " ++ name ++ " root=" ++ name ++ ".wires cabal=" ++ cabalProject,
+      defaultExposeBinLine name engine (name ++ ".wires"),
+      "",
+      "junction " ++ name ++ " machine:self libs=folders bins=buttons,wires,garrage,gofur,codfish",
+      "junction " ++ name ++ " machine:gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin"
+    ]
+
+defaultExposeBinLine :: String -> String -> FilePath -> String
+defaultExposeBinLine gadget exe wiresDir =
+  "expose-bin " ++ gadget ++ " " ++ exe ++ " path=" ++ authorityPath (wiresDir </> "bin")
+
+authorityPath :: FilePath -> String
+authorityPath =
+  map (\c -> if c == '\\' then '/' else c) . normalise
+
+primaryEngineFromCabalProject :: String -> FilePath -> String
+primaryEngineFromCabalProject gadgetName cabalProject =
+  case inferEngineFromCabalProject cabalProject of
+    Just engine -> engine
+    Nothing -> gadgetName
+
+inferEngineFromCabalProject :: FilePath -> Maybe String
+inferEngineFromCabalProject cabalProject =
+  case reverse (splitDirectories (normalise cabalProject)) of
+    "cabal.project" : engine : "projects" : _ -> Just engine
     _ -> Nothing
 
--- Move one gadget from a source gizmo into a target gizmo. Merge is only allowed
--- between junctioned gizmos (an existing use-gizmo link); otherwise essential
--- libraries or binaries would be lost. Junctions are requalified for the target:
--- providers reached via an import of the target collapse to intra-target
--- (machine:self -> self); providers that stay in the source must already be
--- reachable from the target via use-gizmo. The gadget's lines leave the source
--- authority; its cabal/buttons/onepush regenerate.
+ensureDefaultExposeBin :: FilePath -> String -> IO ()
+ensureDefaultExposeBin authority gadgetName = do
+  g <- load authority
+  gadget <- either fail pure (lookupGadget (GadgetName gadgetName) g)
+  when (null (gadgetExposedBins gadget)) $ do
+    text <- RW.readFileStrict authority
+    let engine = primaryEngineFromCabalProject gadgetName (gadgetCabalProject gadget)
+        wiresDir = takeFileName (normalise (gadgetRoot gadget))
+        exposeLine = defaultExposeBinLine gadgetName engine wiresDir
+        patched = insertAfterGadgetDecl gadgetName exposeLine (lines text)
+    RW.writeFileTextAs authority (unlines patched)
+
+insertAfterGadgetDecl :: String -> String -> [String] -> [String]
+insertAfterGadgetDecl gadget newLine lines =
+  let (before, after) = break (isGadgetDecl gadget) lines
+   in case after of
+        [] -> lines ++ [newLine]
+        (gadgetLine : rest) -> before ++ [gadgetLine, newLine] ++ rest
+
+isGadgetDecl :: String -> String -> Bool
+isGadgetDecl gadget raw =
+  case words (takeWhile (/= '#') raw) of
+    ("gadget" : g : _) -> g == gadget
+    _ -> False
+
+phaseSequenceRelPaths :: [(String, FilePath)]
+phaseSequenceRelPaths =
+  [ ("build", ".build" </> "build.buttons"),
+    ("install", ".install" </> "install.buttons"),
+    ("test", ".test" </> "test.buttons")
+  ]
+
+phaseSequenceForGenerator :: String -> Maybe FilePath
+phaseSequenceForGenerator gen =
+  case gen of
+    "garrage" -> lookup "build" phaseSequenceRelPaths
+    "gofur" -> lookup "install" phaseSequenceRelPaths
+    "wires" -> lookup "test" phaseSequenceRelPaths
+    _ -> Nothing
+
+-- After a gadget's .wires root moves, the phase aggregator files (.build/.install/.test
+-- *.buttons) still hold absolute paths to the old location. Regenerate them against the
+-- canonical wires root, refresh onepush + junction rewrites, then fail fast if any entry
+-- still points outside the new home.
+regenerateGadgetLifecycle :: Gizmo -> Gadget -> String -> FilePath -> FilePath -> Bool -> IO FilePath
+regenerateGadgetLifecycle _gizmo _gadget gadgetName auth wiresRoot installOnly = do
+  gizmo' <- load auth
+  gadget' <- either fail pure (lookupGadget (GadgetName gadgetName) gizmo')
+  absWires <- canonicalizePath =<< makeAbsolute wiresRoot
+  _ <- writeEffectiveCabalFor auth gadgetName
+  -- Two-tier deploy scripts for every executable-producing package, so the
+  -- flip-flop that lets a tool rebuild itself exists across the board rather
+  -- than only where someone thought to write it by hand.
+  inferEstablishPackageRoots absWires >>= ensureBootstrapDeploy gizmo' gadget'
+  let generators = ["garrage", "gofur"] ++ if installOnly then [] else ["wires"]
+  forM_ generators $ \gen ->
+    case phaseSequenceForGenerator gen of
+      Just phaseRel -> do
+        exists <- doesFileExist (absWires </> phaseRel)
+        unless (installOnly && exists) $
+          runGrantedProgram gizmo' gadget' (GadgetName gadgetName) gen ["--generate-buttons", absWires]
+      Nothing ->
+        runGrantedProgram gizmo' gadget' (GadgetName gadgetName) gen ["--generate-buttons", absWires]
+  writeOnepushEndpoints auth gadgetName absWires
+  junctionButtons auth gadgetName absWires
+  validatePhaseSequences absWires installOnly
+  pure absWires
+
+clearStalePhaseSequences :: FilePath -> IO ()
+clearStalePhaseSequences absWires =
+  forM_ (map snd phaseSequenceRelPaths) $ \rel -> do
+    let path = absWires </> rel
+    exists <- doesFileExist path
+    when exists (removePathForcibly path)
+
+validatePhaseSequences :: FilePath -> Bool -> IO ()
+validatePhaseSequences absWires installOnly = do
+  wiresCanon <- canonicalizePath absWires
+  let phases = if installOnly then take 2 phaseSequenceRelPaths else phaseSequenceRelPaths
+  forM_ phases $ \(label, rel) -> do
+    let seqPath = wiresCanon </> rel
+    exists <- doesFileExist seqPath
+    unless exists (fail ("missing phase sequence after regenerate: " ++ seqPath))
+    text <- RW.readFileStrict seqPath
+    let entries = filter (not . null) (map trimWhitespace (lines text))
+    forM_ entries (validateSequenceEntry wiresCanon label seqPath)
+
+validateSequenceEntry :: FilePath -> String -> FilePath -> String -> IO ()
+validateSequenceEntry wiresCanon label seqPath entry = do
+  let candidate =
+        if isAbsolute entry
+          then normalise entry
+          else normalise (takeDirectory seqPath </> entry)
+  exists <- doesFileExist candidate
+  unless exists (fail ("stale " ++ label ++ " sequence entry: " ++ candidate ++ " (in " ++ seqPath ++ ")"))
+  candidateCanon <- canonicalizePath candidate
+  unless (wiresCanon `isPathPrefixOf` candidateCanon) $
+    fail ("sequence entry outside wires root (" ++ wiresCanon ++ "): " ++ candidate ++ " (in " ++ seqPath ++ ")")
+
+isPathPrefixOf :: FilePath -> FilePath -> Bool
+isPathPrefixOf parent child =
+  let parentNorm = normalise (addTrailingPathSeparator parent)
+      childNorm = normalise child
+   in childNorm == parentNorm || parentNorm `isPrefixOf` childNorm
+
+trimWhitespace :: String -> String
+trimWhitespace = reverse . dropWhile isSpace . reverse . dropWhile isSpace
 
 runGrantedProgram :: Gizmo -> Gadget -> GadgetName -> String -> [String] -> IO ()
 runGrantedProgram source consumer consumerName program args = do

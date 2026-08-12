@@ -1,6 +1,6 @@
 {
   "agent": "totalrefactor",
-  "created_at": "2026-08-12T10:47:50Z",
+  "created_at": "2026-08-12T10:48:14Z",
   "entries": [
     {
       "agent": "totalrefactor",
@@ -61,13 +61,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/totalrefactor",
       "title": "module-transfer: lines:2209-2607 GizmoRuntime -> GizmoRuntime.Composition"
+    },
+    {
+      "agent": "totalrefactor",
+      "created_at": "2026-08-12T10:48:14Z",
+      "file_count": 13,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "3ff6e84f53e1a6f437c52958404420d73d53d7346e003fe93950f0ab3d80a991",
+      "payload_path": "forks/replay-ledger/payloads/3f/3ff6e84f53e1a6f437c52958404420d73d53d7346e003fe93950f0ab3d80a991.json",
+      "sequence": 5,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/totalrefactor"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/totalrefactor",
+      "title": "module-transfer: lines:1794-2208 GizmoRuntime -> GizmoRuntime.Divisions"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 5,
+  "next_sequence": 6,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/totalrefactor"
   },
-  "updated_at": "2026-08-12T10:47:50Z"
+  "updated_at": "2026-08-12T10:48:14Z"
 }
