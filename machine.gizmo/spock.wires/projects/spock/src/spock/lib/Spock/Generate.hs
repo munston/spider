@@ -89,10 +89,6 @@ separatedFrom target text = null target || all (not . pairedRow) (lines text)
           namesTarget = targetName `elem` tokens || any (targetFile `isInfixOf`) tokens
        in namesTarget && ("use-gizmo" `elem` tokens || "junction" `elem` tokens)
 
-crossGizmoJunction :: [String] -> Bool
-crossGizmoJunction ("junction" : _consumer : provider : _) = ':' `elem` provider
-crossGizmoJunction _ = False
-
 sporkManifest :: SporkContract -> RouteSurface -> FilePath -> String
 sporkManifest contract surface authority =
   unlines
@@ -100,7 +96,8 @@ sporkManifest contract surface authority =
       "name: " ++ contractName contract,
       "target: " ++ contractTargetWires contract,
       "fallback: " ++ authority,
-      "runtime-junctions: none",
+      "paired-target-junction: absent",
+      "other-junctions: permitted-and-preserved",
       renderSurface surface
     ]
 
@@ -109,9 +106,11 @@ successorManifest name predecessor authority =
   unlines
     [ "format: " ++ successorTag,
       "name: " ++ name,
+      "target: " ++ predecessor,
       "predecessor: " ++ predecessor,
-      "standalone: " ++ authority,
-      "runtime-junctions: none"
+      "separated-authority: " ++ authority,
+      "paired-target-junction: absent",
+      "other-junctions: preserved"
     ]
 
 copyTree :: FilePath -> FilePath -> IO ()
@@ -154,11 +153,13 @@ findExtension root extension = do
 renameAuthority :: String -> String -> String -> String
 renameAuthority old new = unlines . map rewrite . lines
   where
-    rewrite row
-      | trim row == "gizmo " ++ old = "gizmo " ++ new
-      | ("gadget " ++ old ++ " ") `isPrefixOf` row = "gadget " ++ new ++ drop (length old + length "gadget ") row
-      | ("expose-bin " ++ old ++ " ") `isPrefixOf` row = "expose-bin " ++ new ++ drop (length old + length "expose-bin ") row
-      | otherwise = row
+    rewrite row =
+      case words row of
+        ["gizmo", name] | name == old -> "gizmo " ++ new
+        command : consumer : rest
+          | command `elem` ["gadget", "expose-lib", "expose-bin", "junction"], consumer == old ->
+              unwords (command : new : rest)
+        _ -> row
 
 readStrict :: FilePath -> IO String
 readStrict path = do
