@@ -1,5 +1,6 @@
 name: metalgear
 depends:
+  spoons
   directory
   filepath
   read-write-and-type
