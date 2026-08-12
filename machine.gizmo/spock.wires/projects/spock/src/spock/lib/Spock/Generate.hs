@@ -30,7 +30,7 @@ renderStandalone sourceGizmo outputRoot successor = do
   authority <- findAuthority sourceGizmo
   authorityText <- readStrict authority
   manifestPath <- findManifest sourceGizmo
-  manifestText <- readFile manifestPath
+  manifestText <- readStrict manifestPath
   let predecessor = manifestValue "target" manifestText
   unless (separatedFrom predecessor authorityText) (fail "spock: fallback still depends on its paired target")
   let destination = outputRoot </> successor ++ ".gizmo"
@@ -51,7 +51,7 @@ renderStandalone sourceGizmo outputRoot successor = do
 
 forgeGizmoVerbatim :: GizmoContract -> IO SporkResult
 forgeGizmoVerbatim contract = do
-  sourceAuthority <- findAuthority (gizmoContractTarget contract)
+  _ <- findAuthority (gizmoContractTarget contract)
   let name = gizmoContractName contract
       destination = gizmoContractOutputRoot contract </> name ++ ".gizmo"
       destinationAuthority = destination </> name ++ ".gadgets"
@@ -62,7 +62,7 @@ forgeGizmoVerbatim contract = do
   copyTree (gizmoContractTarget contract) destination
   copiedAuthority <- findAuthority destination
   renameFile copiedAuthority destinationAuthority
-  rewritten <- readFile destinationAuthority
+  rewritten <- readStrict destinationAuthority
   writeFile destinationAuthority (renameAuthority sourceName name rewritten)
   writeFile manifest (successorManifest name (gizmoContractTarget contract) destinationAuthority)
   pure (SporkResult name destination destinationAuthority manifest)
