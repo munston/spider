@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-12T07:05:36Z",
+  "created_at": "2026-08-12T07:06:35Z",
   "entries": [
     {
       "agent": "ed",
@@ -196,13 +196,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Keep Spock target agnostic and paired-edge aware"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:06:35Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "49f53cca2a2dbbc477f36c9c180869d74b7844407748be685db8b0ce6aff38d5",
+      "payload_path": "forks/replay-ledger/payloads/49/49f53cca2a2dbbc477f36c9c180869d74b7844407748be685db8b0ce6aff38d5.json",
+      "sequence": 14,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Use base-only Spock cog fixtures"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 14,
+  "next_sequence": 15,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-12T07:05:36Z"
+  "updated_at": "2026-08-12T07:06:35Z"
 }
