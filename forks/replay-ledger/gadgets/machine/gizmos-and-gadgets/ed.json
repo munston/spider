@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-12T07:14:00Z",
+  "created_at": "2026-08-12T07:14:17Z",
   "entries": [
     {
       "agent": "ed",
@@ -286,13 +286,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Finalize universal Spock separation"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:14:17Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "4ea0ae144f53cfdd5ab67d204f306c415c915c4b50969098472360a61c75184b",
+      "payload_path": "forks/replay-ledger/payloads/4e/4ea0ae144f53cfdd5ab67d204f306c415c915c4b50969098472360a61c75184b.json",
+      "sequence": 20,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Clarify Spock junction preservation"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 20,
+  "next_sequence": 21,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-12T07:14:00Z"
+  "updated_at": "2026-08-12T07:14:17Z"
 }
