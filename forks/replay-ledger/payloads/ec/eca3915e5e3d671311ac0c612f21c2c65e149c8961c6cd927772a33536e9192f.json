@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-11T22:57:19Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "eca3915e5e3d671311ac0c612f21c2c65e149c8961c6cd927772a33536e9192f",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "module Metalgear.Gearbox where\n\nimport Data.List\nimport Metalgear.Model\n\ndata Gear = Gear String [String]\n\ngears :: [Gear]\ngears =\n  [ Gear \"model\" [\"Capability\", \"Evidence\", \"recoveryPlan\"],\n    Gear \"scan\" [\"scanPlan\", \"Finding\", \"healthy\"],\n    Gear \"cog\" [\"cog-metalgear-plan\", \"cog-metalgear-gearbox\"],\n    Gear \"spoons\" [\"landing\", \"planning\", \"installation\", \"distribution\", \"compartment-recovery\"],\n    Gear \"spork\" [\"target\", \"fallback\", \"independent-operability\"]\n  ]\n\ncoherent :: [Gear] -> Bool\ncoherent current = length current >= 5 && all (`isInfixOf` text) required\n  where\n    text = unlines [name ++ intercalate \",\" tokens | Gear name tokens <- current]\n    required = [\"model\", \"scan\", \"cog\", \"spoons\", \"spork\"]\n\nmutationDetected :: Bool\nmutationDetected = coherent gears && all (not . coherent) [take i gears ++ drop (i + 1) gears | i <- [0 .. length gears - 1]]\n\nreport :: String\nreport =\n  unlines\n    [ \"metalgear-gearbox: \" ++ tag (coherent gears),\n      \"gear-count: \" ++ show (length gears),\n      \"capability-count: \" ++ show (length recoveryPlan),\n      \"mutation-detected: \" ++ tag mutationDetected\n    ]\n  where\n    tag True = \"ok\"\n    tag False = \"failed\"\n",
+        "op": "upsert",
+        "path": "machine.gizmo/metalgear.wires/projects/metalgear/src/metalgear/lib/Metalgear/Gearbox.hs"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "LS_HS_FILE_EDIT_V1",
+    "title": "Add Spork operability gear"
+  }
+}

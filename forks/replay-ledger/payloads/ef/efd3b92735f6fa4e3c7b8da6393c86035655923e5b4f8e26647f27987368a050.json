@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-12T06:54:22Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "efd3b92735f6fa4e3c7b8da6393c86035655923e5b4f8e26647f27987368a050",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "name: spoons\ndepends:\n  accelerator\n  directory\n  filepath\n  process\n  read-write-and-type\nexposes:\n  Spoons\n  Spoons.Gearbox\n  Spoons.Recovery\n  Spoons.Surface\ngo-is: Spoons.go\n",
+        "op": "upsert",
+        "path": "machine.gizmo\\spoons.wires\\projects\\spoons\\src\\spoons\\package.nut"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "LS_DESCRIPTOR_EDIT_V1",
+    "title": "descriptor add accelerator"
+  }
+}

@@ -10,14 +10,15 @@ gears =
   [ Gear "model" ["Capability", "Evidence", "recoveryPlan"],
     Gear "scan" ["scanPlan", "Finding", "healthy"],
     Gear "cog" ["cog-metalgear-plan", "cog-metalgear-gearbox"],
-    Gear "spoons" ["landing", "planning", "installation", "distribution", "compartment-recovery"]
+    Gear "spoons" ["landing", "planning", "installation", "distribution", "compartment-recovery"],
+    Gear "spork" ["target", "fallback", "independent-operability"]
   ]
 
 coherent :: [Gear] -> Bool
-coherent current = length current >= 4 && all (`isInfixOf` text) required
+coherent current = length current >= 5 && all (`isInfixOf` text) required
   where
     text = unlines [name ++ intercalate "," tokens | Gear name tokens <- current]
-    required = ["model", "scan", "cog", "spoons"]
+    required = ["model", "scan", "cog", "spoons", "spork"]
 
 mutationDetected :: Bool
 mutationDetected = coherent gears && all (not . coherent) [take i gears ++ drop (i + 1) gears | i <- [0 .. length gears - 1]]

@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-12T06:54:55Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "41e71c4177267c1f11689efd079d112f56606196612c34a86bbcca6952a125c3",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "name: metalgear\ndepends:\n  spoons\n  directory\n  filepath\n  read-write-and-type\nexposes:\n  Metalgear\n  Metalgear.Gearbox\n  Metalgear.Model\n  Metalgear.Scan\ngo-is: Metalgear.go\n",
+        "op": "upsert",
+        "path": "machine.gizmo\\metalgear.wires\\projects\\metalgear\\src\\metalgear\\package.nut"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "LS_DESCRIPTOR_EDIT_V1",
+    "title": "descriptor add spoons"
+  }
+}

@@ -1,0 +1,343 @@
+{
+  "agent": "ed",
+  "created_at": "2026-08-12T07:26:20Z",
+  "entries": [
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:54:39Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "5ae7f3182c1aa1622ef89d1e7b113f225d1dd9d70138de9e25dfe34333dabcb0",
+      "payload_path": "forks/replay-ledger/payloads/5a/5ae7f3182c1aa1622ef89d1e7b113f225d1dd9d70138de9e25dfe34333dabcb0.json",
+      "sequence": 1,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Define Spork target fallback pairs"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:55:31Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "3b6d66671bfbcbb878f935a8568f319e26c5463b7df34feb7e6d816871757412",
+      "payload_path": "forks/replay-ledger/payloads/3b/3b6d66671bfbcbb878f935a8568f319e26c5463b7df34feb7e6d816871757412.json",
+      "sequence": 2,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Link fallback runtime gears"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:56:21Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "5f7a43b83111179544eb532420c9d5044ac865651dc3c186143fef994df7a958",
+      "payload_path": "forks/replay-ledger/payloads/5f/5f7a43b83111179544eb532420c9d5044ac865651dc3c186143fef994df7a958.json",
+      "sequence": 3,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Route Spoons through fallback gears"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:56:36Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "30f27ac3479ed6aa3a5301331e1fbfae7dfa9c3647cd976456e7c2b21254a6a2",
+      "payload_path": "forks/replay-ledger/payloads/30/30f27ac3479ed6aa3a5301331e1fbfae7dfa9c3647cd976456e7c2b21254a6a2.json",
+      "sequence": 4,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Model Spork recovery gear"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:56:51Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "61ae1175081eff042c2a4f5940b8ffeb28c2f9114bff93833c236fd112b5a4a8",
+      "payload_path": "forks/replay-ledger/payloads/61/61ae1175081eff042c2a4f5940b8ffeb28c2f9114bff93833c236fd112b5a4a8.json",
+      "sequence": 5,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Exercise both Spork routes"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:57:04Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "acee799847034a8950905b01165d5c861913786226a70a90299444f908192219",
+      "payload_path": "forks/replay-ledger/payloads/ac/acee799847034a8950905b01165d5c861913786226a70a90299444f908192219.json",
+      "sequence": 6,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Define Spork dualism evidence"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-11T22:57:19Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "eca3915e5e3d671311ac0c612f21c2c65e149c8961c6cd927772a33536e9192f",
+      "payload_path": "forks/replay-ledger/payloads/ec/eca3915e5e3d671311ac0c612f21c2c65e149c8961c6cd927772a33536e9192f.json",
+      "sequence": 7,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Add Spork operability gear"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T06:54:22Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "efd3b92735f6fa4e3c7b8da6393c86035655923e5b4f8e26647f27987368a050",
+      "payload_path": "forks/replay-ledger/payloads/ef/efd3b92735f6fa4e3c7b8da6393c86035655923e5b4f8e26647f27987368a050.json",
+      "sequence": 8,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "descriptor add accelerator"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T06:54:51Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "6bdd50845d492fbf215f67290ae9c11712c205581df0dd062aecd2f21e568105",
+      "payload_path": "forks/replay-ledger/payloads/6b/6bdd50845d492fbf215f67290ae9c11712c205581df0dd062aecd2f21e568105.json",
+      "sequence": 9,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "descriptor add operations-hs"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T06:54:55Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "41e71c4177267c1f11689efd079d112f56606196612c34a86bbcca6952a125c3",
+      "payload_path": "forks/replay-ledger/payloads/41/41e71c4177267c1f11689efd079d112f56606196612c34a86bbcca6952a125c3.json",
+      "sequence": 10,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "descriptor add spoons"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:02:59Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "b9fed5d0651a2a8560eabcdd2b394ab874af1f9d1696308334a804cc39d749af",
+      "payload_path": "forks/replay-ledger/payloads/b9/b9fed5d0651a2a8560eabcdd2b394ab874af1f9d1696308334a804cc39d749af.json",
+      "sequence": 11,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Fix Spock authority prefix predicates"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:04:33Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "4a01fa0e37e395913f5735334355cba95fe5489214ef92ab4eb5d4ed6f0c56c1",
+      "payload_path": "forks/replay-ledger/payloads/4a/4a01fa0e37e395913f5735334355cba95fe5489214ef92ab4eb5d4ed6f0c56c1.json",
+      "sequence": 12,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Render all Spock fixture cog routes"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:05:36Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "aa25a8977e9fb4a169a06d2017958324369474df1857d79b4a7c898028325fd4",
+      "payload_path": "forks/replay-ledger/payloads/aa/aa25a8977e9fb4a169a06d2017958324369474df1857d79b4a7c898028325fd4.json",
+      "sequence": 13,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Keep Spock target agnostic and paired-edge aware"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:06:35Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "49f53cca2a2dbbc477f36c9c180869d74b7844407748be685db8b0ce6aff38d5",
+      "payload_path": "forks/replay-ledger/payloads/49/49f53cca2a2dbbc477f36c9c180869d74b7844407748be685db8b0ce6aff38d5.json",
+      "sequence": 14,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Use base-only Spock cog fixtures"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:07:25Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "e0210e924a9be63f7e992cd65773669e0e8b1bb37a96b1984ed49057374839ac",
+      "payload_path": "forks/replay-ledger/payloads/e0/e0210e924a9be63f7e992cd65773669e0e8b1bb37a96b1984ed49057374839ac.json",
+      "sequence": 15,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "descriptor add read-write-and-type"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:10:00Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "8ebd9eb104561ef33b45db4743ed7d2e6abe575c15ab72983b9ced9e370d8c6f",
+      "payload_path": "forks/replay-ledger/payloads/8e/8ebd9eb104561ef33b45db4743ed7d2e6abe575c15ab72983b9ced9e370d8c6f.json",
+      "sequence": 16,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "descriptor add read-write-and-type"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:11:53Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "9a27a5747239f0691ed3eea07288ec3e2d16a4914919ca2e2eb9a3292779cf52",
+      "payload_path": "forks/replay-ledger/payloads/9a/9a27a5747239f0691ed3eea07288ec3e2d16a4914919ca2e2eb9a3292779cf52.json",
+      "sequence": 17,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Read Spock authorities strictly"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:12:07Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "8d023f9d123ab64065655802549dd2a85ecd4eb42f54ac8076eef64c7aafd22b",
+      "payload_path": "forks/replay-ledger/payloads/8d/8d023f9d123ab64065655802549dd2a85ecd4eb42f54ac8076eef64c7aafd22b.json",
+      "sequence": 18,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Close Spock cog fixture handles"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:14:00Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "29aa1fc47e1e5f7e0e4a0d9f15002d25593d4f0a06c74722444d883b30405c4e",
+      "payload_path": "forks/replay-ledger/payloads/29/29aa1fc47e1e5f7e0e4a0d9f15002d25593d4f0a06c74722444d883b30405c4e.json",
+      "sequence": 19,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Finalize universal Spock separation"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:14:17Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "4ea0ae144f53cfdd5ab67d204f306c415c915c4b50969098472360a61c75184b",
+      "payload_path": "forks/replay-ledger/payloads/4e/4ea0ae144f53cfdd5ab67d204f306c415c915c4b50969098472360a61c75184b.json",
+      "sequence": 20,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Clarify Spock junction preservation"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:26:14Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "0441e5f638941d490485c4f53bc8a240721546d92e1b05680b48544c5c0f722f",
+      "payload_path": "forks/replay-ledger/payloads/04/0441e5f638941d490485c4f53bc8a240721546d92e1b05680b48544c5c0f722f.json",
+      "sequence": 21,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Define separation as cutting only the paired target junction"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:26:20Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "2efbeb02208e93e36311297826a99a9f2d2b7e7c632ce4344ed3a4745a7226ce",
+      "payload_path": "forks/replay-ledger/payloads/2e/2efbeb02208e93e36311297826a99a9f2d2b7e7c632ce4344ed3a4745a7226ce.json",
+      "sequence": 22,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Prove separation preserves unrelated gizmo junctions"
+    }
+  ],
+  "format": "LS_FORK_REPLAY_LEDGER_V1",
+  "next_sequence": 23,
+  "target": {
+    "kind": "ref",
+    "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+  },
+  "updated_at": "2026-08-12T07:26:20Z"
+}
