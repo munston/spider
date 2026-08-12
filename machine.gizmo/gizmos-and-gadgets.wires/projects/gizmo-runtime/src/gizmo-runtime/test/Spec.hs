@@ -1,7 +1,7 @@
 module Main where
 
 import qualified Control.Exception as Exception
-import GizmoRuntime.Lifecycle
+import GizmoRuntime.Collections
 import GizmoRuntime.BinSurface
 import GizmoRuntime.CabalProject
 import GizmoRuntime.Context
