@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-12T07:07:25Z",
+  "created_at": "2026-08-12T07:10:00Z",
   "entries": [
     {
       "agent": "ed",
@@ -226,13 +226,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "descriptor add read-write-and-type"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:10:00Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "8ebd9eb104561ef33b45db4743ed7d2e6abe575c15ab72983b9ced9e370d8c6f",
+      "payload_path": "forks/replay-ledger/payloads/8e/8ebd9eb104561ef33b45db4743ed7d2e6abe575c15ab72983b9ced9e370d8c6f.json",
+      "sequence": 16,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "descriptor add read-write-and-type"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 16,
+  "next_sequence": 17,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-12T07:07:25Z"
+  "updated_at": "2026-08-12T07:10:00Z"
 }
