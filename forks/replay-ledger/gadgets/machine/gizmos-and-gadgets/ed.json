@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-12T06:54:22Z",
+  "created_at": "2026-08-12T06:54:51Z",
   "entries": [
     {
       "agent": "ed",
@@ -121,13 +121,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "descriptor add accelerator"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T06:54:51Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "6bdd50845d492fbf215f67290ae9c11712c205581df0dd062aecd2f21e568105",
+      "payload_path": "forks/replay-ledger/payloads/6b/6bdd50845d492fbf215f67290ae9c11712c205581df0dd062aecd2f21e568105.json",
+      "sequence": 9,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "descriptor add operations-hs"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 9,
+  "next_sequence": 10,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-12T06:54:22Z"
+  "updated_at": "2026-08-12T06:54:51Z"
 }

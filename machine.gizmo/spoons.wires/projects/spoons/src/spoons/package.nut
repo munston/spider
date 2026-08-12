@@ -1,5 +1,6 @@
 name: spoons
 depends:
+  operations-hs
   accelerator
   directory
   filepath
