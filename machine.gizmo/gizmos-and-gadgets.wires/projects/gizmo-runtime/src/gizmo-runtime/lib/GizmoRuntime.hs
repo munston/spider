@@ -2606,242 +2606,6 @@ isPathPrefixOf parent child =
 trimWhitespace :: String -> String
 trimWhitespace = reverse . dropWhile isSpace . reverse . dropWhile isSpace
 
-runGrantedProgram :: Gizmo -> Gadget -> GadgetName -> String -> [String] -> IO ()
-runGrantedProgram source consumer consumerName program args = do
-  resolution <- resolveProgram source consumerName (ExeName program) >>= either fail pure
-  absoluteProgram <- makeAbsolute (resolvedPath resolution)
-  absoluteWorkdir <- makeAbsolute (gadgetRoot consumer)
-  code <- runProgram absoluteProgram absoluteWorkdir args
-  case code of
-    ExitSuccess -> pure ()
-    ExitFailure n -> fail (program ++ " exited with code " ++ show n)
-
-junctionButtons :: FilePath -> String -> FilePath -> IO ()
-junctionButtons auth gadget wiresRoot = do
-  g <- load auth
-  runtime <- resolveProgram g (GadgetName gadget) (ExeName "gizmo-runtime") >>= either fail pure
-  runtimeExe <- makeAbsolute (resolvedPath runtime)
-  authPath <- makeAbsolute auth
-  rootPath <- makeAbsolute wiresRoot
-  buttonFiles <- findButtonFiles rootPath
-  forM_ buttonFiles (rewriteButtonFile runtimeExe authPath gadget rootPath)
-
-findButtonFiles :: FilePath -> IO [FilePath]
-findButtonFiles root = do
-  exists <- doesDirectoryExist root
-  if not exists
-    then pure []
-    else do
-      entries <- listDirectory root
-      fmap concat $
-        forM entries $ \entry -> do
-          let path = root </> entry
-          isDir <- doesDirectoryExist path
-          isFile <- doesFileExist path
-          if isDir
-            then findButtonFiles path
-            else pure [path | isFile && takeExtension path == ".button"]
-
-rewriteButtonFile :: FilePath -> FilePath -> String -> FilePath -> FilePath -> IO ()
-rewriteButtonFile runtimeExe auth gadget wiresRoot path = do
-  text <- RW.readFileStrict path
-  case reads text of
-    [((endpoint, argument), rest)] | all (`elem` " \r\n\t") rest ->
-      case rewriteButtonContent runtimeExe auth gadget wiresRoot endpoint argument of
-        Nothing -> pure ()
-        Just rewritten ->
-          let entry = rewritten ++ "\n"
-           in when (text /= entry) (RW.writeFileTextAs path entry)
-    _ -> pure ()
-
--- Junction a local tool button through gizmo-runtime, or refresh an already
--- junctioned button whose baked runtime path went stale (e.g. projects/host ? bin).
-rewriteButtonContent :: FilePath -> FilePath -> String -> FilePath -> FilePath -> String -> Maybe String
-rewriteButtonContent runtimeExe auth gadget wiresRoot endpoint argument =
-  case junctionProgramName endpoint of
-    Just program -> Just (junctionButtonTuple runtimeExe auth gadget wiresRoot program argument)
-    Nothing
-      | isGizmoRuntimeEndpoint endpoint ->
-          parseRunProgramInArgument argument >>= \(program, innerArg) ->
-            Just (junctionButtonTuple runtimeExe auth gadget wiresRoot program innerArg)
-    _ -> Nothing
-
-junctionButtonTuple :: FilePath -> FilePath -> String -> FilePath -> String -> String -> String
-junctionButtonTuple runtimeExe auth gadget wiresRoot program argument =
-  show
-    ( runtimeExe,
-      unwords
-        ( map quoteArg ["run-program-in", auth, gadget, program, wiresRoot]
-            ++ [junctionArgument wiresRoot argument]
-        )
-    )
-
-isGizmoRuntimeEndpoint :: FilePath -> Bool
-isGizmoRuntimeEndpoint endpoint =
-  map toLower (dropExtension (takeFileName endpoint)) == "gizmo-runtime"
-
-parseRunProgramInArgument :: String -> Maybe (String, String)
-parseRunProgramInArgument argument = do
-  tokens <- parseQuotedWords argument
-  guard (length tokens >= 6)
-  guard (tokens !! 0 == "run-program-in")
-  let program = tokens !! 3
-      innerArg = unwords (drop 5 tokens)
-  pure (program, innerArg)
-
-parseQuotedWords :: String -> Maybe [String]
-parseQuotedWords s = go (dropWhile isSpace s) []
-  where
-    go [] acc = Just (reverse acc)
-    go ('"' : xs) acc =
-      case break (== '"') xs of
-        (token, '"' : rest) -> go (dropWhile isSpace rest) (token : acc)
-        _ -> Nothing
-    go (c : xs) acc
-      | isSpace c = go xs acc
-      | otherwise =
-          let (token, rest) = break isSpace (c : xs)
-           in go (dropWhile isSpace rest) (token : acc)
-
-junctionProgramName :: FilePath -> Maybe String
-junctionProgramName endpoint =
-  let base = map toLower (dropExtension (takeFileName endpoint))
-   in if base `elem` ["buttons", "wires", "garrage", "gofur", "codfish"]
-        then Just base
-        else Nothing
-
-quoteArg :: String -> String
-quoteArg value =
-  "\"" ++ concatMap escape value ++ "\""
-  where
-    escape '"' = "\\\""
-    escape c = [c]
-
-junctionArgument :: FilePath -> String -> String
-junctionArgument wiresRoot argument =
-  case words argument of
-    option : ".." : rest -> unwords (option : quoteArg wiresRoot : rest)
-    _ -> argument
-
-writeOnepushEndpoints :: FilePath -> String -> FilePath -> IO ()
-writeOnepushEndpoints auth gadget root = do
-  g <- load auth
-  runtime <- resolveProgram g (GadgetName gadget) (ExeName "gizmo-runtime") >>= either fail pure
-  runtimeExe <- makeAbsolute (resolvedPath runtime)
-  authPath <- makeAbsolute auth
-  RW.writeFileTextAs (root </> "onepush.bat") (renderOnepushBat runtimeExe authPath gadget)
-  RW.writeFileTextAs (root </> "onepush.sh") (renderOnepushSh runtimeExe authPath gadget)
-
-renderOnepushBat :: FilePath -> FilePath -> String -> String
-renderOnepushBat runtimeExe auth gadget =
-  unlines
-    [ "@echo off",
-      "setlocal EnableExtensions EnableDelayedExpansion",
-      "set \"ROOT=%~dp0.\"",
-      "set \"RUNTIME_EXE=" ++ runtimeExe ++ "\"",
-      "set \"GADGETS_FILE=" ++ auth ++ "\"",
-      "set \"GADGET_NAME=" ++ gadget ++ "\"",
-      "",
-      "set \"INSTALL_ONLY=0\"",
-      "set \"BUTTONS_EXE=\"",
-      "",
-      ":parse_args",
-      "if \"%~1\"==\"\" goto args_done",
-      "if \"%~1\"==\"--install-only\" (",
-      "    set \"INSTALL_ONLY=1\"",
-      "    shift",
-      "    goto parse_args",
-      ")",
-      "if \"%~1\"==\"--buttons\" (",
-      "  if \"%~2\"==\"\" (",
-      "    echo missing value for --buttons",
-      "    exit /b 1",
-      "  )",
-      "  set \"BUTTONS_EXE=%~2\"",
-      "  shift",
-      "  shift",
-      "  goto parse_args",
-      ")",
-      "echo unsupported option: %~1",
-      "echo allowed options are --install-only and --buttons ^<path^>",
-      "exit /b 1",
-      "",
-      ":args_done",
-      "if \"%BUTTONS_EXE%\"==\"\" (",
-      "  set \"RESOLVE_FILE=%TEMP%\\gizmo-buttons-%RANDOM%.txt\"",
-      "  \"%RUNTIME_EXE%\" resolve-program-path \"%GADGETS_FILE%\" \"%GADGET_NAME%\" buttons > \"!RESOLVE_FILE!\"",
-      "  if errorlevel 1 exit /b !ERRORLEVEL!",
-      "  set /p BUTTONS_EXE=<\"!RESOLVE_FILE!\"",
-      "  del \"!RESOLVE_FILE!\" >nul 2>nul",
-      ")",
-      "if not exist \"%BUTTONS_EXE%\" (",
-      "  echo buttons executable not found: %BUTTONS_EXE%",
-      "  exit /b 1",
-      ")",
-      "",
-      "\"%BUTTONS_EXE%\" \"%ROOT%\\.build\\build.buttons\"",
-      "if errorlevel 1 exit /b %ERRORLEVEL%",
-      "",
-      "\"%BUTTONS_EXE%\" \"%ROOT%\\.install\\install.buttons\"",
-      "if errorlevel 1 exit /b %ERRORLEVEL%",
-      "",
-      "if \"%INSTALL_ONLY%\"==\"1\" exit /b 0",
-      "",
-      "\"%BUTTONS_EXE%\" \"%ROOT%\\.test\\test.buttons\"",
-      "if errorlevel 1 exit /b %ERRORLEVEL%",
-      "",
-      "exit /b %ERRORLEVEL%"
-    ]
-
-renderOnepushSh :: FilePath -> FilePath -> String -> String
-renderOnepushSh runtimeExe auth gadget =
-  unlines
-    [ "#!/usr/bin/env sh",
-      "set -eu",
-      "ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)",
-      "RUNTIME_EXE=" ++ quoteSh runtimeExe,
-      "GADGETS_FILE=" ++ quoteSh auth,
-      "GADGET_NAME=" ++ quoteSh gadget,
-      "INSTALL_ONLY=0",
-      "BUTTONS_EXE=\"\"",
-      "while [ \"$#\" -gt 0 ]; do",
-      "  case \"$1\" in",
-      "    --install-only) INSTALL_ONLY=1; shift ;;",
-      "    --buttons) BUTTONS_EXE=\"$2\"; shift 2 ;;",
-      "    *) echo \"unsupported option: $1\"; exit 1 ;;",
-      "  esac",
-      "done",
-      "if [ -z \"$BUTTONS_EXE\" ]; then",
-      "  BUTTONS_EXE=$(\"$RUNTIME_EXE\" resolve-program-path \"$GADGETS_FILE\" \"$GADGET_NAME\" buttons)",
-      "fi",
-      "\"$BUTTONS_EXE\" \"$ROOT/.build/build.buttons\"",
-      "\"$BUTTONS_EXE\" \"$ROOT/.install/install.buttons\"",
-      "if [ \"$INSTALL_ONLY\" = \"1\" ]; then exit 0; fi",
-      "\"$BUTTONS_EXE\" \"$ROOT/.test/test.buttons\""
-    ]
-
-quoteSh :: String -> String
-quoteSh value =
-  "'" ++ concatMap escape value ++ "'"
-  where
-    escape '\'' = "'\\''"
-    escape c = [c]
-
-writeDefinitiveCabal :: FilePath -> String -> IO String
-writeDefinitiveCabal file gadget = do
-  plan <- loadPlan file gadget
-  let out = gadgetCabalProject (planConsumer plan)
-  rendered <- renderRewrittenEffectiveCabal out plan
-  createDirectoryIfMissing True (takeDirectory out)
-  RW.writeFileTextAs out rendered
-  pure ("wrote " ++ out ++ "\n")
-
-validateSimpleName :: String -> String -> IO ()
-validateSimpleName label value =
-  unless (not (null value) && all valid value) $
-    fail ("invalid " ++ label ++ " name: " ++ value)
-  where
-    valid c = c `elem` ['a' .. 'z'] || c `elem` ['A' .. 'Z'] || c `elem` ['0' .. '9'] || c `elem` ("._-" :: String)
 
 whenExists :: Bool -> String -> IO ()
 whenExists True msg = fail msg
@@ -2854,6 +2618,325 @@ whenExists False _ = pure ()
 -- process cwd happened to match the caller's, which broke as soon as an endpoint
 -- switched cwd to a gadget root, and produced doubled gizmo directories in the
 -- install-freshness report.
+load :: FilePath -> IO Gizmo
+load file = makeAbsolute file >>= loadWithStack []
+
+loadWithStack :: [FilePath] -> FilePath -> IO Gizmo
+loadWithStack stack file = do
+  current <- normalizeForCompare file
+  when (current `elem` stack) $
+    fail ("use-gizmo import cycle: " ++ renderImportCycle (current : stack))
+  parsed <- Parser.parseGizmoFile file
+  case parsed of
+    Left e -> fail (Parser.renderParseError e)
+    Right g -> loadImportedGizmos (current : stack) g
+
+loadImportedGizmos :: [FilePath] -> Gizmo -> IO Gizmo
+loadImportedGizmos stack g =
+  foldM (mergeImport stack) g (M.toList (gizmoImports g))
+
+mergeImport :: [FilePath] -> Gizmo -> (String, FilePath) -> IO Gizmo
+mergeImport stack acc (alias, file) = do
+  imported <- loadWithStack stack file
+  let qualified = M.mapKeys (qualifyGadget alias) (localGadgetsOnly imported)
+  pure acc {gizmoGadgets = M.union (gizmoGadgets acc) qualified}
+
+renderImportCycle :: [FilePath] -> String
+renderImportCycle paths = unwords (reverse paths)
+
+localGadgetsOnly :: Gizmo -> M.Map GadgetName Gadget
+localGadgetsOnly g =
+  M.filterWithKey (\name _ -> not (isQualifiedGadgetName name)) (gizmoGadgets g)
+
+isQualifiedGadgetName :: GadgetName -> Bool
+isQualifiedGadgetName name = ':' `elem` unGadgetName name
+
+qualifyGadget :: String -> GadgetName -> GadgetName
+qualifyGadget alias name = GadgetName (alias ++ ":" ++ unGadgetName name)
+
+loadPlan :: FilePath -> String -> IO JunctionPlan
+loadPlan file gadget = do
+  g <- load file
+  case junctionPlanFor g (GadgetName gadget) of
+    Left e -> fail e
+    Right p -> pure p
+
+-- Target a gadget endpoint through the gate: set cwd to the gadget root and call
+-- its <endpoint>.{bat,sh} in place. onepush/installer/uninstaller are all reached
+-- this way; the gate does not route the gadget's internal tools.
+runGadgetEndpoint :: String -> FilePath -> String -> [String] -> IO String
+runGadgetEndpoint endpoint file gadget args = do
+  validateEndpoint endpoint
+  g <- load file
+  resolved <- either fail pure (lookupGadget (GadgetName gadget) g)
+  runGadgetEndpointScript endpoint resolved args
+  if endpoint == "installer"
+    then enforceInstallFreshness file g resolved args True
+    else pure ""
+
+runGadgetEndpointScript :: String -> Gadget -> [String] -> IO ()
+runGadgetEndpointScript endpoint gadget args = do
+  located <- locateEndpoint endpoint gadget >>= either fail pure
+  case onepushResolved located of
+    Nothing ->
+      fail
+        ( "no "
+            ++ endpoint
+            ++ " script for gadget "
+            ++ unGadgetName (gadgetName gadget)
+            ++ " at "
+            ++ onepushGadgetRoot located
+        )
+    Just script -> do
+      code <- runGadgetScript script (onepushGadgetRoot located) args
+      case code of
+        ExitSuccess -> pure ()
+        ExitFailure n ->
+          fail
+            ( endpoint
+                ++ " for "
+                ++ unGadgetName (gadgetName gadget)
+                ++ " exited with code "
+                ++ show n
+            )
+
+runGadgetEndpointWithButtons :: FilePath -> String -> [String] -> IO String
+runGadgetEndpointWithButtons file gadget args = do
+  g <- load file
+  resolved <- either fail pure (lookupGadget (GadgetName gadget) g)
+  runGadgetOnepush file g resolved args
+  refreshed <- load file
+  refreshedGadget <- either fail pure (lookupGadget (GadgetName gadget) refreshed)
+  enforceInstallFreshness file refreshed refreshedGadget args True
+
+runGadgetOnepush :: FilePath -> Gizmo -> Gadget -> [String] -> IO ()
+runGadgetOnepush file g gadget args = do
+  let name = unGadgetName (gadgetName gadget)
+  let installOnly = "--install-only" `elem` args
+  wiresRoot <- regenerateGadgetLifecycle g gadget name file (gadgetRoot gadget) installOnly
+  refreshed <- load file
+  refreshedGadget <- either fail pure (lookupGadget (GadgetName name) refreshed)
+  located <- locateEndpoint "onepush" refreshedGadget >>= either fail pure
+  case onepushResolved located of
+    Nothing -> fail ("no onepush script for gadget " ++ name ++ " at " ++ onepushGadgetRoot located)
+    Just script -> do
+      buttonsArgs <- resolvedButtonsArgs refreshed (gadgetName refreshedGadget)
+      absoluteScript <- makeAbsolute script
+      absoluteRoot <- makeAbsolute (onepushGadgetRoot located)
+      code <- runGadgetScript absoluteScript absoluteRoot (buttonsArgs ++ args)
+      case code of
+        ExitSuccess -> pure ()
+        ExitFailure n -> fail ("onepush for " ++ name ++ " exited with code " ++ show n)
+
+checkInstallFreshnessReport :: FilePath -> String -> IO String
+checkInstallFreshnessReport file gadget = do
+  g <- load file
+  resolved <- either fail pure (lookupGadget (GadgetName gadget) g)
+  result <- checkInstallFreshness g resolved
+  pure (renderInstallFreshness result ++ "\n")
+
+checkBinFreshnessReport :: FilePath -> String -> String -> IO String
+checkBinFreshnessReport file gadget exe = do
+  g <- load file
+  resolved <- either fail pure (lookupGadget (GadgetName gadget) g)
+  result <- checkBinFreshness g resolved exe
+  if binNeedsRefresh result
+    then fail (renderBinFreshnessLine result)
+    else pure (exe ++ ": fresh\n")
+
+enforceInstallFreshness :: FilePath -> Gizmo -> Gadget -> [String] -> Bool -> IO String
+enforceInstallFreshness _ _ _ _ False = pure ""
+enforceInstallFreshness file g gadget args True = do
+  result <- checkInstallFreshness g gadget
+  if freshnessNeedsRefresh result
+    then freshenStaleInstall file g gadget args result
+    else pure ""
+
+freshenStaleInstall :: FilePath -> Gizmo -> Gadget -> [String] -> FreshnessResult -> IO String
+freshenStaleInstall file g gadget args stale = do
+  let name = unGadgetName (gadgetName gadget)
+  removeStaleArtifacts stale
+  located <- locateEndpoint "installer" gadget
+  let hasInstaller = case located of
+        Right loc -> onepushResolved loc /= Nothing
+        Left _ -> False
+  if hasInstaller
+    then runGadgetEndpointScript "installer" gadget []
+    else runGadgetOnepush file g gadget args
+  after <- checkInstallFreshness g gadget
+  if freshnessNeedsRefresh after
+    then fail (renderInstallFreshness after)
+    else pure ("install freshness: refreshed stale artefacts for " ++ name ++ "\n")
+
+resolvedButtonsArgs :: Gizmo -> GadgetName -> IO [String]
+resolvedButtonsArgs g gadget = do
+  resolved <- resolveProgram g gadget (ExeName "buttons")
+  case resolved of
+    Right resolution -> do
+      absolute <- makeAbsolute (resolvedPath resolution)
+      pure ["--buttons", absolute]
+    Left _ -> pure []
+
+validateEndpoint :: String -> IO ()
+validateEndpoint endpoint =
+  if endpoint `elem` gadgetEndpoints
+    then pure ()
+    else fail ("unknown gadget endpoint: " ++ endpoint ++ " (known: " ++ unwords gadgetEndpoints ++ ")")
+
+loadContext :: FilePath -> String -> IO Context.GadgetContext
+loadContext file gadget = do
+  g <- load file
+  case Context.buildGadgetContext g (GadgetName gadget) of
+    Left e -> fail e
+    Right c -> pure c
+
+renderEffectiveCabal :: FilePath -> String -> IO String
+renderEffectiveCabal file gadget = do
+  plan <- loadPlan file gadget
+  baseText <- readIfExists (gadgetCabalProject (planConsumer plan))
+  renderEffectiveCabalForOutput (gadgetCabalProject (planConsumer plan)) baseText plan
+
+ensureDefinitiveCabalTarget :: JunctionPlan -> FilePath -> IO ()
+ensureDefinitiveCabalTarget plan requested = do
+  requested' <- normalizeForCompare requested
+  declared <- normalizeForCompare (gadgetCabalProject (planConsumer plan))
+  unless (requested' == declared) $
+    fail
+      ( "refusing to write non-definitive cabal.project: "
+          ++ requested
+          ++ "\ndefinitive cabal.project is: "
+          ++ gadgetCabalProject (planConsumer plan)
+      )
+
+-- After a gadget moves, its cabal.project still lists junction package paths relative
+-- to the old home. Validate only the owned-package stub, then regenerate foreign
+-- entries from the current junction plan.
+renderRewrittenEffectiveCabal :: FilePath -> JunctionPlan -> IO String
+renderRewrittenEffectiveCabal out plan = do
+  baseText <- readIfExists out
+  ownedBase <- renderOwnedBaseCabal out plan baseText
+  findings <- unauthorizedPackageEntries out plan ownedBase
+  if null findings
+    then pure ()
+    else fail (unlines ("refusing to preserve unauthorized cabal package entries:" : findings))
+  renderEffectiveCabalForOutput out ownedBase plan
+
+renderEffectiveCabalForOutput :: FilePath -> String -> JunctionPlan -> IO String
+renderEffectiveCabalForOutput output baseText plan = do
+  outputDir <- normalizeForCompare (takeDirectory output)
+  relativeLibraries <-
+    mapM
+      ( \path -> do
+          absolute <- normalizeForCompare path
+          pure (normalise (relativePathFrom outputDir absolute))
+      )
+      (planLibraryPaths plan)
+  let relativePlan = plan {planLibraryPaths = relativeLibraries}
+  pure (renderEffectiveCabalProjectForOutput output baseText relativePlan)
+
+renderOwnedBaseCabal :: FilePath -> JunctionPlan -> String -> IO String
+renderOwnedBaseCabal cabal plan text = do
+  consumerRoot <- normalizeForCompare (gadgetRoot (planConsumer plan))
+  let cabalDir = takeDirectory cabal
+      entries = packagePathsFromCabalProject text
+  owned <-
+    fmap (map fst . filter snd) $
+      mapM
+        ( \entry -> do
+            (_, resolved) <- normalizeEntry cabalDir entry
+            pure (entry, isInside consumerRoot resolved)
+        )
+        entries
+  pure (unlines ("packages:" : map ("  " ++) owned))
+
+validateEffectiveCabal :: FilePath -> String -> FilePath -> IO String
+validateEffectiveCabal file gadget cabal = do
+  plan <- loadPlan file gadget
+  text <- readIfExists cabal
+  findings <- unauthorizedPackageEntries cabal plan text
+  if null findings
+    then pure "cabal junction check ok\n"
+    else fail (unlines ("unauthorized cabal package entries:" : findings))
+
+unauthorizedPackageEntries :: FilePath -> JunctionPlan -> String -> IO [String]
+unauthorizedPackageEntries cabal plan text = do
+  consumerRoot <- normalizeForCompare (gadgetRoot (planConsumer plan))
+  allowed <- mapM normalizeForCompare (planLibraryPaths plan)
+  let cabalDir = takeDirectory cabal
+  entries <- mapM (normalizeEntry cabalDir) (packagePathsFromCabalProject text)
+  pure
+    [ original ++ " (resolved as " ++ resolved ++ ")"
+      | (original, resolved) <- entries,
+        not (isInside consumerRoot resolved || resolved `elem` allowed)
+    ]
+
+normalizeEntry :: FilePath -> FilePath -> IO (FilePath, FilePath)
+normalizeEntry cabalDir entry = do
+  let raw = if isRelative entry then cabalDir </> entry else entry
+  resolved <- normalizeForCompare raw
+  pure (entry, resolved)
+
+normalizeForCompare :: FilePath -> IO FilePath
+normalizeForCompare path = normalise <$> makeAbsolute path
+
+isInside :: FilePath -> FilePath -> Bool
+isInside root path =
+  path == root || (root ++ "\\") `RW.prefixOf` path || (root ++ "/") `RW.prefixOf` path
+
+relativePathFrom :: FilePath -> FilePath -> FilePath
+relativePathFrom base target =
+  case dropCommon (splitDirectories (normalise base)) (splitDirectories (normalise target)) of
+    Nothing -> target
+    Just (baseRest, targetRest) -> joinPath (replicate (length baseRest) ".." ++ targetRest)
+
+dropCommon :: [FilePath] -> [FilePath] -> Maybe ([FilePath], [FilePath])
+dropCommon [] ys = Just ([], ys)
+dropCommon xs [] = Just (xs, [])
+dropCommon xs@(x : xt) ys@(y : yt)
+  | lowerPath x == lowerPath y = dropCommon xt yt
+  | isDrivePart x || isDrivePart y = Nothing
+  | otherwise = Just (xs, ys)
+
+lowerPath :: FilePath -> FilePath
+lowerPath = map toLower
+
+isDrivePart :: FilePath -> Bool
+isDrivePart (_ : ':' : _) = True
+isDrivePart _ = False
+
+describeGizmo :: Gizmo -> String
+describeGizmo g = unlines $ concat
+  [ ["gizmo: " ++ unGizmoName (gizmoName g)],
+    ["root: " ++ gizmoRoot g],
+    ["imports:"],
+    map describeImport (M.toList (gizmoImports g)),
+    ["gadgets:"],
+    map describeGadget (M.elems (gizmoGadgets g)),
+    ["junctions:"],
+    map describeJunction (gizmoJunctions g)
+  ]
+
+describeImport :: (String, FilePath) -> String
+describeImport (alias, file) =
+  "  - " ++ alias ++ " path=" ++ file
+
+describeGadget :: Gadget -> String
+describeGadget g =
+  "  - " ++ unGadgetName (gadgetName g)
+    ++ " root=" ++ gadgetRoot g
+    ++ " cabal=" ++ gadgetCabalProject g
+    ++ " libs=" ++ show (map (unPackageName . exposedPackageName) (gadgetExposedPackages g))
+    ++ " programs=" ++ show (map (unExeName . exposedBinName) (gadgetExposedBins g))
+
+describeJunction :: Junction -> String
+describeJunction j =
+  "  - " ++ unGadgetName (junctionConsumer j)
+    ++ " sees " ++ unGadgetName (junctionProvider j)
+    ++ " libs=" ++ show (map unPackageName (junctionLibraries j))
+    ++ " programs=" ++ show (map unExeName (junctionBins j))
+
+renderFullPlan :: JunctionPlan -> String
+renderFullPlan plan = renderCabalProjectPatchPlan plan ++ renderBinPlan plan
 
 checkGizmo :: Gizmo -> IO String
 checkGizmo g = do
