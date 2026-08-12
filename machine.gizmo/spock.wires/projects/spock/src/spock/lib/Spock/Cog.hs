@@ -16,8 +16,8 @@ cogForge = withScratch "spock-forge-" $ \root -> do
   fixture target ["alpha", "beta"]
   fixture fallback ["alpha", "beta"]
   result <- forgeSpork (SporkContract "safe" target fallback output)
-  authority <- readFile (resultAuthority result)
-  manifest <- readFile (resultManifest result)
+  authority <- readStrict (resultAuthority result)
+  manifest <- readStrict (resultManifest result)
   pure $
     if separatedFrom target authority && formatTag `isInfixOf` manifest && resultFallbackGizmo result /= target
       then "cog-spock-forge: ok"
@@ -31,8 +31,8 @@ cogStandalone = withScratch "spock-standalone-" $ \root -> do
   fixture fallback ["alpha"]
   forged <- forgeSpork (SporkContract "first" target fallback (root </> "paired"))
   successor <- renderStandalone (resultFallbackGizmo forged) (root </> "next") "second"
-  authority <- readFile (resultAuthority successor)
-  manifest <- readFile (resultManifest successor)
+  authority <- readStrict (resultAuthority successor)
+  manifest <- readStrict (resultManifest successor)
   pure $
     if separatedFrom (resultAuthority forged) authority && successorTag `isInfixOf` manifest && "predecessor:" `isInfixOf` manifest
       then "cog-spock-standalone: ok"
@@ -65,8 +65,8 @@ withScratch prefix action = bracket acquire removePathForcibly action
   where
     acquire = do
       temporary <- getTemporaryDirectory
-      (path, handle) <- openTempFile temporary prefix
-      hClose handle
+      (path, fileHandle) <- openTempFile temporary prefix
+      hClose fileHandle
       removeFile path
       createDirectory path
       pure path

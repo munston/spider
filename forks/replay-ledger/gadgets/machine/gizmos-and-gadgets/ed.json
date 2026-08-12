@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-12T07:11:53Z",
+  "created_at": "2026-08-12T07:12:07Z",
   "entries": [
     {
       "agent": "ed",
@@ -256,13 +256,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Read Spock authorities strictly"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:12:07Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "8d023f9d123ab64065655802549dd2a85ecd4eb42f54ac8076eef64c7aafd22b",
+      "payload_path": "forks/replay-ledger/payloads/8d/8d023f9d123ab64065655802549dd2a85ecd4eb42f54ac8076eef64c7aafd22b.json",
+      "sequence": 18,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Close Spock cog fixture handles"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 18,
+  "next_sequence": 19,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-12T07:11:53Z"
+  "updated_at": "2026-08-12T07:12:07Z"
 }
