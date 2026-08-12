@@ -1,6 +1,6 @@
 module Main where
 
-import qualified GizmoRuntime
+import qualified GizmoRuntime.Audit
 
 main :: IO ()
 main = GizmoRuntime.cliMain

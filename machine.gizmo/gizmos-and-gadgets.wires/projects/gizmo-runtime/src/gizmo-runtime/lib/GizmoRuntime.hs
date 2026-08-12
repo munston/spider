@@ -20,6 +20,7 @@ import System.Environment
 import System.Exit
 import System.IO
 import System.FilePath
+import qualified ReadWriteAndType as RW
 
 -- Entry point used by Wires go-is.
 go :: String -> [String] -> IO String
@@ -28,7 +29,7 @@ go option args = do
   pure out
 
 cliMain :: IO ()
-cliMain = getArgs >>= dispatch >>= putStr
+cliMain = getArgs >>= dispatch >>= RW.putStr
 
 dispatch :: [String] -> IO String
 dispatch ["help"] = pure usage
@@ -105,7 +106,7 @@ dispatch ["write-cabal", file, gadget, out] = do
   ensureDefinitiveCabalTarget plan out
   rendered <- renderRewrittenEffectiveCabal out plan
   createDirectoryIfMissing True (takeDirectory out)
-  writeFile out rendered
+  RW.writeFileTextAs out rendered
   pure ("wrote " ++ out ++ "\n")
 dispatch ["write-cabal", file, gadget] = writeEffectiveCabalFor file gadget
 dispatch ["create-agent-gizmo", file, consumer, name, engine] =
@@ -126,6 +127,9 @@ dispatch ["check-gizmo-isolated", file, path] =
   checkGizmoIsolated file path
 dispatch ["check-collection-integrity", file] =
   checkCollectionIntegrity file
+-- A collection is provisioned either as a full machine or as a micron, so the
+-- mode is part of the request. It defaults to machine, which is what the route
+-- meant before the modes existed, so an existing caller keeps working.
 dispatch ["create-gizmos-root", file, path] =
   createGizmosRoot file path "machine"
 dispatch ["create-gizmos-root", file, path, mode] =
@@ -181,7 +185,7 @@ usage = unlines
     "  refresh-gadget-lifecycle <file.gadgets> <gadget>   (regenerate buttons and phase sequences)",
     "  check-gizmo-isolated <file.gadgets> <path-to.gizmo>   (only machine imports; no sibling imports it)",
     "  check-collection-integrity <file.gadgets>          (validate every authority and cross-gizmo junction)",
-    "  create-gizmos-root <file.gadgets> <path-to-new.gizmos> (fresh collection: machine gizmo + endpoints)",
+    "  create-gizmos-root <file.gadgets> <path-to-new.gizmos> [machine|micron] (fresh collection; default machine)",
     "  move-gizmo <file.gadgets> <path-to.gizmo> <path-to-target.gizmos> (isolation-checked move + refresh)",
     "  sync-machine <file.gadgets> <path-to-target.gizmos>  (re-copy machine gizmo + endpoints into a drifted collection)",
     "  merge-gizmo <file.gadgets> <path-to-source.gizmo>",
@@ -232,7 +236,7 @@ createAgentGizmo file consumer name engine = do
   exists <- doesDirectoryExist gizmoDir
   whenExists exists ("gizmo already exists: " ++ gizmoDir)
   createDirectoryIfMissing True wiresRoot
-  writeFile auth (agentGizmoAuthority name engine cabalProject)
+  RW.writeFileTextAs auth (agentGizmoAuthority name engine cabalProject)
   runGrantedProgram source consumerGadget (GadgetName consumer) "garrage" ["create", wiresRoot, engine]
   runGrantedProgram source consumerGadget (GadgetName consumer) "gofur" ["gen-exe", wiresRoot, packageRelative, "."]
   writeDefinitiveCabal auth name
@@ -247,8 +251,8 @@ createAgentGizmo file consumer name engine = do
         "engine project: " ++ engine,
         "authority: " ++ auth,
         "wires-root: " ++ wiresRoot,
-        trimLine check,
-        trimLine validation
+        RW.trimTrailing check,
+        RW.trimTrailing validation
       ]
 
 createGizmoFromWires :: FilePath -> FilePath -> String -> String -> IO String
@@ -271,7 +275,7 @@ createGizmoFromWires file sourceWires gizmoName gadgetName = do
   ensureStandardButtonPlans packageRoots
   createDirectoryIfMissing True (wiresRoot </> "bin")
   authorityText <- renderEstablishedGizmoAuthority gizmoName gadgetName wiresRoot cabalRel packageRoots
-  writeFile auth authorityText
+  RW.writeFileTextAs auth authorityText
   established <- load auth
   gadget <- either fail pure (lookupGadget (GadgetName gadgetName) established)
   _ <- writeEffectiveCabalFor auth gadgetName
@@ -288,7 +292,7 @@ createGizmoFromWires file sourceWires gizmoName gadgetName = do
         "wires-root: " ++ wiresRoot,
         "package roots: " ++ unwords (map (makeRelative wiresRoot) packageRoots),
         "phase sequences validated under: " ++ absWires,
-        trimLine check
+        RW.trimTrailing check
       ]
 
 -- | Declare a wires root that is already in place as a gadget.
@@ -320,11 +324,9 @@ ensureBootstrapDeploy g gadget packageRoots = do
       writeBootstrapProject packageRoot (planLibraryPaths plan) packageRoots
       forM_ [("top", gadgetDir </> "bin"), ("projects", gadgetDir </> "projects" </> "bin")] $
         \(tier, destination) -> do
-          writeFile
-            (packageRoot </> "deploy-to-" ++ tier ++ ".bat")
+          RW.writeFileTextAs (packageRoot </> "deploy-to-" ++ tier ++ ".bat")
             (renderDeployScript collectionRoot packageRoot destination exes tier)
-          writeFile
-            (packageRoot </> "deploy-to-" ++ tier ++ ".buttons")
+          RW.writeFileTextAs (packageRoot </> "deploy-to-" ++ tier ++ ".buttons")
             ("deploy-to-" ++ tier ++ ".bat\r\n")
 
 packageExecutables :: FilePath -> IO [String]
@@ -333,8 +335,8 @@ packageExecutables packageRoot = do
   case cabals of
     [] -> pure []
     (path : _) -> do
-      text <- readFile' path
-      pure [name | row <- lines text, ("executable" : name : _) <- [words (trimLine row)]]
+      text <- RW.readFileStrict path
+      pure [name | row <- lines text, ("executable" : name : _) <- [words (RW.trimTrailing row)]]
 
 -- | A project file scoped to just what this package needs to build alone.
 --
@@ -344,7 +346,7 @@ writeBootstrapProject :: FilePath -> [FilePath] -> [FilePath] -> IO ()
 writeBootstrapProject packageRoot junctionLibs siblings = do
   let others = [p | p <- junctionLibs ++ siblings, normalise p /= normalise packageRoot]
       entries = "." : map (toPosixPath . makeRelative packageRoot) (nub others)
-  writeFile (packageRoot </> "cabal.project") (unlines ("packages:" : map ("  " ++) entries))
+  RW.writeFileTextAs (packageRoot </> "cabal.project") (unlines ("packages:" : map ("  " ++) entries))
 
 toPosixPath :: FilePath -> FilePath
 toPosixPath = map (\c -> if c == '\\' then '/' else c)
@@ -414,8 +416,8 @@ registerGadget file gadgetName = do
         "  wires root: " ++ absWires,
         "  cabal: " ++ cabalRel,
         "  packages: " ++ show (map takeFileName packageRoots),
-        trimLine checkResult,
-        trimLine collectionResult
+        RW.trimTrailing checkResult,
+        RW.trimTrailing collectionResult
       ]
 
 createGadgetFromWires :: FilePath -> FilePath -> String -> IO String
@@ -457,7 +459,7 @@ createGadgetFromWires file sourceWires gadgetName = do
         "wires-root: " ++ wiresRoot,
         "package roots: " ++ unwords (map (makeRelative wiresRoot) packageRoots),
         "phase sequences validated under: " ++ absWires,
-        trimLine check
+        RW.trimTrailing check
       ]
 
 generatedLifecycleNames :: [String]
@@ -513,7 +515,7 @@ readWireProjectPackageRoots wiresRoot = do
   if not exists
     then pure []
     else do
-      text <- readFile' wireProject
+      text <- RW.readFileStrict wireProject
       pure [wiresRoot </> "projects" </> normalise rel | rel <- parseIndentedSection "packages:" text]
 
 parseIndentedSection :: String -> String -> [String]
@@ -575,7 +577,7 @@ ensureStandardButtonPlans packageRoots =
     unless ok (fail ("refusing to scaffold buttons.plan in ambiguous package root: " ++ packageRoot))
     let planPath = packageRoot </> "buttons.plan"
     exists <- doesFileExist planPath
-    unless exists (writeFile planPath standardButtonsPlan)
+    unless exists (RW.writeFileTextAs planPath standardButtonsPlan)
 
 standardButtonsPlan :: String
 standardButtonsPlan =
@@ -640,7 +642,7 @@ renderEstablishedGadgetLines machinePrefix gadgetName wiresRoot cabalRel package
       ]
         ++ packageLines
         ++ binLines
-        ++ [ "junction " ++ gadgetName ++ " " ++ machinePrefix ++ "self libs=folders bins=buttons,wires,garrage,gofur,codfish",
+        ++ [ "junction " ++ gadgetName ++ " " ++ machinePrefix ++ "self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish",
              "junction " ++ gadgetName ++ " " ++ machinePrefix ++ "gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin"
            ]
 
@@ -814,6 +816,7 @@ checkCollectionAuthority authority = do
 -- The machine form preserves the original source-bearing collection. The
 -- micron form is deliberately source-free: its only provisioned payload is
 -- the self-contained Micron executable at @bin/llambda-micron.exe@.
+-- LLAMBDA-DESIGN:COLLECTION-TWO-MODES
 createGizmosRoot :: FilePath -> FilePath -> String -> IO String
 createGizmosRoot file requested mode = do
   source <- load file
@@ -898,7 +901,7 @@ moveGizmoToRoot file requested requestedRoot = do
   pure $
     unlines
       [ "moved gizmo: " ++ target ++ " -> " ++ destGizmo,
-        trimLine refreshed
+        RW.trimTrailing refreshed
       ]
 
 -- | Bring another collection's machine gizmo up to date with the operating
@@ -928,11 +931,11 @@ syncMachine file requestedRoot = do
   unless machineExists $
     fail ("target has no machine.gizmo (use create-gizmos-root for a fresh collection): " ++ destRoot)
   hadConfig <- doesFileExist destConfig
-  preserved <- if hadConfig then Just <$> readFile' destConfig else pure Nothing
+  preserved <- if hadConfig then Just <$> RW.readFileStrict destConfig else pure Nothing
   removePathForcibly destMachine
   copyDirectoryExcluding ["dist-newstyle"] sourceMachine destMachine
   case preserved of
-    Just text -> writeFile destConfig text
+    Just text -> RW.writeFileTextAs destConfig text
     Nothing -> pure ()
   forM_ ["installer.bat", "installer.sh", "uninstaller.bat", "uninstaller.sh"] $ \endpoint -> do
     has <- doesFileExist (sourceRoot </> endpoint)
@@ -989,7 +992,7 @@ mergeGizmo file requested = do
   aliasesToTarget <-
     map fst
       <$> filterM (\(_, p) -> importsAuthority targetAuthCanon p) (M.toList (gizmoImports parsedSource))
-  sourceText <- readFile' sourceAuthority
+  sourceText <- RW.readFileStrict sourceAuthority
   let sourceGizmoName = unGizmoName (gizmoName parsedSource)
       (gadgetLines, _) = partitionGadgetLines name (lines sourceText)
       cleanedLines =
@@ -1038,7 +1041,7 @@ mergeGizmo file requested = do
         "moved gadget: " ++ movedWires,
         "collapsed imports: " ++ (if null aliasesToTarget then "(none)" else unwords aliasesToTarget),
         "phase sequences validated under: " ++ absWires,
-        trimLine check
+        RW.trimTrailing check
       ]
 
 
@@ -1307,7 +1310,7 @@ writeEffectiveCabalFor file gadget = do
   let out = gadgetCabalProject (planConsumer plan)
   rendered <- renderRewrittenEffectiveCabal out plan
   createDirectoryIfMissing True (takeDirectory out)
-  writeFile out rendered
+  RW.writeFileTextAs out rendered
   pure ("wrote " ++ out ++ "\n")
 
 -- Split a single gadget out of the operating gizmo into its own new gizmo -- the
@@ -1343,8 +1346,8 @@ renameGizmo file newName = do
             if normalise authority == normalise oldAuthority
               then newAuthority
               else authority
-      raw <- readFile' actual
-      writeFile actual (renameGizmoAuthority oldName newName raw)
+      raw <- RW.readFileStrict actual
+      RW.writeFileTextAs actual (renameGizmoAuthority oldName newName raw)
     moveIfExists
       (newRoot </> oldName ++ ".bat")
       (newRoot </> newName ++ ".bat")
@@ -1357,8 +1360,8 @@ renameGizmo file newName = do
       unlines
         [ "renamed gizmo " ++ oldName ++ " -> " ++ newName,
           "  root: " ++ oldRoot ++ " -> " ++ newRoot,
-          trimLine checkResult,
-          trimLine collectionResult
+          RW.trimTrailing checkResult,
+          RW.trimTrailing collectionResult
         ]
 
 renameGadget :: FilePath -> String -> String -> IO String
@@ -1388,8 +1391,8 @@ renameGadget file oldName newName = do
       (gizmoRoot source </> oldName ++ ".config")
       (gizmoRoot source </> newName ++ ".config")
     forM_ authorities $ \authority -> do
-      raw <- readFile' authority
-      writeFile authority (renameGadgetAuthority sourceGizmo oldName newName raw)
+      raw <- RW.readFileStrict authority
+      RW.writeFileTextAs authority (renameGadgetAuthority sourceGizmo oldName newName raw)
     _ <- writeEffectiveCabalFor file newName
     checkResult <- load file >>= checkGizmo
     collectionResult <- checkCollectionIntegrity file
@@ -1397,8 +1400,8 @@ renameGadget file oldName newName = do
       unlines
         [ "renamed gadget " ++ sourceGizmo ++ ":" ++ oldName ++ " -> " ++ sourceGizmo ++ ":" ++ newName,
           "  root: " ++ oldRoot ++ " -> " ++ newRoot,
-          trimLine checkResult,
-          trimLine collectionResult
+          RW.trimTrailing checkResult,
+          RW.trimTrailing collectionResult
         ]
 
 renamePackage :: FilePath -> String -> String -> String -> IO String
@@ -1422,8 +1425,8 @@ renamePackage file gadgetName oldName newName = do
     renamePackageCabalFile newRoot oldName newName
     descriptorFiles <- packageDescriptorFiles root
     forM_ descriptorFiles $ \descriptor -> do
-      raw <- readFile' descriptor
-      writeFile descriptor (renamePackageDescriptor oldName newName raw)
+      raw <- RW.readFileStrict descriptor
+      RW.writeFileTextAs descriptor (renamePackageDescriptor oldName newName raw)
     _ <- writeEffectiveCabalFor file gadgetName
     checkResult <- load file >>= checkGizmo
     collectionResult <- checkCollectionIntegrity file
@@ -1432,8 +1435,8 @@ renamePackage file gadgetName oldName newName = do
         [ "renamed package " ++ oldName ++ " -> " ++ newName,
           "  gadget: " ++ unGizmoName (gizmoName source) ++ ":" ++ gadgetName,
           "  root: " ++ oldRoot ++ " -> " ++ newRoot,
-          trimLine checkResult,
-          trimLine collectionResult
+          RW.trimTrailing checkResult,
+          RW.trimTrailing collectionResult
         ]
 
 -- | Move a package from one gadget's projects folder into another's.
@@ -1482,8 +1485,8 @@ movePackage file packageName fromGadget toGadget = do
           "  from: " ++ fromGadget ++ " (" ++ oldRoot ++ ")",
           "  into: " ++ toGadget ++ " (" ++ newRoot ++ ")",
           "  note: expose-lib entries for " ++ packageName ++ " must name the new gadget",
-          trimLine checkResult,
-          trimLine collectionResult
+          RW.trimTrailing checkResult,
+          RW.trimTrailing collectionResult
         ]
 
 collectionAuthorityFiles :: FilePath -> IO [FilePath]
@@ -1570,14 +1573,14 @@ renameRootStageDescriptor root oldName newName = do
   newExists <- doesFileExist newDescriptor
   when newExists (fail ("rename-gadget target descriptor already exists: " ++ newDescriptor))
   when oldExists $ do
-    raw <- readFile' oldDescriptor
-    writeFile oldDescriptor (renameStageName oldName newName raw)
+    raw <- RW.readFileStrict oldDescriptor
+    RW.writeFileTextAs oldDescriptor (renameStageName oldName newName raw)
     renamePath oldDescriptor newDescriptor
   descriptors <- filter ((== ".wire") . takeExtension) <$> listDirectory root
   when (not oldExists && length descriptors == 1) $ do
     let descriptor = root </> head descriptors
-    raw <- readFile' descriptor
-    writeFile descriptor (renameStageName oldName newName raw)
+    raw <- RW.readFileStrict descriptor
+    RW.writeFileTextAs descriptor (renameStageName oldName newName raw)
 
 renameStageName :: String -> String -> String -> String
 renameStageName oldName newName =
@@ -1596,8 +1599,8 @@ renamePackageCabalFile root oldName newName = do
       newCabal = root </> newName ++ ".cabal"
   exists <- doesFileExist oldCabal
   when exists $ do
-    raw <- readFile' oldCabal
-    writeFile oldCabal (renamePackageDescriptor oldName newName raw)
+    raw <- RW.readFileStrict oldCabal
+    RW.writeFileTextAs oldCabal (renamePackageDescriptor oldName newName raw)
     renamePath oldCabal newCabal
 
 packageDescriptorFiles :: FilePath -> IO [FilePath]
@@ -1678,7 +1681,7 @@ deleteGadget file gadget = do
       renderedAuthority = unlines remainingLines
   withGizmoTransaction ("delete-gadget-" ++ gadget) [gizmoRoot source] $ do
     removePathForcibly gadgetDir
-    writeFile authority renderedAuthority
+    RW.writeFileTextAs authority renderedAuthority
     checkResult <- load authority >>= checkGizmo
     collectionResult <- checkCollectionIntegrity authority
     pure $
@@ -1686,8 +1689,8 @@ deleteGadget file gadget = do
         [ "deleted gadget " ++ unGizmoName (gizmoName source) ++ ":" ++ gadget,
           "  removed: " ++ gadgetDir,
           "  authority: " ++ authority,
-          trimLine checkResult,
-          trimLine collectionResult
+          RW.trimTrailing checkResult,
+          RW.trimTrailing collectionResult
         ]
 
 collectionJunctionConsumers :: FilePath -> String -> String -> IO [String]
@@ -1704,7 +1707,7 @@ collectionJunctionConsumers file providerGizmo providerGadget = do
       if not exists
         then pure []
         else do
-          raw <- readFile authority
+          raw <- RW.readFileStrict authority
           pure
             [ authority ++ ": " ++ line
             | line <- lines raw
@@ -1748,8 +1751,8 @@ splitGadget file gadget = do
             ++ carriedImports
             ++ [""]
             ++ map (qualifyProviderLine sourceGizmoName) (filter (not . isProvenanceComment) gadgetLines)
-    writeFile newAuth (unlines newLines)
-    writeFile file (unlines remainingLines)
+    RW.writeFileTextAs newAuth (unlines newLines)
+    RW.writeFileTextAs file (unlines remainingLines)
     -- Recompute the split gadget's cabal.project so cross-gizmo deps get the correct
     -- relative (../) path from the new location.
     _ <- writeEffectiveCabalFor newAuth gadget
@@ -1768,9 +1771,9 @@ splitGadget file gadget = do
             "junctions qualified to: " ++ sourceGizmoName,
             provenanceNote,
             "phase sequences validated under: " ++ absWires,
-            trimLine chkNew,
-            trimLine chkSrc,
-            trimLine collectionCheck
+            RW.trimTrailing chkNew,
+            RW.trimTrailing chkSrc,
+            RW.trimTrailing collectionCheck
           ]
             ++ map ("note: " ++) (splitNotes assessment)
         )
@@ -1835,7 +1838,7 @@ assessSplitGadget file gadget = do
         if gadgetMissing
           then ["no such gadget in authority: " ++ gadget]
           else []
-  sourceText <- readFile' file
+  sourceText <- RW.readFileStrict file
   let sourceLines = lines sourceText
       (gadgetLines, remainingLines) = partitionGadgetLines gadget sourceLines
       requiredImportLines = splitImportLinesFor gadgetLines sourceLines
@@ -2120,7 +2123,7 @@ isMoveProvenance _ = False
 
 localAuthorityGadgetNames :: FilePath -> IO [String]
 localAuthorityGadgetNames auth = do
-  text <- readFile' auth
+  text <- RW.readFileStrict auth
   case Parser.parseGizmoText auth text of
     Left _ -> pure []
     Right g -> pure (map unGadgetName (M.keys (gizmoGadgets g)))
@@ -2228,7 +2231,7 @@ mergeGadget targetFile sourceFile gadget = do
       <$> filterM
         (\(_, p) -> importsAuthority targetAuthCanon p)
         (M.toList (gizmoImports sourceParsed))
-  sourceText <- readFile' sourceFile
+  sourceText <- RW.readFileStrict sourceFile
   let (gadgetLines, remainingLines) = partitionGadgetLines gadget (lines sourceText)
   when (null gadgetLines) (fail ("no authority lines found for gadget: " ++ gadget))
   let targetGadgets = M.keys (gizmoGadgets target)
@@ -2259,7 +2262,7 @@ mergeGadget targetFile sourceFile gadget = do
               : ("# merged gadget " ++ gadget ++ " from " ++ sourceGizmoName ++ ".gizmo")
               : foldedLines
         )
-    writeFile sourceFile (unlines remainingLines)
+    RW.writeFileTextAs sourceFile (unlines remainingLines)
     _ <- writeEffectiveCabalFor targetFile gadget
     folded <- load targetFile
     movedGadget <- either fail pure (lookupGadget (GadgetName gadget) folded)
@@ -2275,9 +2278,9 @@ mergeGadget targetFile sourceFile gadget = do
           "moved gadget: " ++ movedWires,
           "collapsed aliases: " ++ (if null aliasesToTarget then "(none)" else unwords aliasesToTarget),
           "phase sequences validated under: " ++ absWires,
-          trimLine chkT,
-          trimLine chkS,
-          trimLine collectionCheck
+          RW.trimTrailing chkT,
+          RW.trimTrailing chkS,
+          RW.trimTrailing collectionCheck
         ]
 
 -- Merge is only legal between gizmos that already share a use-gizmo link (either
@@ -2386,7 +2389,7 @@ resolveDeletableGizmoPath file requested = do
   wiresExists <- doesDirectoryExist wiresRoot
   if authExists
     then do
-      authText <- readFile authority
+      authText <- RW.readFileStrict authority
       entries <- listDirectory target
       if wiresExists
         then
@@ -2432,7 +2435,7 @@ resolveGeneratedGizmoPath file requested = do
   wiresExists <- doesDirectoryExist wiresRoot
   unless (authExists && wiresExists) $
     fail ("refusing to delete non-agent-shaped gizmo: " ++ target)
-  authText <- readFile authority
+  authText <- RW.readFileStrict authority
   unless (("gizmo " ++ name) `elem` lines authText && ("gadget " ++ name ++ " root=" ++ name ++ ".wires") `isPrefixOfAny` lines authText) $
     fail ("refusing to delete gizmo whose authority does not match expected generated shape: " ++ authority)
   pure (name, target, authority, wiresRoot)
@@ -2500,12 +2503,12 @@ ensureDefaultExposeBin authority gadgetName = do
   g <- load authority
   gadget <- either fail pure (lookupGadget (GadgetName gadgetName) g)
   when (null (gadgetExposedBins gadget)) $ do
-    text <- readFile' authority
+    text <- RW.readFileStrict authority
     let engine = primaryEngineFromCabalProject gadgetName (gadgetCabalProject gadget)
         wiresDir = takeFileName (normalise (gadgetRoot gadget))
         exposeLine = defaultExposeBinLine gadgetName engine wiresDir
         patched = insertAfterGadgetDecl gadgetName exposeLine (lines text)
-    writeFile authority (unlines patched)
+    RW.writeFileTextAs authority (unlines patched)
 
 insertAfterGadgetDecl :: String -> String -> [String] -> [String]
 insertAfterGadgetDecl gadget newLine lines =
@@ -2578,7 +2581,7 @@ validatePhaseSequences absWires installOnly = do
     let seqPath = wiresCanon </> rel
     exists <- doesFileExist seqPath
     unless exists (fail ("missing phase sequence after regenerate: " ++ seqPath))
-    text <- readFile' seqPath
+    text <- RW.readFileStrict seqPath
     let entries = filter (not . null) (map trimWhitespace (lines text))
     forM_ entries (validateSequenceEntry wiresCanon label seqPath)
 
@@ -2641,14 +2644,14 @@ findButtonFiles root = do
 
 rewriteButtonFile :: FilePath -> FilePath -> String -> FilePath -> FilePath -> IO ()
 rewriteButtonFile runtimeExe auth gadget wiresRoot path = do
-  text <- readFile path
+  text <- RW.readFileStrict path
   case reads text of
     [((endpoint, argument), rest)] | all (`elem` " \r\n\t") rest ->
       case rewriteButtonContent runtimeExe auth gadget wiresRoot endpoint argument of
         Nothing -> pure ()
         Just rewritten ->
           let entry = rewritten ++ "\n"
-           in when (text /= entry) (writeFile path entry)
+           in when (text /= entry) (RW.writeFileTextAs path entry)
     _ -> pure ()
 
 -- Junction a local tool button through gizmo-runtime, or refresh an already
@@ -2726,14 +2729,14 @@ writeOnepushEndpoints auth gadget root = do
   runtime <- resolveProgram g (GadgetName gadget) (ExeName "gizmo-runtime") >>= either fail pure
   runtimeExe <- makeAbsolute (resolvedPath runtime)
   authPath <- makeAbsolute auth
-  writeFile (root </> "onepush.bat") (renderOnepushBat runtimeExe authPath gadget)
-  writeFile (root </> "onepush.sh") (renderOnepushSh runtimeExe authPath gadget)
+  RW.writeFileTextAs (root </> "onepush.bat") (renderOnepushBat runtimeExe authPath gadget)
+  RW.writeFileTextAs (root </> "onepush.sh") (renderOnepushSh runtimeExe authPath gadget)
 
 renderOnepushBat :: FilePath -> FilePath -> String -> String
 renderOnepushBat runtimeExe auth gadget =
   unlines
     [ "@echo off",
-      "setlocal",
+      "setlocal EnableExtensions EnableDelayedExpansion",
       "set \"ROOT=%~dp0.\"",
       "set \"RUNTIME_EXE=" ++ runtimeExe ++ "\"",
       "set \"GADGETS_FILE=" ++ auth ++ "\"",
@@ -2766,10 +2769,10 @@ renderOnepushBat runtimeExe auth gadget =
       ":args_done",
       "if \"%BUTTONS_EXE%\"==\"\" (",
       "  set \"RESOLVE_FILE=%TEMP%\\gizmo-buttons-%RANDOM%.txt\"",
-      "  \"%RUNTIME_EXE%\" resolve-program-path \"%GADGETS_FILE%\" \"%GADGET_NAME%\" buttons > \"%RESOLVE_FILE%\"",
-      "  if errorlevel 1 exit /b %ERRORLEVEL%",
-      "  set /p BUTTONS_EXE=<\"%RESOLVE_FILE%\"",
-      "  del \"%RESOLVE_FILE%\" >nul 2>nul",
+      "  \"%RUNTIME_EXE%\" resolve-program-path \"%GADGETS_FILE%\" \"%GADGET_NAME%\" buttons > \"!RESOLVE_FILE!\"",
+      "  if errorlevel 1 exit /b !ERRORLEVEL!",
+      "  set /p BUTTONS_EXE=<\"!RESOLVE_FILE!\"",
+      "  del \"!RESOLVE_FILE!\" >nul 2>nul",
       ")",
       "if not exist \"%BUTTONS_EXE%\" (",
       "  echo buttons executable not found: %BUTTONS_EXE%",
@@ -2830,7 +2833,7 @@ writeDefinitiveCabal file gadget = do
   let out = gadgetCabalProject (planConsumer plan)
   rendered <- renderRewrittenEffectiveCabal out plan
   createDirectoryIfMissing True (takeDirectory out)
-  writeFile out rendered
+  RW.writeFileTextAs out rendered
   pure ("wrote " ++ out ++ "\n")
 
 validateSimpleName :: String -> String -> IO ()
@@ -2844,8 +2847,6 @@ whenExists :: Bool -> String -> IO ()
 whenExists True msg = fail msg
 whenExists False _ = pure ()
 
-trimLine :: String -> String
-trimLine = reverse . dropWhile (`elem` ['\n', '\r', ' ', '\t']) . reverse
 
 -- Every path in a Gizmo is derived from the authority file's location, so the
 -- authority is made absolute once, here, before anything is derived from it.
@@ -3116,12 +3117,7 @@ normalizeForCompare path = normalise <$> makeAbsolute path
 
 isInside :: FilePath -> FilePath -> Bool
 isInside root path =
-  path == root || (root ++ "\\") `prefixOf` path || (root ++ "/") `prefixOf` path
-
-prefixOf :: String -> String -> Bool
-prefixOf [] _ = True
-prefixOf _ [] = False
-prefixOf (x : xs) (y : ys) = x == y && prefixOf xs ys
+  path == root || (root ++ "\\") `RW.prefixOf` path || (root ++ "/") `RW.prefixOf` path
 
 relativePathFrom :: FilePath -> FilePath -> FilePath
 relativePathFrom base target =
@@ -3178,477 +3174,3 @@ describeJunction j =
 renderFullPlan :: JunctionPlan -> String
 renderFullPlan plan = renderCabalProjectPatchPlan plan ++ renderBinPlan plan
 
-checkGizmo :: Gizmo -> IO String
-checkGizmo g = do
-  gadgetFindings <- mapM (checkGadget (gizmoRoot g)) (M.elems (localGadgetsOnly g))
-  cabalFindings <- mapM (checkGadgetCabalVisibility g) (M.elems (localGadgetsOnly g))
-  driftFindings <- mapM (checkGeneratedDrift g) (M.elems (localGadgetsOnly g))
-  claimFindings <- mapM (checkClaimsAgainstDisk g) (M.elems (localGadgetsOnly g))
-  escapeFindings <- mapM (checkNoEscapingAbsolutePaths g) (M.elems (localGadgetsOnly g))
-  let missing =
-        concat gadgetFindings
-          ++ concat cabalFindings
-          ++ concat driftFindings
-          ++ concat claimFindings
-          ++ concat escapeFindings
-          ++ checkBootstrapTierOrder g
-          ++ concatMap (checkJunction g) (gizmoJunctions g)
-  if null missing
-    then pure "gizmo check ok\n"
-    else fail (unlines ("gizmo check findings:" : missing))
-
--- * Generated artefacts
---
--- $generated
---
--- A generated artefact is a function of its inputs, so the gate can re-render it
--- and compare. Anything that differs was hand edited or is stale; anything
--- absent was never generated. Both are drift, and neither may be silent.
---
--- This generalises the gate that already existed for cogs. That one covered a
--- single artefact and returned nothing at all when the file was missing, which
--- is why an ungenerated cog survived until the first cold build. Absence is a
--- finding here.
-
--- | A generated file paired with the render of what it should contain.
---
--- 'artifactRender' yields Nothing when the artefact does not apply to this
--- gadget -- a package with no executables has no deploy script -- as distinct
--- from applying and being absent, which is drift.
-data GeneratedArtifact = GeneratedArtifact
-  { artifactLabel :: String,
-    artifactPath :: FilePath,
-    artifactRender :: IO (Maybe String)
-  }
-
--- | Every generated artefact of a gadget, with the generator that owns it.
---
--- The registry that already listed these names existed only to exclude them from
--- copies. Carrying the renderer alongside the name is what makes them checkable
--- rather than merely skippable.
-generatedArtifactsFor :: Gizmo -> Gadget -> IO [GeneratedArtifact]
-generatedArtifactsFor g gadget = do
-  let root = gadgetRoot gadget
-  packageRoots <- inferEstablishPackageRoots root
-  let deployArtifacts =
-        [ GeneratedArtifact
-            { artifactLabel = "deploy-to-" ++ tier ++ ".bat for " ++ takeFileName packageRoot,
-              artifactPath = packageRoot </> "deploy-to-" ++ tier ++ ".bat",
-              artifactRender = do
-                exes <- packageExecutables packageRoot
-                if null exes
-                  then pure Nothing
-                  else
-                    pure
-                      ( Just
-                          ( renderDeployScript
-                              (takeDirectory (gizmoRoot g))
-                              packageRoot
-                              destination
-                              exes
-                              tier
-                          )
-                      )
-            }
-          | packageRoot <- packageRoots,
-            (tier, destination) <-
-              [ ("top", root </> "bin"),
-                ("projects", root </> "projects" </> "bin")
-              ]
-        ]
-  pure
-    ( [ GeneratedArtifact
-          { artifactLabel = "onepush.bat",
-            artifactPath = root </> "onepush.bat",
-            artifactRender = renderOnepushFor g gadget renderOnepushBat
-          },
-        GeneratedArtifact
-          { artifactLabel = "onepush.sh",
-            artifactPath = root </> "onepush.sh",
-            artifactRender = renderOnepushFor g gadget renderOnepushSh
-          },
-        GeneratedArtifact
-          { artifactLabel = "junction cabal.project",
-            artifactPath = gadgetCabalProject gadget,
-            artifactRender =
-              case junctionPlanFor g (gadgetName gadget) of
-                Left _ -> pure Nothing
-                Right plan ->
-                  Just <$> renderRewrittenEffectiveCabal (gadgetCabalProject gadget) plan
-          }
-      ]
-        ++ deployArtifacts
-    )
-
-renderOnepushFor ::
-  Gizmo ->
-  Gadget ->
-  (FilePath -> FilePath -> String -> String) ->
-  IO (Maybe String)
-renderOnepushFor g gadget render = do
-  resolved <- resolveProgram g (gadgetName gadget) (ExeName "gizmo-runtime")
-  case resolved of
-    Left _ -> pure Nothing
-    Right runtime -> do
-      runtimeExe <- makeAbsolute (resolvedPath runtime)
-      authPath <- makeAbsolute (gizmoFile g)
-      pure (Just (render runtimeExe authPath (unGadgetName (gadgetName gadget))))
-
--- | Re-render every generated artefact and compare. Missing is drift; differing
--- is drift.
-checkGeneratedDrift :: Gizmo -> Gadget -> IO [String]
-checkGeneratedDrift g gadget = do
-  artifacts <- generatedArtifactsFor g gadget
-  concat <$> mapM inspect artifacts
-  where
-    label = unGadgetName (gadgetName gadget)
-    inspect artifact = do
-      rendered <- artifactRender artifact
-      case rendered of
-        Nothing -> pure []
-        Just expected -> do
-          exists <- doesFileExist (artifactPath artifact)
-          if not exists
-            then
-              pure
-                [ label
-                    ++ ": generated artefact was never written: "
-                    ++ artifactLabel artifact
-                    ++ " ("
-                    ++ artifactPath artifact
-                    ++ ")"
-                ]
-            else do
-              actual <- readFile' (artifactPath artifact)
-              pure
-                [ label
-                    ++ ": generated artefact differs from its render (hand edited or stale): "
-                    ++ artifactLabel artifact
-                    ++ " ("
-                    ++ artifactPath artifact
-                    ++ "); regenerate with refresh-gadget-lifecycle"
-                  | comparableLines actual /= comparableLines expected
-                ]
-
--- | Compare ignoring line-ending form and trailing blank lines, so a checkout
--- that differs only in how lines end is not reported as drift.
-comparableLines :: String -> [String]
-comparableLines =
-  dropWhileEnd null . map (dropWhileEnd (== '\r')) . lines
-
--- * Declarations
---
--- $claims
---
--- A declaration is a claim about the tree. Unverified, it silently diverges: a
--- wire.project that omitted a package meant the generator faithfully wrote a
--- project file without it, and a cabal that exposed three of sixteen modules
--- meant thirteen were never compiled. Both were invisible until a cold build.
-
--- | Declared packages must be the packages that exist, and a declared test main
--- must exist on disk.
-checkClaimsAgainstDisk :: Gizmo -> Gadget -> IO [String]
-checkClaimsAgainstDisk _g gadget = do
-  let root = gadgetRoot gadget
-  declared <- readWireProjectPackageRoots root
-  discovered <- discoverCabalPackageRoots (root </> "projects")
-  declaredCanon <- mapM canonicalOrSelf declared
-  discoveredCanon <- mapM canonicalOrSelf discovered
-  let missingFromDeclaration =
-        [ label
-            ++ ": package exists but is not declared in projects/wire.project: "
-            ++ p
-          | (p, canon) <- zip discovered discoveredCanon,
-            not (null declaredCanon),
-            canon `notElem` declaredCanon
-        ]
-      declaredButAbsent =
-        [ label ++ ": projects/wire.project declares a package that does not exist: " ++ p
-          | (p, canon) <- zip declared declaredCanon,
-            canon `notElem` discoveredCanon
-        ]
-  mainFindings <- concat <$> mapM (checkDeclaredTestMain label) discovered
-  pure (missingFromDeclaration ++ declaredButAbsent ++ mainFindings)
-  where
-    label = unGadgetName (gadgetName gadget)
-
-canonicalOrSelf :: FilePath -> IO FilePath
-canonicalOrSelf p = do
-  exists <- doesDirectoryExist p
-  if exists then canonicalizePath p else pure (normalise p)
-
--- | Package roots under a projects tree: any directory holding a .cabal file.
-discoverCabalPackageRoots :: FilePath -> IO [FilePath]
-discoverCabalPackageRoots base = do
-  exists <- doesDirectoryExist base
-  if not exists then pure [] else go base
-  where
-    go dir = do
-      entries <- listDirectory dir
-      let visible = [e | e <- entries, e `notElem` generatedLifecycleNames]
-      cabals <- findImmediateExtensionFiles dir ".cabal"
-      subdirs <- filterM (doesDirectoryExist . (dir </>)) visible
-      nested <- concat <$> mapM (go . (dir </>)) subdirs
-      pure ([dir | not (null cabals)] ++ nested)
-
--- | A test-suite that names a main module must have that file.
-checkDeclaredTestMain :: String -> FilePath -> IO [String]
-checkDeclaredTestMain label packageRoot = do
-  cabals <- findImmediateExtensionFiles packageRoot ".cabal"
-  case cabals of
-    [] -> pure []
-    (path : _) -> do
-      text <- readFile' path
-      let entries = declaredTestMains (lines text)
-      concat <$> mapM check entries
-  where
-    check (mainIs, sourceDir) = do
-      let candidate = packageRoot </> sourceDir </> mainIs
-      exists <- doesFileExist candidate
-      pure
-        [ label
-            ++ ": test-suite declares main-is "
-            ++ mainIs
-            ++ " but "
-            ++ candidate
-            ++ " does not exist"
-          | not exists
-        ]
-
--- | Pull (main-is, hs-source-dirs) out of test-suite stanzas. Both the
--- @key: value@ and the @key:@ / indented-value layouts are used in this tree.
-declaredTestMains :: [String] -> [(String, FilePath)]
-declaredTestMains rows = go rows Nothing Nothing Nothing
-  where
-    go [] _ _ _ = []
-    go (row : rest) inSuite mainIs sourceDir =
-      case words (trimLine row) of
-        ("test-suite" : _) -> flush inSuite mainIs sourceDir ++ go rest (Just ()) Nothing Nothing
-        ("library" : _) -> flush inSuite mainIs sourceDir ++ go rest Nothing Nothing Nothing
-        ("executable" : _) -> flush inSuite mainIs sourceDir ++ go rest Nothing Nothing Nothing
-        ("main-is:" : value : _) -> go rest inSuite (Just value) sourceDir
-        ["main-is:"] -> go rest inSuite (nextValue rest) sourceDir
-        ("hs-source-dirs:" : value : _) -> go rest inSuite mainIs (Just value)
-        ["hs-source-dirs:"] -> go rest inSuite mainIs (nextValue rest)
-        _ -> go rest inSuite mainIs sourceDir
-    flush (Just ()) (Just m) (Just d) = [(m, d)]
-    flush _ _ _ = []
-    nextValue (r : _) = case words (trimLine r) of
-      (v : _) -> Just v
-      [] -> Nothing
-    nextValue [] = Nothing
-
--- * Relocation
---
--- $relocation
---
--- A generated artefact that hardcodes a path outside its own collection is not
--- relocatable: copy the collection and it silently drives the tree it came from.
--- This was found four separate times by hand -- in onepush endpoints, in phase
--- manifests, in package cabal.project files and in an interface config -- which
--- is three times more than a predicate costs.
-
--- | No generated file may name an absolute path outside this collection.
-checkNoEscapingAbsolutePaths :: Gizmo -> Gadget -> IO [String]
-checkNoEscapingAbsolutePaths g gadget = do
-  collectionRoot <- canonicalOrSelf (takeDirectory (gizmoRoot g))
-  candidates <- relocationSensitiveFiles (gadgetRoot gadget)
-  concat <$> mapM (inspect collectionRoot) candidates
-  where
-    label = unGadgetName (gadgetName gadget)
-    inspect collectionRoot path = do
-      exists <- doesFileExist path
-      if not exists
-        then pure []
-        else do
-          text <- readFile' path
-          pure
-            [ label
-                ++ ": generated file hardcodes a path outside this collection: "
-                ++ path
-                ++ " -> "
-                ++ escaped
-                ++ "; regenerate so it is relocatable"
-              | escaped <- take 1 (escapingPaths collectionRoot text)
-            ]
-
--- | Files whose content is generated and therefore must stay relocatable.
-relocationSensitiveFiles :: FilePath -> IO [FilePath]
-relocationSensitiveFiles root = do
-  packageRoots <- inferEstablishPackageRoots root
-  phaseFiles <- concat <$> mapM (phaseSequenceFiles root) (map snd phaseSequenceRelPaths)
-  pure
-    ( [root </> "onepush.bat", root </> "onepush.sh"]
-        ++ phaseFiles
-        ++ [p </> "cabal.project" | p <- packageRoots]
-        ++ concat
-          [ [p </> "deploy-to-top.bat", p </> "deploy-to-projects.bat"]
-            | p <- packageRoots
-          ]
-    )
-
-phaseSequenceFiles :: FilePath -> FilePath -> IO [FilePath]
-phaseSequenceFiles root rel = do
-  let path = root </> rel
-  exists <- doesFileExist path
-  pure [path | exists]
-
--- | Absolute paths in the text that do not live under the collection root.
-escapingPaths :: FilePath -> String -> [String]
-escapingPaths collectionRoot text =
-  [ token
-    | token <- concatMap tokens (lines text),
-      looksAbsolute token,
-      not (underRoot token)
-  ]
-  where
-    tokens = words . map (\c -> if c `elem` ("\"'=;," :: String) then ' ' else c)
-    looksAbsolute t = case t of
-      (drive : ':' : sep : _) -> isAlpha drive && (sep == '\\' || sep == '/')
-      _ -> False
-    underRoot t = comparablePath collectionRoot `isPrefixOf` comparablePath t
-
-comparablePath :: FilePath -> String
-comparablePath = map (\c -> if c == '/' then '\\' else toLower c)
-
--- | Install order must follow junction direction.
---
--- A junction is a build-order edge: the consumer needs the provider to exist
--- first. The collection installer establishes the declared bootstrap gadgets up
--- front and only then sweeps the rest, so a bootstrap gadget junctioning to a
--- swept one inverts that -- the provider is built after its consumer.
---
--- Such a junction can appear to work when the dependency is library-only,
--- because cabal pulls the provider's sources into the consumer's own build plan
--- and repairs the order silently. That is exactly why it is checked here instead
--- of being left to a build that succeeds by accident.
---
--- Collections that declare no bootstrap gadgets have no tier ordering to
--- violate, so the check stays quiet rather than inventing one.
-checkBootstrapTierOrder :: Gizmo -> [String]
-checkBootstrapTierOrder g
-  | null bootstrap = []
-  | otherwise = concatMap inspect (gizmoJunctions g)
-  where
-    bootstrap = gizmoBootstrap g
-    -- Cross-gizmo providers belong to another collection's install order.
-    inspect j
-      | isQualifiedGadgetName (junctionProvider j) = []
-      | junctionConsumer j `notElem` bootstrap = []
-      | junctionProvider j `elem` bootstrap = []
-      | otherwise =
-          [ "bootstrap tier violation: "
-              ++ unGadgetName (junctionConsumer j)
-              ++ " is declared bootstrap but junctions to "
-              ++ unGadgetName (junctionProvider j)
-              ++ ", which the installer only builds in the later sweep"
-          ]
-
-checkGadgetCabalVisibility :: Gizmo -> Gadget -> IO [String]
-checkGadgetCabalVisibility g gadget =
-  case junctionPlanFor g (gadgetName gadget) of
-    Left e -> pure ["cannot plan cabal visibility for " ++ unGadgetName (gadgetName gadget) ++ ": " ++ e]
-    Right plan -> do
-      text <- readIfExists (gadgetCabalProject gadget)
-      findings <- unauthorizedPackageEntries (gadgetCabalProject gadget) plan text
-      pure
-        [ "unauthorized cabal package entry for "
-            ++ unGadgetName (gadgetName gadget)
-            ++ ": "
-            ++ finding
-          | finding <- findings
-        ]
-
-checkJunction :: Gizmo -> Junction -> [String]
-checkJunction g j =
-  case (lookupGadget (junctionConsumer j) g, lookupGadget (junctionProvider j) g) of
-    (Left _, _) ->
-      ["junction references unknown consumer gadget: " ++ unGadgetName (junctionConsumer j)]
-    (_, Left _) ->
-      ["junction references unknown provider gadget: " ++ unGadgetName (junctionProvider j)]
-    (Right _, Right provider) ->
-      [ "junction "
-          ++ unGadgetName (junctionConsumer j)
-          ++ " -> "
-          ++ unGadgetName (junctionProvider j)
-          ++ " asks for unexposed package: "
-          ++ unPackageName package
-        | package <- junctionLibraries j,
-          not (hasPackage provider package)
-      ]
-        ++ [ "junction "
-               ++ unGadgetName (junctionConsumer j)
-               ++ " -> "
-               ++ unGadgetName (junctionProvider j)
-               ++ " asks for unexposed program: "
-               ++ unExeName exe
-             | exe <- junctionBins j,
-               not (hasBin provider exe)
-           ]
-
-checkGadget :: FilePath -> Gadget -> IO [String]
-checkGadget ownerRoot g = do
-  rootOk <- doesDirectoryExist (gadgetRoot g)
-  cabalOk <- doesFileExist (gadgetCabalProject g)
-  ownerRoot' <- normalizeForCompare ownerRoot
-  gadgetRoot' <- normalizeForCompare (gadgetRoot g)
-  cabalProject' <- normalizeForCompare (gadgetCabalProject g)
-  libFindings <- mapM checkPackage (gadgetExposedPackages g)
-  binFindings <- mapM checkExposedBin (gadgetExposedBins g)
-  pure $ concat
-    [ ["gadget root is not a .wires folder: " ++ gadgetRoot g | not (isGadgetRoot (gadgetRoot g))],
-      ["gadget root is outside owning gizmo: " ++ gadgetRoot g | not (isInside ownerRoot' gadgetRoot')],
-      ["cabal.project is outside gadget root: " ++ gadgetCabalProject g | not (isInside gadgetRoot' cabalProject')],
-      ["missing gadget root: " ++ gadgetRoot g | not rootOk],
-      ["missing cabal.project: " ++ gadgetCabalProject g | not cabalOk],
-      concat libFindings,
-      concat binFindings
-    ]
-
-checkPackage :: ExposedPackage -> IO [String]
-checkPackage p = do
-  pathOk <- doesDirectoryExist (exposedPackagePath p)
-  cabalOk <- doesAnyFileWithExtension (exposedPackagePath p) ".cabal"
-  nutOk <- doesFileExist (exposedPackagePath p ++ "/package.nut")
-  garrageOk <- doesFileExist (exposedPackagePath p ++ "/package.garrage")
-  pure $
-    ["missing exposed package path: " ++ exposedPackagePath p | not pathOk]
-      ++ ["exposed package has no .cabal/package.nut/package.garrage marker: " ++ exposedPackagePath p | pathOk && not (cabalOk || nutOk || garrageOk)]
-
-checkExposedBin :: ExposedBin -> IO [String]
-checkExposedBin b = do
-  pathOk <- doesDirectoryExist (exposedBinPath b)
-  exeOk <- doesAnyExpectedExecutable b
-  pure $
-    ["missing exposed bin surface directory: " ++ exposedBinPath b | not pathOk]
-      ++ ["missing expected program in bin surface: " ++ unExeName (exposedBinName b) | pathOk && not exeOk]
-
-readIfExists :: FilePath -> IO String
-readIfExists path = do
-  exists <- doesFileExist path
-  if exists then readFile path else pure ""
-
-doesAnyFileWithExtension :: FilePath -> String -> IO Bool
-doesAnyFileWithExtension dir ext = do
-  exists <- doesDirectoryExist dir
-  if not exists
-    then pure False
-    else do
-      names <- listDirectorySafe dir
-      pure (any ((== ext) . takeExtension) names)
-
-doesAnyExpectedExecutable :: ExposedBin -> IO Bool
-doesAnyExpectedExecutable b = do
-  let dir = exposedBinPath b
-      name = unExeName (exposedBinName b)
-  exists <- doesDirectoryExist dir
-  if not exists
-    then pure False
-    else do
-      names <- listDirectorySafe dir
-      pure (any (`elem` names) (expectedProgramNames name))
-
-listDirectorySafe :: FilePath -> IO [FilePath]
-listDirectorySafe dir = do
-  exists <- doesDirectoryExist dir
-  if exists then listDirectory dir else pure []
