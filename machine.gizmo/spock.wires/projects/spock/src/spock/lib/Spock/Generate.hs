@@ -1,5 +1,6 @@
 module Spock.Generate where
 
+import Control.Exception
 import Control.Monad
 import Data.List
 import Spock.Model
@@ -27,7 +28,7 @@ forgeSpork contract = do
 renderStandalone :: FilePath -> FilePath -> String -> IO SporkResult
 renderStandalone sourceGizmo outputRoot successor = do
   authority <- findAuthority sourceGizmo
-  authorityText <- readFile authority
+  authorityText <- readStrict authority
   manifestPath <- findManifest sourceGizmo
   manifestText <- readFile manifestPath
   let predecessor = manifestValue "target" manifestText
@@ -43,7 +44,7 @@ renderStandalone sourceGizmo outputRoot successor = do
   renameFile copiedAuthority destinationAuthority
   copiedManifests <- findExtension destination ".spork"
   mapM_ removeFile copiedManifests
-  rewritten <- readFile destinationAuthority
+  rewritten <- readStrict destinationAuthority
   writeFile destinationAuthority (renameAuthority sourceName successor rewritten)
   writeFile destinationManifest (successorManifest successor sourceGizmo destinationAuthority)
   pure (SporkResult successor destination destinationAuthority destinationManifest)
@@ -158,3 +159,9 @@ renameAuthority old new = unlines . map rewrite . lines
       | ("gadget " ++ old ++ " ") `isPrefixOf` row = "gadget " ++ new ++ drop (length old + length "gadget ") row
       | ("expose-bin " ++ old ++ " ") `isPrefixOf` row = "expose-bin " ++ new ++ drop (length old + length "expose-bin ") row
       | otherwise = row
+
+readStrict :: FilePath -> IO String
+readStrict path = do
+  text <- readFile path
+  _ <- evaluate (length text)
+  pure text
