@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-11T22:56:36Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "30f27ac3479ed6aa3a5301331e1fbfae7dfa9c3647cd976456e7c2b21254a6a2",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "module Spoons.Gearbox where\n\nimport Data.List\nimport Spoons.Surface\n\ndata Gear = Gear String [String]\n\ngears :: [Gear]\ngears =\n  [ Gear \"landing\" [\"OperationsHost.go\", \"scratchpad-submit\", \"gadget-land-json-file\"],\n    Gear \"planning\" [\"Accelerator.go\", \"scratchpad-queue\", \"queue-position\"],\n    Gear \"installation\" [\"snapshot\", \"restore\", \"buttons\", \"gofur\"],\n    Gear \"distribution\" [\"stageDistribution\", \"metalgear\", \"llambda-micron\"],\n    Gear \"compartments\" [\"gizmo-runtime\", \"machine.gizmo\", \"wires\"],\n    Gear \"spork\" [\"target\", \"fallback\", \"runtime-independent\"],\n    Gear \"self\" [\"cog-spoons-gearbox\", \"mutation-detected\"]\n  ]\n\ngearText :: String\ngearText = unlines (map render gears) ++ unlines (map toolName recoveryTools) ++ unlines (map sporkFallbackGear sporks)\n  where\n    render (Gear name tokens) = name ++ \":\" ++ intercalate \",\" tokens\n\ncoherent :: [Gear] -> Bool\ncoherent current = length current >= 7 && all present required\n  where\n    text = unlines [name ++ \":\" ++ intercalate \",\" tokens | Gear name tokens <- current]\n    required = [\"landing\", \"planning\", \"installation\", \"distribution\", \"compartments\", \"spork\", \"self\"]\n    present token = token `isInfixOf` text\n\nmutationDetected :: Bool\nmutationDetected = coherent gears && all (not . coherent) mutations\n  where\n    mutations = [take index gears ++ drop (index + 1) gears | index <- [0 .. length gears - 1]]\n\nreport :: String\nreport =\n  unlines\n    [ \"spoons-gearbox: \" ++ tag (coherent gears),\n      \"gear-count: \" ++ show (length gears),\n      \"mutation-detected: \" ++ tag mutationDetected,\n      \"surface-evidence: \" ++ tag (all (`isInfixOf` gearText) [\"OperationsHost.go\", \"Accelerator.go\", \"gofur\", \"llambda-micron\"])\n    ]\n  where\n    tag True = \"ok\"\n    tag False = \"failed\"\n",
+        "op": "upsert",
+        "path": "machine.gizmo/spoons.wires/projects/spoons/src/spoons/lib/Spoons/Gearbox.hs"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "LS_HS_FILE_EDIT_V1",
+    "title": "Model Spork recovery gear"
+  }
+}

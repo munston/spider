@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-12T06:54:51Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "6bdd50845d492fbf215f67290ae9c11712c205581df0dd062aecd2f21e568105",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "name: spoons\ndepends:\n  operations-hs\n  accelerator\n  directory\n  filepath\n  process\n  read-write-and-type\nexposes:\n  Spoons\n  Spoons.Gearbox\n  Spoons.Recovery\n  Spoons.Surface\ngo-is: Spoons.go\n",
+        "op": "upsert",
+        "path": "machine.gizmo\\spoons.wires\\projects\\spoons\\src\\spoons\\package.nut"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "LS_DESCRIPTOR_EDIT_V1",
+    "title": "descriptor add operations-hs"
+  }
+}

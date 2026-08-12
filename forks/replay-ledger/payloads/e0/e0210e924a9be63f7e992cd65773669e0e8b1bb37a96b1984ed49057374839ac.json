@@ -1,0 +1,18 @@
+{
+  "created_at": "2026-08-12T07:07:25Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "e0210e924a9be63f7e992cd65773669e0e8b1bb37a96b1984ed49057374839ac",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "name: spock\ndepends:\n  read-write-and-type\n  directory\n  filepath\nexposes:\n  Spock\n  Spock.Cog\n  Spock.Generate\n  Spock.Model\n  Spock.Surface\ngo-is: Spock.go\n",
+        "op": "upsert",
+        "path": "machine.gizmo\\spock.wires\\projects\\spock\\src\\spock\\package.nut"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "LS_DESCRIPTOR_EDIT_V1",
+    "title": "descriptor add read-write-and-type"
+  }
+}

@@ -96,7 +96,7 @@ gadget spoons root=spoons.wires cabal=spoons.wires/projects/cabal.project
 expose-lib spoons spoons path=spoons.wires/projects/spoons/src/spoons
 expose-bin spoons spoons path=spoons.wires/bin
 junction spoons self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
-junction spoons gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+junction spoons gizmos-and-gadgets libs=accelerator,operations-hs bins=operations-hs,gizmo-runtime,merlin
 
 # established from wires root
 gadget metalgear root=metalgear.wires cabal=metalgear.wires/projects/cabal.project
@@ -104,3 +104,11 @@ expose-lib metalgear metalgear path=metalgear.wires/projects/metalgear/src/metal
 expose-bin metalgear metalgear path=metalgear.wires/bin
 junction metalgear self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 junction metalgear gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+junction metalgear spoons libs=spoons
+
+# established from wires root
+gadget spock root=spock.wires cabal=spock.wires/projects/cabal.project
+expose-lib spock spock path=spock.wires/projects/spock/src/spock
+expose-bin spock spock path=spock.wires/bin
+junction spock self libs=read-write-and-type bins=buttons,wires,garrage,gofur,codfish
+junction spock gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
