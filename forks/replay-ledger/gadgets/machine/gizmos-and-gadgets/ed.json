@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-12T07:26:14Z",
+  "created_at": "2026-08-12T07:26:20Z",
   "entries": [
     {
       "agent": "ed",
@@ -316,13 +316,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Define separation as cutting only the paired target junction"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-12T07:26:20Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "2efbeb02208e93e36311297826a99a9f2d2b7e7c632ce4344ed3a4745a7226ce",
+      "payload_path": "forks/replay-ledger/payloads/2e/2efbeb02208e93e36311297826a99a9f2d2b7e7c632ce4344ed3a4745a7226ce.json",
+      "sequence": 22,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Prove separation preserves unrelated gizmo junctions"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 22,
+  "next_sequence": 23,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-12T07:26:14Z"
+  "updated_at": "2026-08-12T07:26:20Z"
 }

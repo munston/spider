@@ -19,22 +19,28 @@ cogForge = withScratch "spock-forge-" $ \root -> do
   authority <- readStrict (resultAuthority result)
   manifest <- readStrict (resultManifest result)
   pure $
-    if separatedFrom target authority && formatTag `isInfixOf` manifest && resultFallbackGizmo result /= target
+    if separatedFrom target authority && "paired-target-junction: absent" `isInfixOf` manifest && "other-junctions: permitted-and-preserved" `isInfixOf` manifest && resultFallbackGizmo result /= target
       then "cog-spock-forge: ok"
       else "cog-spock-forge: failed"
 
 cogStandalone :: IO String
 cogStandalone = withScratch "spock-standalone-" $ \root -> do
-  let target = root </> "target.wires"
-      fallback = root </> "fallback.wires"
-  fixture target ["alpha"]
-  fixture fallback ["alpha"]
-  forged <- forgeSpork (SporkContract "first" target fallback (root </> "paired"))
+  let source = root </> "original.gizmo"
+      authority = source </> "original.gadgets"
+      wires = source </> "original.wires"
+  fixture wires ["alpha"]
+  createDirectoryIfMissing True source
+  writeFile authority (junctionFixture wires)
+  forged <- forgeGizmoVerbatim (GizmoContract "first" source (root </> "paired"))
   successor <- renderStandalone (resultFallbackGizmo forged) (root </> "next") "second"
-  authority <- readStrict (resultAuthority successor)
+  successorAuthority <- readStrict (resultAuthority successor)
   manifest <- readStrict (resultManifest successor)
   pure $
-    if separatedFrom (resultAuthority forged) authority && successorTag `isInfixOf` manifest && "predecessor:" `isInfixOf` manifest
+    if separatedFrom (resultFallbackGizmo forged) successorAuthority
+        && "use-gizmo shared shared.gizmo/shared.gadgets" `isInfixOf` successorAuthority
+        && "junction second shared libs=shared" `isInfixOf` successorAuthority
+        && "paired-target-junction: absent" `isInfixOf` manifest
+        && "other-junctions: preserved" `isInfixOf` manifest
       then "cog-spock-standalone: ok"
       else "cog-spock-standalone: failed"
 
@@ -49,6 +55,16 @@ cogRejectDrift = withScratch "spock-drift-" $ \root -> do
     case result of
       Left _ -> "cog-spock-reject-drift: ok"
       Right _ -> "cog-spock-reject-drift: failed"
+
+junctionFixture :: FilePath -> String
+junctionFixture wires =
+  unlines
+    [ "gizmo original",
+      "use-gizmo shared shared.gizmo/shared.gadgets",
+      "gadget original root=" ++ takeFileName wires ++ " cabal=" ++ takeFileName wires ++ "/projects/cabal.project",
+      "expose-bin original original path=" ++ takeFileName wires ++ "/bin",
+      "junction original shared libs=shared"
+    ]
 
 fixture :: FilePath -> [String] -> IO ()
 fixture wires routes = do
