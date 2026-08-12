@@ -1,5 +1,6 @@
 name: spoons
 depends:
+  accelerator
   directory
   filepath
   process
