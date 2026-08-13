@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T19:36:38Z",
+  "agent": "landingfast",
+  "epoch": 39,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "gizmos-and-gadgets",
+  "gizmo": "machine",
+  "required_commit": "de1ebc2ca32ce2a6b4a4da18ba198711078e1549",
+  "status": "accepted"
+}
