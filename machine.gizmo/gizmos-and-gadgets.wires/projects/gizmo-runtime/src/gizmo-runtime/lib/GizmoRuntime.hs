@@ -2762,8 +2762,8 @@ writeGadgetLifecycleEndpoints auth gadget root = do
       authRelative = normalise (relativePathFrom rootPath authPath)
   when (isAbsolute runtimeRelative || isAbsolute authRelative) $
     fail ("gadget lifecycle endpoints must resolve inside one relocatable collection: " ++ rootPath)
-  writeFile (root </> "onepush.bat") (renderOnepushBat runtimeExe authPath gadget)
-  writeFile (root </> "onepush.sh") (renderOnepushSh runtimeExe authPath gadget)
+  writeFile (root </> "onepush.bat") (renderOnepushBat runtimeRelative authRelative gadget)
+  writeFile (root </> "onepush.sh") (renderOnepushSh runtimeRelative authRelative gadget)
   writeFile (root </> "uninstaller.bat") (renderUninstallerBat runtimeRelative authRelative gadget)
   writeFile (root </> "uninstaller.sh") (renderUninstallerSh runtimeRelative authRelative gadget)
 
@@ -2813,13 +2813,13 @@ renderUninstallerSh runtimeRelative authRelative gadget =
 -- executable not found:" and no path. Only the !VAR! form reads the value the
 -- preceding line just assigned.
 renderOnepushBat :: FilePath -> FilePath -> String -> String
-renderOnepushBat runtimeExe auth gadget =
+renderOnepushBat runtimeRelative authRelative gadget =
   unlines
     [ "@echo off",
       "setlocal EnableExtensions EnableDelayedExpansion",
       "set \"ROOT=%~dp0.\"",
-      "set \"RUNTIME_EXE=" ++ runtimeExe ++ "\"",
-      "set \"GADGETS_FILE=" ++ auth ++ "\"",
+      "set \"RUNTIME_EXE=%ROOT%\\" ++ runtimeRelative ++ "\"",
+      "set \"GADGETS_FILE=%ROOT%\\" ++ authRelative ++ "\"",
       "set \"GADGET_NAME=" ++ gadget ++ "\"",
       "",
       "set \"INSTALL_ONLY=0\"",
@@ -2883,13 +2883,13 @@ renderOnepushBat runtimeExe auth gadget =
     ]
 
 renderOnepushSh :: FilePath -> FilePath -> String -> String
-renderOnepushSh runtimeExe auth gadget =
+renderOnepushSh runtimeRelative authRelative gadget =
   unlines
     [ "#!/usr/bin/env sh",
       "set -eu",
       "ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)",
-      "RUNTIME_EXE=" ++ quoteSh runtimeExe,
-      "GADGETS_FILE=" ++ quoteSh auth,
+      "RUNTIME_EXE=\"$ROOT/" ++ toPosixPath runtimeRelative ++ "\"",
+      "GADGETS_FILE=\"$ROOT/" ++ toPosixPath authRelative ++ "\"",
       "GADGET_NAME=" ++ quoteSh gadget,
       "INSTALL_ONLY=0",
       "BUTTONS_EXE=\"\"",

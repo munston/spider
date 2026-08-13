@@ -566,6 +566,8 @@ testGeneratedUninstallerLifecycle = do
   assert "POSIX uninstaller persists no fixture root" (not (contains (toPosixPath fixture) sh))
   assert "Windows onepush repairs missing lifecycle aggregates" (contains "refresh-gadget-lifecycle" onepushBat)
   assert "POSIX onepush repairs missing lifecycle aggregates" (contains "refresh-gadget-lifecycle" onepushSh)
+  assert "Windows onepush persists no fixture root" (not (contains fixture onepushBat))
+  assert "POSIX onepush persists no fixture root" (not (contains (toPosixPath fixture) onepushSh))
 
 testMissingUninstallerIsRegenerated :: IO ()
 testMissingUninstallerIsRegenerated = do
