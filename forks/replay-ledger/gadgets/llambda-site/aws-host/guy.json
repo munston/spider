@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-13T23:27:54Z",
+  "created_at": "2026-08-13T23:41:12Z",
   "entries": [
     {
       "agent": "guy",
@@ -31,13 +31,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
       "title": "Add llambda transport probe 022"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-13T23:41:12Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "940501ed0316158d049c524139438a4d17e08ccd15559efd6b8a80320cf6f2bf",
+      "payload_path": "forks/replay-ledger/payloads/94/940501ed0316158d049c524139438a4d17e08ccd15559efd6b8a80320cf6f2bf.json",
+      "sequence": 3,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/aws-host/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
+      "title": "Deliberate local connector compile failure probe"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 3,
+  "next_sequence": 4,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/aws-host/guy"
   },
-  "updated_at": "2026-08-13T23:27:54Z"
+  "updated_at": "2026-08-13T23:41:12Z"
 }
