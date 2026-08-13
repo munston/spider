@@ -11,7 +11,7 @@ import qualified Data.ByteString.Lazy as BL
 import Data.Char
 import Data.List
 import Data.Maybe
-import Data.Version (showVersion)
+import qualified Data.Version as Version
 import qualified Collections
 import qualified ConnectorIdentity
 import qualified ConnectorOrigin
@@ -36,7 +36,7 @@ port :: ServiceName
 port = "48731"
 
 connectorVersion :: String
-connectorVersion = showVersion Paths_local_connector.version
+connectorVersion = Version.showVersion Paths_local_connector.version
 
 data ChatRequest = ChatRequest { message :: String }
 
