@@ -1640,7 +1640,7 @@ promoteIntegrationDelta root ref gizmo gadget absent = do
   w <- worktree root ("promotions" </> "quiesce-" ++ gizmo ++ "-" ++ gadget) mainRef
   let finish = removeWorktree root w
   (do
-      forM_ absent $ \commit -> git_ w ["cherry-pick", "-q", commit]
+      forM_ absent $ \commit -> git_ w ["cherry-pick", commit]
       stampPromotion w gizmo gadget
       git_ w ["push", "-q", "origin", "HEAD:refs/heads/main"]
       git_ w
