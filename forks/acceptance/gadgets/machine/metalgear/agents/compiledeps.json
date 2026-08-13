@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T14:41:41Z",
+  "agent": "compiledeps",
+  "epoch": 2,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "metalgear",
+  "gizmo": "machine",
+  "required_commit": "8c03de0b4de963d830944cd4ff3ec24a672a9b21",
+  "status": "accepted"
+}
