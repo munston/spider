@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T13:56:43Z",
+  "agent": "compilehandoff",
+  "epoch": 34,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "gizmos-and-gadgets",
+  "gizmo": "machine",
+  "required_commit": "868bcd8229ec510631a296d92afb528f00e4949a",
+  "status": "accepted"
+}
