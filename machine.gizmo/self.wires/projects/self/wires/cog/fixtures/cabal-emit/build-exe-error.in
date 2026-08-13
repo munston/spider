@@ -1,0 +1,13 @@
+stdout:Resolving dependencies...
+stdout:Build profile: -w ghc-9.6.7 -O1
+stdout:Building elliot-0.1.0.0...
+stdout:Preprocessing library for elliot-0.1.0.0...
+stdout:Building library for elliot-0.1.0.0...
+stdout:[1 of 1] Compiling Elliot           ( lib/Elliot.hs, dist-newstyle/build/Elliot.o )
+stderr:Warning: something: colon in warning text
+stdout:
+stderr:lib/Elliot.hs:10:5: error:
+stderr:    • Couldn't match expected type ‘Int’ with actual type ‘Bool’
+stderr:    • In the expression: True
+stderr:      In an equation for ‘broken’: broken = True
+stderr:Failed to build elliot-0.1.0.0.

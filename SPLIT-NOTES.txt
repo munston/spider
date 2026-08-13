@@ -1,0 +1,12 @@
+LLAMBDA SITE SOURCE
+
+This archive contains the Lambda web/site, local connector, deployment and packaging source.
+machine.gizmo is deliberately included in full because it is fundamental to this source tree.
+
+The Gremlins/agent source stack is not included. In particular, llambda-agent.gizmo,
+gremlin/gremlins gadgets, Dexter, Batman and their launch scripts are absent.
+
+The site's existing user-package rules are retained. They explicitly do not vendor
+Dexter, gremlins, llambda-agent, Batman or llambda-foundation binaries. The existing
+connector package may still vendor its own declared non-Gremlins components (currently
+connector/Atlas/Nemotron) according to the source packaging rules.

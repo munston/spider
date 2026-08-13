@@ -1,0 +1,12 @@
+wires:cabal:resolving
+wires:cabal:profile	-w ghc-9.6.7 -O1
+wires:cabal:building	elliot-0.1.0.0...
+wires:cabal:preprocessing	library for elliot-0.1.0.0...
+wires:cabal:building-lib	elliot-0.1.0.0...
+wires:cabal:compiling	[1 of 1] Compiling Elliot           ( lib/Elliot.hs, dist-newstyle/build/Elliot.o )
+wires:cabal:warning	cabal|something: colon in warning text
+wires:cabal:error	lib/Elliot.hs:10:5: error:
+wires:cabal:err-cont	    • Couldn't match expected type ‘Int’ with actual type ‘Bool’
+wires:cabal:err-cont	    • In the expression: True
+wires:cabal:err-cont	      In an equation for ‘broken’: broken = True
+wires:cabal:failed	Failed to build elliot-0.1.0.0.

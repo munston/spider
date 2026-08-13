@@ -1,0 +1,1 @@
+("..\\..\\..\\..\\bin\\wires.exe","\"--halt-project-bin\" \"{{wires-root}}\" \"self\\wires\"")

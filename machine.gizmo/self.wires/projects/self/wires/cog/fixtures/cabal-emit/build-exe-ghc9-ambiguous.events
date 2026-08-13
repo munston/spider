@@ -1,0 +1,16 @@
+wires:cabal:profile	-w ghc-9.6.7 -O1
+wires:cabal:preprocessing	library for gremlins-0.1.0.0...
+wires:cabal:building-lib	gremlins-0.1.0.0...
+wires:cabal:compiling	[2 of 2] Compiling Gremlins         ( lib/Gremlins.hs, dist-newstyle/build/Gremlins.o )
+wires:cabal:error	lib/Gremlins.hs:2854:37: error:
+wires:cabal:err-cont	Ambiguous occurrence `seedReportStructureOk'
+wires:cabal:err-cont	It could refer to
+wires:cabal:err-cont	either `Gremlins.Text.seedReportStructureOk',
+wires:cabal:err-cont	imported from `Gremlins.Text' at lib/Gremlins.hs:13:1-20
+wires:cabal:err-cont	or `Gremlins.seedReportStructureOk',
+wires:cabal:err-cont	defined at lib/Gremlins.hs:3376:1
+wires:cabal:err-cont	|
+wires:cabal:err-cont	2854 |           scenarioTurnStructureOk = seedReportStructureOk cleanReport,
+wires:cabal:err-cont	|                                     ^^^^^^^^^^^^^^^^^^^^^
+wires:cabal:err-cont	Error: [Cabal-7125]
+wires:cabal:failed	Failed to build gremlins-0.1.0.0.
