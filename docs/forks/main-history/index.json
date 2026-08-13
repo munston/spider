@@ -809,6 +809,12 @@
       "gadget": "self",
       "gizmo": "machine",
       "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T18:50:45Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
     }
   ],
   "format": "LS_MAIN_HISTORY_INDEX_V1"
