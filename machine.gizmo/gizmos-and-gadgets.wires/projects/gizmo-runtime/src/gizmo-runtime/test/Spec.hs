@@ -34,6 +34,7 @@ main = do
   testAccessClassification
   testGadgetEndpoints
   testGeneratedUninstallerLifecycle
+  testMissingUninstallerIsRegenerated
   testInstallFreshnessCabalParse
   testInstallFreshnessBuildStamp
   testAgentGizmoAuthorityExposeBin
@@ -561,6 +562,34 @@ testGeneratedUninstallerLifecycle = do
   assert "POSIX uninstaller delegates to scoped clean" (contains " clean " sh && contains "target" sh)
   assert "Windows uninstaller persists no fixture root" (not (contains fixture bat))
   assert "POSIX uninstaller persists no fixture root" (not (contains (toPosixPath fixture) sh))
+
+testMissingUninstallerIsRegenerated :: IO ()
+testMissingUninstallerIsRegenerated = do
+  fixture <- freshFixtureRoot "gizmo-runtime-regenerate-uninstaller"
+  let gizmoRoot = fixture </> "machine.gizmo"
+      authority = gizmoRoot </> "machine.gadgets"
+      providerRoot = gizmoRoot </> "runtime.wires"
+      targetRoot = gizmoRoot </> "target.wires"
+      runtime = providerRoot </> "bin" </> "gizmo-runtime.exe"
+      bat = targetRoot </> "uninstaller.bat"
+      sh = targetRoot </> "uninstaller.sh"
+      authorityText = unlines
+        [ "gizmo machine"
+        , "gadget runtime root=runtime.wires cabal=runtime.wires/projects/cabal.project"
+        , "gadget target root=target.wires cabal=target.wires/projects/cabal.project"
+        , "expose-bin runtime gizmo-runtime path=runtime.wires/bin"
+        , "junction target runtime bins=gizmo-runtime"
+        ]
+  createDirectoryIfMissing True (takeDirectory runtime)
+  createDirectoryIfMissing True targetRoot
+  writeFile authority authorityText
+  writeFile runtime "fixture executable"
+  result <- dispatch ["locate-endpoint", authority, "target", "uninstaller"]
+  batExists <- doesFileExist bat
+  shExists <- doesFileExist sh
+  assert "missing uninstaller preflight regenerates Windows endpoint" batExists
+  assert "missing uninstaller preflight regenerates POSIX endpoint" shExists
+  assert "regenerated uninstaller is returned as resolved" (contains "resolved-onepush:" result && not (contains "<none>" result))
 
 sample :: String
 sample = unlines

@@ -15,6 +15,7 @@ import GizmoRuntime.Onepush
 import qualified GizmoRuntime.Parser as Parser
 import GizmoRuntime.InstallFreshness
 import GizmoRuntime.Programs
+import qualified ReadWriteAndType as RW
 import System.Directory
 import System.Environment
 import System.Exit
@@ -80,7 +81,17 @@ dispatch ["locate-endpoint", file, gadget, endpoint] = do
   validateEndpoint endpoint
   g <- load file
   resolved <- either fail pure (lookupGadget (GadgetName gadget) g)
-  located <- locateEndpoint endpoint resolved >>= either fail pure
+  initial <- locateEndpoint endpoint resolved >>= either fail pure
+  located <-
+    case (endpoint, onepushResolved initial) of
+      ("uninstaller", Nothing) -> do
+        -- Uninstall is a required generated lifecycle endpoint.  Discovery is
+        -- the collection uninstaller's preflight, so repairing it here keeps
+        -- that protected bootstrap script useful even after a clean checkout
+        -- or a partial install removed generated gadget scripts.
+        writeGadgetLifecycleEndpoints file gadget (gadgetRoot resolved)
+        locateEndpoint endpoint resolved >>= either fail pure
+      _ -> pure initial
   pure ("endpoint: " ++ endpoint ++ "\n" ++ renderOnepushLocation located)
 dispatch ("gadget-onepush" : file : gadget : args) = runGadgetEndpointWithButtons file gadget args
 dispatch ("gadget-install" : file : gadget : args) = runGadgetEndpoint "installer" file gadget args
@@ -2744,8 +2755,11 @@ writeGadgetLifecycleEndpoints auth gadget root = do
   runtimeExe <- makeAbsolute (resolvedPath runtime)
   authPath <- makeAbsolute auth
   rootPath <- makeAbsolute root
-  let runtimeRelative = normalise (makeRelative rootPath runtimeExe)
-      authRelative = normalise (makeRelative rootPath authPath)
+  -- makeRelative only removes a matching path prefix.  These targets normally
+  -- live in sibling gadget roots, so use the collection-aware relative path
+  -- calculation which can walk upwards without persisting an absolute path.
+  let runtimeRelative = normalise (relativePathFrom rootPath runtimeExe)
+      authRelative = normalise (relativePathFrom rootPath authPath)
   when (isAbsolute runtimeRelative || isAbsolute authRelative) $
     fail ("gadget lifecycle endpoints must resolve inside one relocatable collection: " ++ rootPath)
   writeFile (root </> "onepush.bat") (renderOnepushBat runtimeExe authPath gadget)
@@ -3386,8 +3400,8 @@ renderUninstallerFor g gadget render = do
       rootPath <- makeAbsolute (gadgetRoot gadget)
       runtimePath <- makeAbsolute (resolvedPath runtime)
       authPath <- makeAbsolute (gizmoFile g)
-      let runtimeRelative = normalise (makeRelative rootPath runtimePath)
-          authRelative = normalise (makeRelative rootPath authPath)
+      let runtimeRelative = normalise (relativePathFrom rootPath runtimePath)
+          authRelative = normalise (relativePathFrom rootPath authPath)
       if isAbsolute runtimeRelative || isAbsolute authRelative
         then fail ("generated uninstaller cannot escape its collection: " ++ rootPath)
         else pure (Just (render runtimeRelative authRelative (unGadgetName (gadgetName gadget))))
