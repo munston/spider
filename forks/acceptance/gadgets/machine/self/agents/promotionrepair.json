@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T14:14:49Z",
+  "agent": "promotionrepair",
+  "epoch": 7,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "self",
+  "gizmo": "machine",
+  "required_commit": "3ef0cd7682cd7a49674806b2e8ecdc70522ce394",
+  "status": "accepted"
+}
