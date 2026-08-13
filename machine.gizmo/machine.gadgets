@@ -104,7 +104,7 @@ gadget metalgear root=metalgear.wires cabal=metalgear.wires/projects/cabal.proje
 expose-lib metalgear metalgear path=metalgear.wires/projects/metalgear/src/metalgear
 expose-bin metalgear metalgear path=metalgear.wires/bin
 junction metalgear self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
-junction metalgear gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+junction metalgear gizmos-and-gadgets libs=accelerator,operations-hs bins=operations-hs,gizmo-runtime,merlin
 junction metalgear spoons libs=spoons
 
 # established from wires root
