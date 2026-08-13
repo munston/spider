@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T20:35:18Z",
+  "agent": "queue-supervisor",
+  "epoch": 20,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "aws-host",
+  "gizmo": "llambda-site",
+  "required_commit": "d24282a870f4ddddfff4dab7ca4e85219058b440",
+  "status": "accepted"
+}
