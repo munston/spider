@@ -1,7 +1,7 @@
 packages:
   .
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/self.wires/projects/self/folders/src/folders
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/self.wires/projects/self/read-write-and-type
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/aws-host.wires/projects/aws-host/server
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/aws-host.wires/projects/aws-host/transport-tcp
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/aws-host.wires/projects/aws-host/local-connector
+  ../../../../../machine.gizmo/self.wires/projects/self/folders/src/folders
+  ../../../../../machine.gizmo/self.wires/projects/self/read-write-and-type
+  ../server
+  ../transport-tcp
+  ../local-connector

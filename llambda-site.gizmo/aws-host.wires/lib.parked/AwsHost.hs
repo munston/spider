@@ -2,8 +2,8 @@ module AwsHost where
 
 import Data.List
 import Folders.Routes
-import ReadWriteAndType.CommandProcessor
-import qualified ReadWriteAndType.CommandProcessor as Cmd
+import System.Process
+
 verifiedRoutes :: [VerifiedRoute]
 verifiedRoutes =
   [ VerifiedRoute { routeOption = "--list", routeArgs = [], routePrecog = "\\s -> \"--list\" `isInfixOf` s" }
@@ -34,7 +34,7 @@ go "--config-keys" [] =
 go "--config-keys" _ =
   pure "--config-keys expects no arguments"
 go "--aws-cli-version" [] = do
-  (code, out, err) <- Cmd.readProcessWithExitCode "aws" ["--version"] ""
+  (code, out, err) <- readProcessWithExitCode "aws" ["--version"] ""
   pure (unlines ["aws cli exit: " ++ show code, out, err])
 go "--aws-cli-version" _ =
   pure "--aws-cli-version expects no arguments"

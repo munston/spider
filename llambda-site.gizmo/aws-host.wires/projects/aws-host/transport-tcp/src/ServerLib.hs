@@ -6,7 +6,6 @@
 module ServerLib where
 
 import Transport
-import qualified ReadWriteAndType as RW
 
 class Transport h => Server h where
   respond :: String -> String
@@ -43,6 +42,6 @@ runServer cfg =
 
 defaultMain :: forall h. Server h => IO ()
 defaultMain = do
-  sCfg <- RW.getLine
+  sCfg <- getLine
   let cfg = read sCfg :: StartConfig h
   runServer @h cfg
