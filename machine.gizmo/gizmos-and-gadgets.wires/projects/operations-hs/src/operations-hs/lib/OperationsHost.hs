@@ -1875,7 +1875,7 @@ driftAccept agent = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
   entries <- governedDriftEntries root
-      (targets, orphans) = groupDriftByGadget entries
+  let (targets, orphans) = groupDriftByGadget entries
   when (null entries) (RW.putStrLn "drift-accept: nothing to accept; tree reads clean")
   forM_ orphans $ \(_, path) ->
     RW.putStrLn ("drift-accept: no owning gadget for " ++ path ++ "; land it another way")
