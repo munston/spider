@@ -1,7 +1,7 @@
 packages:
   .
-  C:/GIZMOS/llambda.gizmos/machine.gizmo/self.wires/projects/self/folders/src/folders
-  C:/GIZMOS/llambda.gizmos/machine.gizmo/self.wires/projects/self/read-write-and-type
-  C:/GIZMOS/llambda.gizmos/machine.gizmo/gizmos-and-gadgets.wires/projects/gizmo-runtime/src/gizmo-runtime
-  C:/GIZMOS/llambda.gizmos/machine.gizmo/robocop.wires/projects/robocop/src/robocop
-  C:/GIZMOS/llambda.gizmos/machine.gizmo/elliot.wires/projects/elliot/src/elliot-repl
+  ../../../../../self.wires/projects/self/folders/src/folders
+  ../../../../../self.wires/projects/self/read-write-and-type
+  ../../../../../gizmos-and-gadgets.wires/projects/gizmo-runtime/src/gizmo-runtime
+  ../../../../../robocop.wires/projects/robocop/src/robocop
+  ../elliot-repl
