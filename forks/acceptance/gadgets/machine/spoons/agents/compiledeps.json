@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T14:36:32Z",
+  "agent": "compiledeps",
+  "epoch": 2,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "spoons",
+  "gizmo": "machine",
+  "required_commit": "bdfd86441354473b687ff0456f0d72901a6fb557",
+  "status": "accepted"
+}
