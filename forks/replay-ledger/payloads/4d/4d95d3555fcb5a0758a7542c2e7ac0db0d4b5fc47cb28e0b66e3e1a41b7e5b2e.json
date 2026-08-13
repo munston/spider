@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-08-13T19:21:58Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "4d95d3555fcb5a0758a7542c2e7ac0db0d4b5fc47cb28e0b66e3e1a41b7e5b2e",
+  "payload": {
+    "agent": "guy",
+    "files": [
+      {
+        "content": "llambda transport probe 021\ninteraction: int_nK51kopNGy2uKVThZr6vHyNe45UBf0jg\n",
+        "op": "upsert",
+        "path": "llambda-site.gizmo/aws-host.wires/llambda-transport-probe-021.txt"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "title": "Add llambda transport probe 021"
+  }
+}
