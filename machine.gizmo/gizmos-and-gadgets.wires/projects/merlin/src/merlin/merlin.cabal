@@ -10,6 +10,8 @@ library
     Merlin.Cog
     Merlin.Report
     Merlin.Scan
+    Merlin.Scan.CommittedRoot
+    Merlin.Scan.ForeignRoot
     Merlin.Scan.Gearbox
     Merlin.Scan.Guards
     Merlin.Scan.Shielding
