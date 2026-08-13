@@ -11,6 +11,8 @@ library
       Robocop.FileEdit.Grep
       Robocop.FileEdit.Path
       Robocop
+      Robocop.HsText
+      Robocop.ReadWriteAndType
       RobocopySnapshot
       RobocopCompat
 
