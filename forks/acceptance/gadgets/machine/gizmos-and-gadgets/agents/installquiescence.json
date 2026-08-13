@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T20:08:10Z",
+  "agent": "installquiescence",
+  "epoch": 40,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "gizmos-and-gadgets",
+  "gizmo": "machine",
+  "required_commit": "e9ffb41961a881d46dadb5b1477017399dd49325",
+  "status": "accepted"
+}
