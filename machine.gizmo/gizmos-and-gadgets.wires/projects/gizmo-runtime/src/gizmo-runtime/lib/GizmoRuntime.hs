@@ -2640,12 +2640,13 @@ runGrantedProgram source consumer consumerName program args = do
 junctionButtons :: FilePath -> String -> FilePath -> IO ()
 junctionButtons auth gadget wiresRoot = do
   g <- load auth
+  collectionRoot <- makeAbsolute (takeDirectory (gizmoRoot g))
   runtime <- resolveProgram g (GadgetName gadget) (ExeName "gizmo-runtime") >>= either fail pure
   runtimeExe <- makeAbsolute (resolvedPath runtime)
   authPath <- makeAbsolute auth
   rootPath <- makeAbsolute wiresRoot
   buttonFiles <- findButtonFiles rootPath
-  forM_ buttonFiles (rewriteButtonFile runtimeExe authPath gadget rootPath)
+  forM_ buttonFiles (rewriteButtonFile collectionRoot runtimeExe authPath gadget rootPath)
 
 findButtonFiles :: FilePath -> IO [FilePath]
 findButtonFiles root = do
@@ -2663,12 +2664,12 @@ findButtonFiles root = do
             then findButtonFiles path
             else pure [path | isFile && takeExtension path == ".button"]
 
-rewriteButtonFile :: FilePath -> FilePath -> String -> FilePath -> FilePath -> IO ()
-rewriteButtonFile runtimeExe auth gadget wiresRoot path = do
+rewriteButtonFile :: FilePath -> FilePath -> FilePath -> String -> FilePath -> FilePath -> IO ()
+rewriteButtonFile collectionRoot runtimeExe auth gadget wiresRoot path = do
   text <- readFile path
   case reads text of
     [((endpoint, argument), rest)] | all (`elem` " \r\n\t") rest ->
-      case rewriteButtonContent runtimeExe auth gadget wiresRoot endpoint argument of
+      case rewriteButtonContent collectionRoot runtimeExe auth gadget wiresRoot endpoint argument of
         Nothing -> pure ()
         Just rewritten ->
           let entry = rewritten ++ "\n"
@@ -2677,25 +2678,27 @@ rewriteButtonFile runtimeExe auth gadget wiresRoot path = do
 
 -- Junction a local tool button through gizmo-runtime, or refresh an already
 -- junctioned button whose baked runtime path went stale (e.g. projects/host ? bin).
-rewriteButtonContent :: FilePath -> FilePath -> String -> FilePath -> FilePath -> String -> Maybe String
-rewriteButtonContent runtimeExe auth gadget wiresRoot endpoint argument =
+rewriteButtonContent :: FilePath -> FilePath -> FilePath -> String -> FilePath -> FilePath -> String -> Maybe String
+rewriteButtonContent collectionRoot runtimeExe auth gadget wiresRoot endpoint argument =
   case junctionProgramName endpoint of
-    Just program -> Just (junctionButtonTuple runtimeExe auth gadget wiresRoot program argument)
+    Just program -> Just (junctionButtonTuple collectionRoot runtimeExe auth gadget wiresRoot program argument)
     Nothing
       | isGizmoRuntimeEndpoint endpoint ->
           parseRunProgramInArgument argument >>= \(program, innerArg) ->
-            Just (junctionButtonTuple runtimeExe auth gadget wiresRoot program innerArg)
+            Just (junctionButtonTuple collectionRoot runtimeExe auth gadget wiresRoot program innerArg)
     _ -> Nothing
 
-junctionButtonTuple :: FilePath -> FilePath -> String -> FilePath -> String -> String -> String
-junctionButtonTuple runtimeExe auth gadget wiresRoot program argument =
+junctionButtonTuple :: FilePath -> FilePath -> FilePath -> String -> FilePath -> String -> String -> String
+junctionButtonTuple collectionRoot runtimeExe auth gadget wiresRoot program argument =
   show
-    ( runtimeExe,
+    ( anchored runtimeExe,
       unwords
-        ( map quoteArg ["run-program-in", auth, gadget, program, wiresRoot]
+        ( map quoteArg ["run-program-in", anchored auth, gadget, program, anchored wiresRoot]
             ++ [junctionArgument wiresRoot argument]
         )
     )
+  where
+    anchored target = normalise ("{{collection-root}}" </> relativePathFrom collectionRoot target)
 
 isGizmoRuntimeEndpoint :: FilePath -> Bool
 isGizmoRuntimeEndpoint endpoint =

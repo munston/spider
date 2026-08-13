@@ -34,6 +34,7 @@ main = do
   testAccessClassification
   testGadgetEndpoints
   testGeneratedUninstallerLifecycle
+  testJunctionButtonRelocatable
   testMissingUninstallerIsRegenerated
   testInstallFreshnessCabalParse
   testInstallFreshnessBuildStamp
@@ -568,6 +569,16 @@ testGeneratedUninstallerLifecycle = do
   assert "POSIX onepush repairs missing lifecycle aggregates" (contains "refresh-gadget-lifecycle" onepushSh)
   assert "Windows onepush persists no fixture root" (not (contains fixture onepushBat))
   assert "POSIX onepush persists no fixture root" (not (contains (toPosixPath fixture) onepushSh))
+
+testJunctionButtonRelocatable :: IO ()
+testJunctionButtonRelocatable = do
+  let collection = normalise "C:/fixture/collection.gizmos"
+      runtime = collection </> "machine.gizmo/gizmos-and-gadgets.wires/bin/gizmo-runtime.exe"
+      authority = collection </> "machine.gizmo/machine.gadgets"
+      wiresRoot = collection </> "machine.gizmo/gizmos-and-gadgets.wires"
+      rendered = junctionButtonTuple collection runtime authority "gizmos-and-gadgets" wiresRoot "garrage" "--build {{wires-root}} operations-hs/src/operations-hs"
+  assert "junctioned button contains collection anchor" (contains "{{collection-root}}" rendered)
+  assert "junctioned button persists no collection path" (not (contains collection rendered))
 
 testMissingUninstallerIsRegenerated :: IO ()
 testMissingUninstallerIsRegenerated = do
