@@ -1,3 +1,0 @@
-wires:cabal:resolving
-wires:cabal:profile	-w ghc-9.6.7 -O1
-wires:cabal:up-to-date

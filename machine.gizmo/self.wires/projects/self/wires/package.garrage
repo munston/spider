@@ -1,8 +1,0 @@
-name: wires
-depends:
-  folders
-  gofur
-  garrage
-exposes:
-  Wires
-garrage-is: Wires.go

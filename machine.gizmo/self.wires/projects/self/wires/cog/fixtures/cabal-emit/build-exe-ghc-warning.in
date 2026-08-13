@@ -1,5 +1,0 @@
-stdout:Building library for wires-0.1.0.0...
-stderr:app\Main.hs:544:1: warning: [GHC-38417] [-Wmissing-signatures]
-stderr:    Top-level binding with no type signature:
-stderr:      packageFilesNewerThan :: UTCTime -> FilePath -> IO Bool
-stdout:Completed wires-0.1.0.0

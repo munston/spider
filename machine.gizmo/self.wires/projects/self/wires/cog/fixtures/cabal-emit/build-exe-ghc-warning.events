@@ -1,3 +1,0 @@
-wires:cabal:building-lib	wires-0.1.0.0...
-wires:cabal:warning	app/Main.hs:544:1|GHC-38417|Wmissing-signatures
-wires:cabal:completed	Completed wires-0.1.0.0
