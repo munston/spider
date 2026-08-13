@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-08-11T13:14:33Z",
-  "current_epoch": 4,
+  "created_at": "2026-08-13T14:01:35Z",
+  "current_epoch": 5,
   "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
   "gadget": "llambda-micron",
   "gizmo": "llambda-site",
-  "required_commit": "c0ca381d1ab3bc9eb8a32b2b420a6006adacc596"
+  "required_commit": "c57e5f32cb4fd9da8f178fcb8a17c63bd2ef8bf5"
 }
