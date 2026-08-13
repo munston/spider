@@ -1010,6 +1010,11 @@ scratchpadOpen :: String -> String -> String -> IO ()
 scratchpadOpen gizmo gadget agent = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
+  integrationExists <- refExists root (targetRef gizmo gadget)
+  unless integrationExists $ do
+    forceAlign root (integrationBranch gizmo gadget) mainRef
+    git_ root ["fetch", "-q", "--prune", "origin"]
+    RW.putStrLn ("scratchpad: initialized " ++ gizmo ++ "/" ++ gadget ++ " integration from promoted main")
   -- A scratchpad is useful only when its accepted base is current.  Gadget
   -- integrations legitimately lag main after another gadget is promoted; align
   -- that stale ancestor before selecting the lane.  An integration ahead of or
