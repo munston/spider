@@ -11,6 +11,7 @@ library
       , Spock.Generate
       , Spock.Gearbox
       , Spock.Model
+      , Spock.PatchRecovery
       , Spock.Surface
 
   hs-source-dirs:
@@ -19,6 +20,7 @@ library
       base >=4.14 && <5
       , directory
       , filepath
+      , process
       , read-write-and-type
 
 
@@ -57,6 +59,9 @@ test-suite spock-cog
       base >=4.14 && <5
       , spock
       , read-write-and-type
+      , directory
+      , filepath
+      , process
 
 
 

@@ -6,3 +6,6 @@ source-dirs:
 depends:
   spock
   read-write-and-type
+  directory
+  filepath
+  process
