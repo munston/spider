@@ -511,9 +511,12 @@ generateGarrageButtonsFor workspaceRoot selection toolsBin = do
             endpoint = toolEndpoint buttonsDir absoluteRoot toolRoot "garrage"
             rootArg = toolRootArg absoluteRoot toolRoot
         current <- Verification.isStageCurrent absoluteRoot packageRelative "build.stamp"
-        if current then return () else removeStageSkips buttonsDir "build"
-        GButtons.writeButton buttonsDir "build-00-cabal-build.button" endpoint ["--build", rootArg, packageRelative]
-        GButtons.writeButtons sequencePath ["build-00-cabal-build.button"]
+        buttonExists <- doesFileExist (buttonsDir </> "build-00-cabal-build.button")
+        sequenceExists <- doesFileExist sequencePath
+        unless (current && buttonExists && sequenceExists) $ do
+          unless current (removeStageSkips buttonsDir "build")
+          GButtons.writeButton buttonsDir "build-00-cabal-build.button" endpoint ["--build", rootArg, packageRelative]
+          GButtons.writeButtons sequencePath ["build-00-cabal-build.button"]
         return (normalise (RW.relativePathFrom buildDirRoot sequencePath))
       GButtons.writeButtons (buildDirRoot </> "build.buttons") (shieldingButton : buildSequences)
       return (stageLine "garrage" [("gen-buttons", "build"), ("n", show (length packagePaths))])

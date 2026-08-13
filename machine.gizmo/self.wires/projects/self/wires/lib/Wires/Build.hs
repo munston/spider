@@ -845,12 +845,12 @@ packageDeclaresCogSuite package = do
 
 isStageCurrent :: FilePath -> FilePath -> FilePath -> IO Bool
 isStageCurrent root packageRelative stampName = do
-  current <- computeProjectStageFingerprint root packageRelative stampName
   let stampFile = stageProjectStampFile root packageRelative stampName
   exists <- doesFileExist stampFile
   if not exists
     then return False
     else do
+      current <- computeProjectStageFingerprint root packageRelative stampName
       recorded <- readStampLine stampFile
       return (recorded == current)
 
