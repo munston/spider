@@ -1,13 +1,14 @@
 packages:
   .
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/elliot.wires/projects/elliot/src/elliot
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/elliot.wires/projects/elliot/src/elliot-repl
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/robocop.wires/projects/robocop/src/robocop
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/self.wires/projects/self/folders/src/folders
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/self.wires/projects/self/wires
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/self.wires/projects/self/garrage/src/garrage
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/self.wires/projects/self/gofur/src/gofur
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/self.wires/projects/self/read-write-and-type
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/gizmos-and-gadgets.wires/projects/gizmo-runtime/src/gizmo-runtime
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/gizmos-and-gadgets.wires/projects/operations-hs/src/operations-hs
-  C:/GIZMOS/llambda.gizmos/llambda-site.gizmo/../machine.gizmo/gizmos-and-gadgets.wires/projects/accelerator/src/accelerator
+  ../../../../../machine.gizmo/elliot.wires/projects/elliot/src/elliot
+  ../../../../../machine.gizmo/elliot.wires/projects/elliot/src/elliot-repl
+  ../../../../../machine.gizmo/robocop.wires/projects/robocop/src/robocop
+  ../../../../../machine.gizmo/self.wires/projects/self/buttons
+  ../../../../../machine.gizmo/self.wires/projects/self/folders/src/folders
+  ../../../../../machine.gizmo/self.wires/projects/self/wires
+  ../../../../../machine.gizmo/self.wires/projects/self/garrage/src/garrage
+  ../../../../../machine.gizmo/self.wires/projects/self/gofur/src/gofur
+  ../../../../../machine.gizmo/self.wires/projects/self/read-write-and-type
+  ../../../../../machine.gizmo/gizmos-and-gadgets.wires/projects/gizmo-runtime/src/gizmo-runtime
+  ../../../../../machine.gizmo/gizmos-and-gadgets.wires/projects/operations-hs/src/operations-hs
+  ../../../../../machine.gizmo/gizmos-and-gadgets.wires/projects/accelerator/src/accelerator
