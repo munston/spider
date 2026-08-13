@@ -1,9 +1,4 @@
-module Spock.PatchRecovery
-  ( RecoveryResult (..),
-    recoverPatch,
-    renderRecovery
-  )
-where
+module Spock.PatchRecovery where
 
 import Control.Exception
 import Control.Monad
