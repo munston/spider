@@ -4,12 +4,7 @@ import Data.List
 import qualified Metalgear.Gearbox as Gearbox
 import Metalgear.Model
 import Metalgear.Scan
-import Spoons.Recovery
-  ( atomicRecoveryCog,
-    fallbackSurvivesMissingTargets,
-    runSporkFallback,
-    runSporkTarget
-  )
+import qualified Spoons.Recovery as Recovery
 import Spoons.Surface
 import System.Directory
 import System.FilePath
@@ -48,8 +43,8 @@ go "cog-metalgear-gearbox" [] = repositoryRoot >>= Gearbox.report
 go "cog-metalgear-operability" [] = do
   root <- repositoryRoot
   findings <- scanPlan root
-  atomic <- atomicRecoveryCog
-  fallback <- fallbackSurvivesMissingTargets
+  atomic <- Recovery.atomicRecoveryCog
+  fallback <- Recovery.fallbackSurvivesMissingTargets
   pure (if healthy findings && atomic && fallback then "cog-metalgear-operability: ok" else "cog-metalgear-operability: failed")
 go "cog-metalgear-sporks" [] = do
   root <- repositoryRoot
@@ -62,8 +57,8 @@ go option _ = fail ("usage error: " ++ option)
 probeSpork :: FilePath -> Spork -> IO [(String, Bool)]
 probeSpork root spork = do
   let args = [sporkProbeOption spork]
-  target <- runSporkTarget root (sporkName spork) args
-  fallback <- runSporkFallback root (sporkName spork) args
+  target <- Recovery.runSporkTarget root (sporkName spork) args
+  fallback <- Recovery.runSporkFallback root (sporkName spork) args
   pure
     [ (sporkName spork ++ "/target", sporkExpected spork `isInfixOf` target),
       (sporkName spork ++ "/fallback", sporkExpected spork `isInfixOf` fallback)
