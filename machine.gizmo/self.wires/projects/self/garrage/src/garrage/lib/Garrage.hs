@@ -18,7 +18,6 @@ import qualified Garrage.Descriptor as Descriptor
 import qualified Garrage.Buttons as GButtons
 import qualified Garrage.Verification as Verification
 import qualified Garrage.ShortBuildPath as ShortBuildPath
-import qualified Buttons as ButtonRecord
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
  
@@ -494,13 +493,10 @@ generateGarrageButtonsFor workspaceRoot selection toolsBin = do
   toolRoot <- traverse makeAbsolute toolsBin
   let projectsRoot = absoluteRoot </> "projects"
       buildDirRoot = absoluteRoot </> ".build"
-      shieldingButton = "00-wires-shielding.button"
-      wiresEndpoint = toolEndpoint buildDirRoot absoluteRoot toolRoot "wires"
-  GButtons.writeButton buildDirRoot shieldingButton wiresEndpoint ["--shielding-scan", ButtonRecord.collectionRootAnchor]
   exists <- doesDirectoryExist projectsRoot
   if not exists
     then do
-      GButtons.writeButtons (buildDirRoot </> "build.buttons") [shieldingButton]
+      GButtons.writeButtons (buildDirRoot </> "build.buttons") []
       return (stageLine "garrage" [("gen-buttons", "build"), ("n", "0")])
     else do
       packagePaths <- readProjectPackagesWithSelection selection absoluteRoot
@@ -511,14 +507,11 @@ generateGarrageButtonsFor workspaceRoot selection toolsBin = do
             endpoint = toolEndpoint buttonsDir absoluteRoot toolRoot "garrage"
             rootArg = toolRootArg absoluteRoot toolRoot
         current <- Verification.isStageCurrent absoluteRoot packageRelative "build.stamp"
-        buttonExists <- doesFileExist (buttonsDir </> "build-00-cabal-build.button")
-        sequenceExists <- doesFileExist sequencePath
-        unless (current && buttonExists && sequenceExists) $ do
-          unless current (removeStageSkips buttonsDir "build")
-          GButtons.writeButton buttonsDir "build-00-cabal-build.button" endpoint ["--build", rootArg, packageRelative]
-          GButtons.writeButtons sequencePath ["build-00-cabal-build.button"]
+        if current then return () else removeStageSkips buttonsDir "build"
+        GButtons.writeButton buttonsDir "build-00-cabal-build.button" endpoint ["--build", rootArg, packageRelative]
+        GButtons.writeButtons sequencePath ["build-00-cabal-build.button"]
         return (normalise (RW.relativePathFrom buildDirRoot sequencePath))
-      GButtons.writeButtons (buildDirRoot </> "build.buttons") (shieldingButton : buildSequences)
+      GButtons.writeButtons (buildDirRoot </> "build.buttons") buildSequences
       return (stageLine "garrage" [("gen-buttons", "build"), ("n", show (length packagePaths))])
 
 toolExe :: String -> FilePath
@@ -539,7 +532,10 @@ toolRootArg _ _ = "{{wires-root}}"
 buildPackage :: FilePath -> FilePath -> IO String
 buildPackage root packageRelative = do
   let packageDir = root </> "projects" </> normalise packageRelative
+  absoluteRoot <- makeAbsolute root
+  projectRoot <- Verification.cabalProjectRootForPackage root packageRelative
   upToDate <- Verification.isStageCurrent root packageRelative "build.stamp"
+  cabalFile <- findPackageCabalFile packageDir
   if upToDate
     then
       return
@@ -551,37 +547,33 @@ buildPackage root packageRelative = do
             ]
         )
     else
-      do
-        absoluteRoot <- makeAbsolute root
-        projectRoot <- Verification.cabalProjectRootForPackage root packageRelative
-        cabalFile <- findPackageCabalFile packageDir
-        case cabalFile of
-          Nothing -> error ("build failed for package: " ++ packageRelative ++ " (no .cabal file)")
-          Just cabalPath -> do
-            cabalText <- RW.readFileStrict cabalPath
-            let packageName = cabalPackageNameFromText cabalText (takeBaseName cabalPath)
-                packageTarget = cabalBuildTarget cabalText packageName
-            exitCode <-
-              runPackageBuild
-                absoluteRoot
-                projectRoot
-                [ "build",
-                  packageTarget,
-                  "--project-file=cabal.project"
-                ]
-            case exitCode of
-              ExitSuccess ->
-                Verification.recordStage root packageRelative "build.stamp"
-              _ ->
-                let cabalLog = normalise (projectRoot </> ".wires-cabal" </> "cabal-raw.log")
-                 in error
-                      ( "build failed for package: "
-                          ++ packageRelative
-                          ++ " (target: "
-                          ++ packageTarget
-                          ++ "); see "
-                          ++ cabalLog
-                      )
+      case cabalFile of
+        Nothing -> error ("build failed for package: " ++ packageRelative ++ " (no .cabal file)")
+        Just cabalPath -> do
+          cabalText <- RW.readFileStrict cabalPath
+          let packageName = cabalPackageNameFromText cabalText (takeBaseName cabalPath)
+              packageTarget = cabalBuildTarget cabalText packageName
+          exitCode <-
+            runPackageBuild
+              absoluteRoot
+              projectRoot
+              [ "build",
+                packageTarget,
+                "--project-file=cabal.project"
+              ]
+          case exitCode of
+            ExitSuccess ->
+              Verification.recordStage root packageRelative "build.stamp"
+            _ ->
+              let cabalLog = normalise (projectRoot </> ".wires-cabal" </> "cabal-raw.log")
+               in error
+                    ( "build failed for package: "
+                        ++ packageRelative
+                        ++ " (target: "
+                        ++ packageTarget
+                        ++ "); see "
+                        ++ cabalLog
+                    )
 
 runPackageBuild :: FilePath -> FilePath -> [String] -> IO ExitCode
 runPackageBuild wiresRoot projectRoot cabalArgs = do

@@ -167,7 +167,7 @@ checkPackageFiles relativePath packageFiles = do
   nutText <- RW.readFileStrict (nutPath packageFiles)
   boltText <- RW.readFileStrict (boltPath packageFiles)
   cogText <- RW.readFileStrict (cogPath packageFiles)
-  sourceDirs <- packageHsSourceDirs packageFiles
+  sourceDirs <- libraryHsSourceDirs packageFiles
   hsFiles <- fmap concat (mapM (findHsFiles . (packageDir packageFiles </>)) sourceDirs)
   headerResults <- mapM readHsHeader hsFiles
   routeResult <-
@@ -253,26 +253,27 @@ findHsFiles dir = do
             then findHsFiles path
             else return [path | isFile && takeExtension path == ".hs"]
 
-packageHsSourceDirs :: PackageFiles -> IO [FilePath]
-packageHsSourceDirs packageFiles = do
+libraryHsSourceDirs :: PackageFiles -> IO [FilePath]
+libraryHsSourceDirs packageFiles = do
   cabalFiles <- listExtension (packageDir packageFiles) ".cabal"
   case cabalFiles of
     [] -> return ["lib"]
     cabalFile:_ -> do
       text <- RW.readFileStrict cabalFile
-      let dirs = parsePackageHsSourceDirs text
+      let dirs = parseLibraryHsSourceDirs text
       return (if null dirs then ["lib"] else dirs)
 
-parsePackageHsSourceDirs :: String -> [FilePath]
-parsePackageHsSourceDirs text =
-  nub (concatMap sourceDirsAt (tails (lines text)))
-  where
-    sourceDirsAt [] = []
-    sourceDirsAt (line:rest)
-      | "hs-source-dirs:" `isPrefixOf` trim line =
-          parseCabalListValues
-            (dropFieldValue line : takeWhile isCabalFieldContinuation rest)
-      | otherwise = []
+parseLibraryHsSourceDirs :: String -> [FilePath]
+parseLibraryHsSourceDirs text =
+  let libraryLines =
+        case dropWhile ((/= "library") . trim) (lines text) of
+          [] -> []
+          _:rest -> takeWhile (not . isCabalStanzaHeader) rest
+  in case dropWhile (not . ("hs-source-dirs:" `isPrefixOf`) . trim) libraryLines of
+       [] -> []
+       line:rest ->
+         parseCabalListValues
+           (dropFieldValue line : takeWhile isCabalFieldContinuation rest)
 
 isCabalStanzaHeader :: String -> Bool
 isCabalStanzaHeader line =
@@ -347,7 +348,7 @@ moduleNamesInPackage root relativePath = do
       case descriptorResult of
         Left _ -> pure []
         Right packageFiles -> do
-          sourceDirs <- packageHsSourceDirs packageFiles
+          sourceDirs <- libraryHsSourceDirs packageFiles
           hsFiles <- fmap concat (mapM (findHsFiles . (packageDir </>)) sourceDirs)
           names <- mapM moduleNameFromFile hsFiles
           pure (filter (not . null) names)
@@ -514,3 +515,4 @@ trim :: String -> String
 trim = f . f
   where
     f = reverse . dropWhile isSpace
+

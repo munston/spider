@@ -3,7 +3,6 @@ module Main where
 import Control.Monad
 import Data.Char
 import Data.List
-import Data.Word
 import Data.Time.Clock
 import System.Directory
 import System.Environment
@@ -635,11 +634,11 @@ fingerprintChunk root path = do
   length text `seq` return ()
   return (normalise (makeRelative root path) ++ "\n" ++ text ++ "\n")
 
-hashText :: String -> Word64
-hashText = foldl' hashStep 2166136261
+hashText :: String -> Integer
+hashText = foldl hashStep 2166136261
 
-hashStep :: Word64 -> Char -> Word64
-hashStep value char = value * 16777619 + fromIntegral (ord char)
+hashStep :: Integer -> Char -> Integer
+hashStep value char = ((value * 16777619) + toInteger (fromEnum char)) `mod` 1000000007
 
 cleanSequence :: FilePath -> IO ()
 cleanSequence path = do

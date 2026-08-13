@@ -39,12 +39,12 @@ isWiresInstallCurrent root packageRelative = do
   if not artefactExists
     then return False
     else do
+      current <- computeProjectStageFingerprint root packageRelative "install.stamp"
       let stampFile = wiresInstallStampFile root packageRelative
       exists <- doesFileExist stampFile
       if not exists
         then return False
         else do
-          current <- computeProjectStageFingerprint root packageRelative "install.stamp"
           recorded <- readWiresStampLine stampFile
           return (recorded == current)
 
