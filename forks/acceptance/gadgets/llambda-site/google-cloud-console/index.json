@@ -1,0 +1,8 @@
+{
+  "created_at": "2026-08-13T20:41:31Z",
+  "current_epoch": 1,
+  "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
+  "gadget": "google-cloud-console",
+  "gizmo": "llambda-site",
+  "required_commit": "8d73055b9856e24c20e04259409865dcba79a8ac"
+}
