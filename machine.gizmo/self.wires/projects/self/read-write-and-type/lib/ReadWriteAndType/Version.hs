@@ -16,7 +16,9 @@ module ReadWriteAndType.Version where
 import Data.Char
 import Data.List
 import System.Directory
+import System.FilePath
 import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.Transaction as Transaction
 
 -- | A four-part version. Cabal wants all four, most printouts want three, and
 -- keeping the fourth rather than discarding it means a build bump survives a
@@ -81,7 +83,7 @@ versionConfigName = "versions.config"
 -- | Where a collection keeps its versions: at its root, beside the installers,
 -- so it travels with the collection and one file answers for the whole thing.
 versionConfigPath :: FilePath -> FilePath
-versionConfigPath root = root ++ "/" ++ versionConfigName
+versionConfigPath root = root </> versionConfigName
 
 -- | A version config: named versions in declaration order.
 --
@@ -93,7 +95,13 @@ type VersionConfig = [(String, Version)]
 -- must be @name: version@, because a line that was meant to be a version and
 -- cannot be read as one is a mistake worth reporting rather than skipping.
 parseVersionConfig :: String -> Either String VersionConfig
-parseVersionConfig = traverse entry . filter meaningful . map trim . lines
+parseVersionConfig text = do
+  entries <- traverse entry (filter meaningful (map trim (lines text)))
+  let names = map fst entries
+      duplicates = nub [name | name <- names, length (filter (== name) names) > 1]
+  if null duplicates
+    then Right entries
+    else Left ("duplicate version entries: " ++ intercalate ", " duplicates)
   where
     meaningful line = not (null line) && not ("#" `isPrefixOf` line)
     entry line =
@@ -181,8 +189,10 @@ bumpAndStampCabal configPath name cabalPath = do
   cabalText <- RW.readFileStrict cabalPath
   let next = maybe (Version 0 0 1 0) bumpPatch (lookupVersion name entries)
   rewritten <- either fail pure (rewriteCabalVersion next cabalText)
-  writeVersionConfig configPath (setVersion name next entries)
-  RW.writeFileTextAs cabalPath rewritten
+  Transaction.replaceTextFiles
+    [ (configPath, renderVersionConfig (setVersion name next entries)),
+      (cabalPath, rewritten)
+    ]
   pure next
 
 splitOn :: Char -> String -> [String]

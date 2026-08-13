@@ -57,14 +57,25 @@ renderParsedButtonRecord record@(ButtonRecord endpoint argument) = do
 validateButtonRecord :: ButtonRecord -> Either String ()
 validateButtonRecord (ButtonRecord endpoint argument) = do
   portable "endpoint" endpoint
-  mapM_ (uncurry portableArgument) (zip [1 :: Int ..] (splitArguments argument))
+  arguments <- parseArguments argument
+  mapM_ (uncurry portableArgument) (zip [1 :: Int ..] arguments)
   where
     portable label value
-      | isAbsolute value = Left ("persisted .button " ++ label ++ " must be relocatable: " ++ value)
+      | containsMachinePath value = Left ("persisted .button " ++ label ++ " must be relocatable: " ++ value)
       | otherwise = rejectUnknownAnchorName value
     portableArgument index value
-      | isAbsolute value = Left ("persisted .button argument " ++ show index ++ " must be relocatable: " ++ value)
+      | containsMachinePath value = Left ("persisted .button argument " ++ show index ++ " must be relocatable: " ++ value)
       | otherwise = rejectUnknownAnchorName value
+
+containsMachinePath :: String -> Bool
+containsMachinePath value = any candidate (zip (Nothing : map Just value) (tails value))
+  where
+    candidate (previous, rest) = boundary previous && machinePathStarts rest
+    boundary Nothing = True
+    boundary (Just character) = isSpace character || character `elem` ['=', '"', '\'', ';', ',']
+    machinePathStarts (letter : ':' : separator : _) = isAlpha letter && separator `elem` ['\\', '/']
+    machinePathStarts ('\\' : '\\' : _) = True
+    machinePathStarts _ = False
 
 rejectUnknownAnchorName :: String -> Either String ()
 rejectUnknownAnchorName value =
@@ -78,6 +89,7 @@ rejectUnknownAnchorName value =
 -- run.  No checkout path is persisted in the generated artefact.
 resolveButtonRecord :: FilePath -> ButtonRecord -> Either String (FilePath, [String])
 resolveButtonRecord buttonPath (ButtonRecord endpoint argument) = do
+  arguments <- parseArguments argument
   let absoluteButton = normalise buttonPath
       buttonDir = takeDirectory absoluteButton
       packageRoot = takeDirectory buttonDir
@@ -90,7 +102,7 @@ resolveButtonRecord buttonPath (ButtonRecord endpoint argument) = do
         , (collectionRootAnchor, collectionRoot)
         ]
       expandedEndpoint = expandAnchors anchors endpoint
-      expandedArguments = map (expandAnchors anchors) (splitArguments argument)
+      expandedArguments = map (expandAnchors anchors) arguments
       candidate = if isAbsolute expandedEndpoint then expandedEndpoint else buttonDir </> expandedEndpoint
   rejectUnknownAnchor expandedEndpoint
   mapM_ rejectUnknownAnchor expandedArguments
@@ -99,8 +111,9 @@ resolveButtonRecord buttonPath (ButtonRecord endpoint argument) = do
 wiresRootFromPath :: FilePath -> FilePath
 wiresRootFromPath path =
   let parts = splitDirectories (normalise path)
-  in case break ((== "projects") . map toLower) parts of
-       (before, _ : _) -> joinPath before
+      wiresIndexes = [index | (index, part) <- zip [0 :: Int ..] parts, map toLower (takeExtension part) == ".wires"]
+  in case reverse wiresIndexes of
+       index : _ -> joinPath (take (index + 1) parts)
        _ -> takeDirectory (takeDirectory (takeDirectory path))
 
 -- Scratchpads live below the source collection.  Taking the prefix before the
@@ -133,24 +146,24 @@ quoteArgument value = '"' : concatMap escape value ++ "\""
     escape '"' = "\\\""
     escape character = [character]
 
-splitArguments :: String -> [String]
-splitArguments input = go (dropWhile isSpace input) []
+parseArguments :: String -> Either String [String]
+parseArguments input = go (dropWhile isSpace input) []
   where
-    go [] accumulated = reverse accumulated
-    go remaining accumulated =
-      let (argument, rest) = parseArgument remaining
-      in go (dropWhile isSpace rest) (argument : accumulated)
+    go [] accumulated = Right (reverse accumulated)
+    go remaining accumulated = do
+      (argument, rest) <- parseArgument remaining
+      go (dropWhile isSpace rest) (argument : accumulated)
 
     parseArgument ('"' : rest) = parseQuoted rest ""
-    parseArgument rest = parseUnquoted rest ""
+    parseArgument rest = Right (parseUnquoted rest "")
 
     parseUnquoted [] accumulated = (reverse accumulated, [])
     parseUnquoted (character : rest) accumulated
       | isSpace character = (reverse accumulated, rest)
       | otherwise = parseUnquoted rest (character : accumulated)
 
-    parseQuoted [] accumulated = (reverse accumulated, [])
-    parseQuoted ('"' : rest) accumulated = (reverse accumulated, rest)
+    parseQuoted [] _ = Left "Unterminated quoted argument in .button record."
+    parseQuoted ('"' : rest) accumulated = Right (reverse accumulated, rest)
     parseQuoted ('\\' : '"' : rest) accumulated = parseQuoted rest ('"' : accumulated)
     parseQuoted (character : rest) accumulated = parseQuoted rest (character : accumulated)
 
