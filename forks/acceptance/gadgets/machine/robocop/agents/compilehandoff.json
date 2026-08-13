@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T13:58:57Z",
+  "agent": "compilehandoff",
+  "epoch": 2,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "robocop",
+  "gizmo": "machine",
+  "required_commit": "ffb7f8b140a850f363c0fcd45b9430d1cf27fc13",
+  "status": "accepted"
+}
