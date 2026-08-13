@@ -340,11 +340,24 @@ packageExecutables packageRoot = do
 --
 -- Separate from the gadget's junction-planned cabal.project on purpose: this one
 -- must work before any gadget tooling exists, which is what a bootstrap is.
+-- | Write a package's cabal.project with every entry relative to the file.
+--
+-- The paths must be relative, because this file is part of the collection and
+-- travels with it: an absolute root pins the tree to the machine that generated
+-- it, so a shipped or moved collection builds against directories that are not
+-- there. Relative roots also keep the entries short, which matters on Windows
+-- where the deepest generated paths already approach the 260-character ceiling.
+--
+-- Note this cannot use System.FilePath.makeRelative, which returns the target
+-- unchanged when it does not sit beneath the base and never produces a parent
+-- step. Junctioned libraries are in sibling gadgets, so that is every one of
+-- them, and the result was a file full of absolute paths.
 writeBootstrapProject :: FilePath -> [FilePath] -> [FilePath] -> IO ()
 writeBootstrapProject packageRoot junctionLibs siblings = do
-  let others = [p | p <- junctionLibs ++ siblings, normalise p /= normalise packageRoot]
-      entries = "." : map (toPosixPath . makeRelative packageRoot) (nub others)
-  writeFile (packageRoot </> "cabal.project") (unlines ("packages:" : map ("  " ++) entries))
+  base <- normalizeForCompare packageRoot
+  absolutes <- mapM normalizeForCompare (nub (junctionLibs ++ siblings))
+  let entries = "." : nub [toPosixPath (relativePathFrom base p) | p <- absolutes, p /= base]
+  RW.writeFileTextAs (packageRoot </> "cabal.project") (unlines ("packages:" : map ("  " ++) entries))
 
 toPosixPath :: FilePath -> FilePath
 toPosixPath = map (\c -> if c == '\\' then '/' else c)
@@ -2558,7 +2571,7 @@ regenerateGadgetLifecycle _gizmo _gadget gadgetName auth wiresRoot installOnly =
           runGrantedProgram gizmo' gadget' (GadgetName gadgetName) gen ["--generate-buttons", absWires]
       Nothing ->
         runGrantedProgram gizmo' gadget' (GadgetName gadgetName) gen ["--generate-buttons", absWires]
-  writeOnepushEndpoints auth gadgetName absWires
+  writeGadgetLifecycleEndpoints auth gadgetName absWires
   junctionButtons auth gadgetName absWires
   validatePhaseSequences absWires installOnly
   pure absWires
@@ -2720,15 +2733,71 @@ junctionArgument wiresRoot argument =
     option : ".." : rest -> unwords (option : quoteArg wiresRoot : rest)
     _ -> argument
 
-writeOnepushEndpoints :: FilePath -> String -> FilePath -> IO ()
-writeOnepushEndpoints auth gadget root = do
+-- | Materialise the complete lifecycle surface of every gadget.  Installer is
+-- the build/install half of onepush, so it remains represented by onepush's
+-- --install-only mode.  Uninstall is a separate endpoint because Elliot and the
+-- collection uninstaller address it directly through the capability gate.
+writeGadgetLifecycleEndpoints :: FilePath -> String -> FilePath -> IO ()
+writeGadgetLifecycleEndpoints auth gadget root = do
   g <- load auth
   runtime <- resolveProgram g (GadgetName gadget) (ExeName "gizmo-runtime") >>= either fail pure
   runtimeExe <- makeAbsolute (resolvedPath runtime)
   authPath <- makeAbsolute auth
+  rootPath <- makeAbsolute root
+  let runtimeRelative = normalise (makeRelative rootPath runtimeExe)
+      authRelative = normalise (makeRelative rootPath authPath)
+  when (isAbsolute runtimeRelative || isAbsolute authRelative) $
+    fail ("gadget lifecycle endpoints must resolve inside one relocatable collection: " ++ rootPath)
   writeFile (root </> "onepush.bat") (renderOnepushBat runtimeExe authPath gadget)
   writeFile (root </> "onepush.sh") (renderOnepushSh runtimeExe authPath gadget)
+  writeFile (root </> "uninstaller.bat") (renderUninstallerBat runtimeRelative authRelative gadget)
+  writeFile (root </> "uninstaller.sh") (renderUninstallerSh runtimeRelative authRelative gadget)
 
+-- | A generated uninstaller delegates to GizmoRuntime's single scoped clean
+-- implementation.  Its persisted paths are relative to the gadget root, so a
+-- moved collection or scratchpad never calls back into the generating tree.
+renderUninstallerBat :: FilePath -> FilePath -> String -> String
+renderUninstallerBat runtimeRelative authRelative gadget =
+  unlines
+    [ "@echo off",
+      "setlocal EnableExtensions",
+      "set \"ROOT=%~dp0.\"",
+      "set \"RUNTIME_EXE=%ROOT%\\" ++ runtimeRelative ++ "\"",
+      "set \"GADGETS_FILE=%ROOT%\\" ++ authRelative ++ "\"",
+      "if not \"%~1\"==\"\" (",
+      "  echo uninstaller accepts no arguments",
+      "  exit /b 2",
+      ")",
+      "if not exist \"%RUNTIME_EXE%\" (",
+      "  echo gizmo runtime not found: %RUNTIME_EXE%",
+      "  exit /b 1",
+      ")",
+      "\"%RUNTIME_EXE%\" clean \"%GADGETS_FILE%\" \"" ++ gadget ++ "\"",
+      "exit /b %ERRORLEVEL%"
+    ]
+
+renderUninstallerSh :: FilePath -> FilePath -> String -> String
+renderUninstallerSh runtimeRelative authRelative gadget =
+  unlines
+    [ "#!/usr/bin/env sh",
+      "set -eu",
+      "ROOT=$(CDPATH= cd -- \"$(dirname -- \"$0\")\" && pwd)",
+      "if [ \"$#\" -ne 0 ]; then echo 'uninstaller accepts no arguments' >&2; exit 2; fi",
+      "RUNTIME_EXE=\"$ROOT/" ++ toPosixPath runtimeRelative ++ "\"",
+      "GADGETS_FILE=\"$ROOT/" ++ toPosixPath authRelative ++ "\"",
+      "if [ ! -x \"$RUNTIME_EXE\" ]; then echo \"gizmo runtime not found: $RUNTIME_EXE\" >&2; exit 1; fi",
+      "\"$RUNTIME_EXE\" clean \"$GADGETS_FILE\" " ++ quoteSh gadget
+    ]
+
+-- | Render a gadget's onepush.bat.
+--
+-- Delayed expansion is required, not stylistic. The buttons-resolution step
+-- below sets RESOLVE_FILE and then reads it inside one parenthesised block,
+-- and cmd expands %VAR% for the whole block before any of it runs. With plain
+-- setlocal, both redirections resolve to an empty filename, so the resolve
+-- writes nowhere, BUTTONS_EXE stays empty, and the gadget fails with "buttons
+-- executable not found:" and no path. Only the !VAR! form reads the value the
+-- preceding line just assigned.
 renderOnepushBat :: FilePath -> FilePath -> String -> String
 renderOnepushBat runtimeExe auth gadget =
   unlines
@@ -3268,6 +3337,16 @@ generatedArtifactsFor g gadget = do
             artifactRender = renderOnepushFor g gadget renderOnepushSh
           },
         GeneratedArtifact
+          { artifactLabel = "uninstaller.bat",
+            artifactPath = root </> "uninstaller.bat",
+            artifactRender = renderUninstallerFor g gadget renderUninstallerBat
+          },
+        GeneratedArtifact
+          { artifactLabel = "uninstaller.sh",
+            artifactPath = root </> "uninstaller.sh",
+            artifactRender = renderUninstallerFor g gadget renderUninstallerSh
+          },
+        GeneratedArtifact
           { artifactLabel = "junction cabal.project",
             artifactPath = gadgetCabalProject gadget,
             artifactRender =
@@ -3293,6 +3372,25 @@ renderOnepushFor g gadget render = do
       runtimeExe <- makeAbsolute (resolvedPath runtime)
       authPath <- makeAbsolute (gizmoFile g)
       pure (Just (render runtimeExe authPath (unGadgetName (gadgetName gadget))))
+
+renderUninstallerFor ::
+  Gizmo ->
+  Gadget ->
+  (FilePath -> FilePath -> String -> String) ->
+  IO (Maybe String)
+renderUninstallerFor g gadget render = do
+  resolved <- resolveProgram g (gadgetName gadget) (ExeName "gizmo-runtime")
+  case resolved of
+    Left _ -> pure Nothing
+    Right runtime -> do
+      rootPath <- makeAbsolute (gadgetRoot gadget)
+      runtimePath <- makeAbsolute (resolvedPath runtime)
+      authPath <- makeAbsolute (gizmoFile g)
+      let runtimeRelative = normalise (makeRelative rootPath runtimePath)
+          authRelative = normalise (makeRelative rootPath authPath)
+      if isAbsolute runtimeRelative || isAbsolute authRelative
+        then fail ("generated uninstaller cannot escape its collection: " ++ rootPath)
+        else pure (Just (render runtimeRelative authRelative (unGadgetName (gadgetName gadget))))
 
 -- | Re-render every generated artefact and compare. Missing is drift; differing
 -- is drift.
@@ -3478,7 +3576,11 @@ relocationSensitiveFiles root = do
   packageRoots <- inferEstablishPackageRoots root
   phaseFiles <- concat <$> mapM (phaseSequenceFiles root) (map snd phaseSequenceRelPaths)
   pure
-    ( [root </> "onepush.bat", root </> "onepush.sh"]
+    ( [ root </> "onepush.bat",
+        root </> "onepush.sh",
+        root </> "uninstaller.bat",
+        root </> "uninstaller.sh"
+      ]
         ++ phaseFiles
         ++ [p </> "cabal.project" | p <- packageRoots]
         ++ concat

@@ -33,6 +33,7 @@ main = do
   testProgramProvisioning
   testAccessClassification
   testGadgetEndpoints
+  testGeneratedUninstallerLifecycle
   testInstallFreshnessCabalParse
   testInstallFreshnessBuildStamp
   testAgentGizmoAuthorityExposeBin
@@ -529,6 +530,37 @@ testGadgetEndpoints = do
   assert "uninstaller is an endpoint" ("uninstaller" `elem` gadgetEndpoints)
   assert "installer candidates include the bat" ("installer.bat" `elem` endpointCandidateNames "installer")
   assert "uninstaller candidates include the sh" ("uninstaller.sh" `elem` endpointCandidateNames "uninstaller")
+
+testGeneratedUninstallerLifecycle :: IO ()
+testGeneratedUninstallerLifecycle = do
+  fixture <- freshFixtureRoot "gizmo-runtime-generated-uninstaller"
+  let gizmoRoot = fixture </> "machine.gizmo"
+      authority = gizmoRoot </> "machine.gadgets"
+      providerRoot = gizmoRoot </> "runtime.wires"
+      targetRoot = gizmoRoot </> "target.wires"
+      runtime = providerRoot </> "bin" </> "gizmo-runtime.exe"
+      authorityText = unlines
+        [ "gizmo machine"
+        , "gadget runtime root=runtime.wires cabal=runtime.wires/projects/cabal.project"
+        , "gadget target root=target.wires cabal=target.wires/projects/cabal.project"
+        , "expose-bin runtime gizmo-runtime path=runtime.wires/bin"
+        , "junction target runtime bins=gizmo-runtime"
+        ]
+  createDirectoryIfMissing True (takeDirectory runtime)
+  createDirectoryIfMissing True targetRoot
+  writeFile authority authorityText
+  writeFile runtime "fixture executable"
+  writeGadgetLifecycleEndpoints authority "target" targetRoot
+  bat <- readFile (targetRoot </> "uninstaller.bat")
+  sh <- readFile (targetRoot </> "uninstaller.sh")
+  batExists <- doesFileExist (targetRoot </> "uninstaller.bat")
+  shExists <- doesFileExist (targetRoot </> "uninstaller.sh")
+  assert "lifecycle generation writes Windows uninstaller" batExists
+  assert "lifecycle generation writes POSIX uninstaller" shExists
+  assert "Windows uninstaller delegates to scoped clean" (contains " clean " bat && contains " target" bat)
+  assert "POSIX uninstaller delegates to scoped clean" (contains " clean " sh && contains "target" sh)
+  assert "Windows uninstaller persists no fixture root" (not (contains fixture bat))
+  assert "POSIX uninstaller persists no fixture root" (not (contains (toPosixPath fixture) sh))
 
 sample :: String
 sample = unlines
