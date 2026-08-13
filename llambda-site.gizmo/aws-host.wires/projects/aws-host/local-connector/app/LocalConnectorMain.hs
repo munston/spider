@@ -11,6 +11,7 @@ import qualified Data.ByteString.Lazy as BL
 import Data.Char
 import Data.List
 import Data.Maybe
+import Data.Version (showVersion)
 import qualified Collections
 import qualified ConnectorIdentity
 import qualified ConnectorOrigin
@@ -29,9 +30,13 @@ import System.IO
 import ReadWriteAndType.CommandProcessor
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
+import qualified Paths_local_connector
 
 port :: ServiceName
 port = "48731"
+
+connectorVersion :: String
+connectorVersion = showVersion Paths_local_connector.version
 
 data ChatRequest = ChatRequest { message :: String }
 
@@ -63,8 +68,13 @@ main = getArgs >>= dispatch
 dispatch :: [String] -> IO ()
 dispatch [] = DownloadWatcher.newDownloadManager >>= serveWithConsole
 dispatch ["serve"] = DownloadWatcher.newDownloadManager >>= serve
-dispatch ["repl"] = DownloadWatcher.newDownloadManager >>= repl
+dispatch ["repl"] = do
+  manager <- DownloadWatcher.newDownloadManager
+  bracket (forkIO (DownloadWatcher.watchDownloads manager)) killThread $ \_ -> do
+    ready <- DownloadWatcher.awaitWatcherReady manager
+    either (fail . ("download watcher failed to start: " ++)) (const (repl manager)) ready
 dispatch ["health"] = healthValue >>= BL.putStr . encode
+dispatch ["version"] = RW.putStrLn connectorVersion
 dispatch ["configure", key] = configure key
 dispatch ("configure" : args) =
   case configureArgs args of
@@ -99,10 +109,11 @@ dispatch _ = fail usage
 usage :: String
 usage =
   unlines
-    [ "usage: llambda-local-connector [serve|repl|health|configure ...]",
+    [ "usage: llambda-local-connector [serve|repl|health|version|configure ...]",
       "  (no args)  start HTTP on 127.0.0.1:48731 AND the key-setup console",
       "  serve       HTTP only (keep window open for the website)",
       "  repl        interactive keys only (type serve there if needed)",
+      "  version     print the exact connector package version",
       "  message T   leave message T for the web agent to collect over MCP",
       "  instructional FILE   publish one reference document to the mirror as a signed message",
       "  interaction-key generate ID       generate and activate a local Ed25519 identity",
@@ -226,7 +237,7 @@ printInbox = do
   RW.putStr (InboxMcp.renderMessages messages)
 
 replCommands :: [String]
-replCommands = ["help", "providers", "status", "serve", "collections", "collection", "results", "interaction-key", "message", "instructional", "inbox", "discover", "await", "clean", "nemotron", "openai", "anthropic", "gemini", "mistral", "groq", "cohere", "deepseek", "xai", "grok", "cerebras", "github", "openrouter", "cloudflare", "workers-ai", "ollama", "quit", "exit"]
+replCommands = ["help", "version", "providers", "status", "serve", "collections", "collection", "results", "interaction-key", "message", "instructional", "inbox", "discover", "await", "clean", "nemotron", "openai", "anthropic", "gemini", "mistral", "groq", "cohere", "deepseek", "xai", "grok", "cerebras", "github", "openrouter", "cloudflare", "workers-ai", "ollama", "quit", "exit"]
 
 -- | Installed / double-click launch: start the listener the website probes, and
 -- keep a console for provider keys. Old packages that only opened a REPL were
@@ -234,12 +245,13 @@ replCommands = ["help", "providers", "status", "serve", "collections", "collecti
 serveWithConsole :: DownloadWatcher.DownloadManager -> IO ()
 serveWithConsole manager = do
   RW.putStrLn "llambda local connector"
+  RW.putStrLn ("version " ++ connectorVersion)
   RW.putStrLn ("Starting HTTP listener on http://127.0.0.1:" ++ port ++ " ...")
   listener <- forkIO (serveGuarded manager)
   -- Give the bind a moment so a port conflict is printed before the prompt.
   threadDelay 200000
   RW.putStrLn "If the site still cannot connect: keep this window open, then click Check again."
-  RW.putStrLn "Type await to wait for a downloaded patch, discover to process JSON already in Downloads, or message TEXT to talk directly to the GPT inbox."
+  RW.putStrLn "Type await to wait for the watcher's next result, discover to rescan JSON eligible in this connector session, or message TEXT to talk directly to the GPT inbox."
   RW.putStrLn "Configure keys with a provider name (e.g. nemotron). Type help or quit."
   repl manager
   killThread listener
@@ -248,11 +260,14 @@ serveGuarded :: DownloadWatcher.DownloadManager -> IO ()
 serveGuarded manager = do
   outcome <- try (serve manager) :: IO (Either SomeException ())
   case outcome of
-    Left err -> do
-      let msg = "LISTENER FAILED: " ++ show err
-      RW.putStrLn msg
-      RW.putStrLnErr msg
-      RW.putStrLn "Is another connector already using port 48731? Close it or reboot, then retry."
+    Left err ->
+      case fromException err :: Maybe AsyncException of
+        Just ThreadKilled -> pure ()
+        _ -> do
+          let msg = "LISTENER FAILED: " ++ show err
+          RW.putStrLn msg
+          RW.putStrLnErr msg
+          RW.putStrLn "Is another connector already using port 48731? Close it or reboot, then retry."
     Right () -> pure ()
 
 repl :: DownloadWatcher.DownloadManager -> IO ()
@@ -284,8 +299,9 @@ replCommand manager line =
   case words line of
     [] -> pure True
     ["help"] -> replHelp >> pure True
+    ["version"] -> RW.putStrLn connectorVersion >> pure True
     ["providers"] -> listProviders >> pure True
-    ["status"] -> printStatus >> pure True
+    ["status"] -> printStatus manager >> pure True
     ["serve"] -> RW.putStrLn ("already listening on http://127.0.0.1:" ++ port) >> pure True
     ["inbox"] -> printInbox >> pure True
     ["inbox", "clear"] -> Inbox.clearMessages >> RW.putStrLn "inbox cleared" >> pure True
@@ -296,7 +312,7 @@ replCommand manager line =
     ["results"] -> printResults >> pure True
     ["results", "clear"] -> Landing.clearResults >> RW.putStrLn "results cleared" >> pure True
     ["discover"] -> DownloadWatcher.discoverDownloads manager >>= printDownloadAction "discovered and handled" >> pure True
-    ["await"] -> RW.putStrLn "Waiting for a new or changed .json patch in Downloads..." >> DownloadWatcher.awaitDownloads manager >>= printDownloadAction "received and handled" >> pure True
+    ["await"] -> RW.putStrLn "Waiting for the Downloads watcher to complete a patch..." >> DownloadWatcher.awaitDownloads manager >>= printDownloadAction "watcher completed" >> pure True
     ["clean"] -> DownloadWatcher.cleanDownloads manager >>= printDownloadAction "removed" >> pure True
     ["interaction-key", "generate", interaction] -> generateInteractionKey interaction >> pure True
     ["interaction-key", "set", interaction] -> do
@@ -315,7 +331,7 @@ replCommand manager line =
 printDownloadAction :: String -> [FilePath] -> IO ()
 printDownloadAction action paths =
   if null paths
-    then RW.putStrLn "No .json patch files found in Downloads."
+    then RW.putStrLn "No eligible .json patch files found for this connector session."
     else RW.putStrLn (action ++ " " ++ show (length paths) ++ " file(s): " ++ intercalate ", " (map takeFileName paths))
 
 -- | Everything after the first word of a REPL line, with its spacing intact.
@@ -324,6 +340,7 @@ dropCommandWord = dropWhile (== ' ') . dropWhile (/= ' ') . dropWhile (== ' ')
 
 replHelp :: IO ()
 replHelp = do
+  RW.putStrLn ("version    show the exact connector package version (currently " ++ connectorVersion ++ ")")
   RW.putStrLn "providers  list BYOK providers"
   RW.putStrLn "<provider> set a provider key, for example nemotron or openai"
   RW.putStrLn "status     show connector status"
@@ -331,8 +348,8 @@ replHelp = do
   RW.putStrLn "collection add ID PATH / remove ID / resolve ID"
   RW.putStrLn "interaction-key generate ID / set ID / show ID"
   RW.putStrLn "message TEXT  send a signed message directly to the active GPT interaction inbox"
-  RW.putStrLn "discover   process .json patch envelopes already in Downloads"
-  RW.putStrLn "await      wait for the next new or changed .json patch in Downloads"
+  RW.putStrLn "discover   rescan eligible .json envelopes from this connector session"
+  RW.putStrLn "await      wait for the existing Downloads watcher to publish a result"
   RW.putStrLn "clean      remove only .json files directly inside Downloads"
   RW.putStrLn "results    show landing and compilation reports"
   RW.putStrLn "quit       close the launcher"
@@ -343,9 +360,9 @@ listProviders = do
   configured <- configuredProviders
   mapM_ (RW.putStrLn . renderProvider active configured) (knownProviders configured)
 
-printStatus :: IO ()
-printStatus = do
-  healthValue >>= BL.putStr . encode
+printStatus :: DownloadWatcher.DownloadManager -> IO ()
+printStatus manager = do
+  healthValueFor (Just manager) >>= BL.putStr . encode
   RW.putStrLn ""
 
 configureProviderInteractive :: String -> IO ()
@@ -484,8 +501,14 @@ writeProviderSetting rawProvider setting value = do
   RW.writeFileTextAs (providerDir </> normaliseProvider rawProvider ++ "." ++ setting) (value ++ "\n")
 
 serve :: DownloadWatcher.DownloadManager -> IO ()
-serve manager = withSocketsDo $ do
-  void (forkIO (DownloadWatcher.watchDownloads manager))
+serve manager =
+  bracket (forkIO (DownloadWatcher.watchDownloads manager)) killThread $ \_ ->
+    do
+      ready <- DownloadWatcher.awaitWatcherReady manager
+      either (fail . ("download watcher failed to start: " ++)) (const (serveReady manager)) ready
+
+serveReady :: DownloadWatcher.DownloadManager -> IO ()
+serveReady manager = withSocketsDo $ do
   addr <- resolve
   bracketSocket addr $ \sock -> do
     RW.putStrLn "llambda local connector HTTP server"
@@ -525,7 +548,7 @@ route _ conn "OPTIONS" _ headers _ =
   case ConnectorOrigin.allowedOrigin headers of
     Nothing -> sendJson conn 403 Nothing (object ["ok" .= False, "error" .= ("origin refused" :: String)])
     origin -> sendEmpty conn 204 origin
-route _ conn "GET" "/health" headers _ = healthValue >>= sendJson conn 200 (ConnectorOrigin.allowedOrigin headers)
+route manager conn "GET" "/health" headers _ = healthValueFor (Just manager) >>= sendJson conn 200 (ConnectorOrigin.allowedOrigin headers)
 -- LLAMBDA-DESIGN:CONN-ORIGIN-GATE
 route _ conn method path headers _
   | not (ConnectorOrigin.originAuthorized method path headers) =
@@ -694,18 +717,33 @@ route _ conn "POST" path headers _
 route _ conn _ _ headers _ = sendJson conn 404 (allowedOrigin headers) (object ["ok" .= False, "error" .= ("not found" :: String)])
 
 healthValue :: IO Value
-healthValue = do
+healthValue = healthValueFor Nothing
+
+healthValueFor :: Maybe DownloadWatcher.DownloadManager -> IO Value
+healthValueFor manager = do
   active <- activeProvider
   configured <- providerConfigured
   allConfigured <- configuredProviders
   micron <- siblingExists "llambda-micron"
   atlas <- siblingExists "atlas"
   nemotron <- siblingExists "nemotron"
+  watcher <- traverse DownloadWatcher.awaitWatcherReady manager
   let missing = [name | (name, present) <- packageSiblings micron, not present]
+      watcherOk = case watcher of
+        Nothing -> True
+        Just (Right _) -> True
+        Just (Left _) -> False
+      watcherStatus = case watcher of
+        Nothing -> "not-started"
+        Just (Right _) -> "ready"
+        Just (Left _) -> "failed"
+      watchedDirectory = case watcher of
+        Just (Right path) -> Just path
+        _ -> Nothing
   pure $ object
-    [ "ok" .= True
+    [ "ok" .= watcherOk
     , "runtime" .= ("llambda-local-connector" :: String)
-    , "version" .= ("0.2.0" :: String)
+    , "version" .= connectorVersion
     , "product" .= ("llambda-patch-connector" :: String)
     , "chatAdapter" .= ("atlas llm-chat token broker" :: String)
     , "activeProvider" .= active
@@ -718,6 +756,8 @@ healthValue = do
     , "atlasAvailable" .= atlas
     , "nemotronAvailable" .= nemotron
     , "providerBridgeAvailable" .= atlas
+    , "downloadsWatcher" .= watcherStatus
+    , "downloadsDirectory" .= watchedDirectory
     , "vendored" .= (["llambda-micron"] :: [String])
     , "optionalChatSiblings" .= (["atlas", "nemotron"] :: [String])
     , "notVendored" .= (["dexter", "gremlins", "llambda-agent", "batman", "llambda-foundation"] :: [String])
