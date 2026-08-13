@@ -1575,6 +1575,7 @@ queueQuiesce :: IO ()
 queueQuiesce = do
   root <- getCurrentDirectory
   drainAllQueues root
+  promoteOutstandingIntegrations root
   outstandingPads <- unsubmittedScratchpads root
   outstandingLanes <- unpromotedAgentLanes root
   unless (null outstandingPads && null outstandingLanes) $ do
@@ -1597,6 +1598,68 @@ drainAllQueues root = do
     mapM_ (RW.putStrLn . ("  waiting job: " ++) . show) after
     fail "queue-quiesce: durable queue could not be exhausted"
 
+-- | Promotion is part of exhausting a local queue.  An accepted integration
+-- may have been based on an older main after another gadget advanced.  Replay
+-- only the commits whose patches are absent from current main, then move the
+-- integration ref to the resulting promoted head.  This preserves advancing
+-- content without restoring the obsolete side of the branch.
+promoteOutstandingIntegrations :: FilePath -> IO ()
+promoteOutstandingIntegrations root = do
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadgets/"]
+  forM_ (mapMaybe integrationIdentity refs) $ \(ref, gizmo, gadget) -> do
+    absent <- absentPatchCommits root ref
+    if null absent
+      then realignIntegration root ref gizmo gadget
+      else promoteIntegrationDelta root ref gizmo gadget absent
+
+integrationIdentity :: String -> Maybe (String, String, String)
+integrationIdentity ref =
+  case stripPrefix "refs/remotes/origin/gadgets/" ref of
+    Just rest -> case splitDirectories rest of
+      [gizmo, gadget, "main"] -> Just (ref, gizmo, gadget)
+      _ -> Nothing
+    Nothing -> Nothing
+
+absentPatchCommits :: FilePath -> String -> IO [String]
+absentPatchCommits root ref = do
+  rows <- lines <$> git root ["cherry", mainRef, ref]
+  pure [commit | row <- rows, ('+' : ' ' : commit) <- [row]]
+
+realignIntegration :: FilePath -> String -> String -> String -> IO ()
+realignIntegration root ref gizmo gadget = do
+  current <- commitOf root ref
+  promoted <- commitOf root mainRef
+  when (current /= promoted) $ do
+    forceAlign root (integrationBranch gizmo gadget) mainRef
+    RW.putStrLn ("queue-quiesce: retired already-promoted integration " ++ gizmo ++ "/" ++ gadget)
+
+promoteIntegrationDelta :: FilePath -> String -> String -> String -> [String] -> IO ()
+promoteIntegrationDelta root ref gizmo gadget absent = do
+  expectedIntegration <- commitOf root ref
+  w <- worktree root ("promotions" </> "quiesce-" ++ gizmo ++ "-" ++ gadget) mainRef
+  let finish = removeWorktree root w
+  (do
+      forM_ absent $ \commit -> git_ w ["cherry-pick", "-q", commit]
+      stampPromotion w gizmo gadget
+      git_ w ["push", "-q", "origin", "HEAD:refs/heads/main"]
+      git_ w
+        [ "push",
+          "-q",
+          "--force-with-lease=" ++ integrationBranch gizmo gadget ++ ":" ++ expectedIntegration,
+          "origin",
+          "HEAD:refs/heads/" ++ integrationBranch gizmo gadget
+        ]
+      RW.putStrLn
+        ( "queue-quiesce: promoted "
+            ++ show (length absent)
+            ++ " advancing commit(s) for "
+            ++ gizmo
+            ++ "/"
+            ++ gadget
+        )
+    ) `finally` finish
+
 unsubmittedScratchpads :: FilePath -> IO [FilePath]
 unsubmittedScratchpads root = do
   paths <- nub . concat <$> mapM scratchpadRoots (Scratchpad.scratchpadSearchRoots root)
@@ -1612,7 +1675,7 @@ unpromotedAgentLanes :: FilePath -> IO [String]
 unpromotedAgentLanes root = do
   git_ root ["fetch", "-q", "--prune", "origin"]
   refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadget-agents/"]
-  filterM (fmap isNothing . gitMaybe root . (\ref -> ["merge-base", "--is-ancestor", ref, mainRef])) refs
+  filterM (fmap (not . null) . absentPatchCommits root) refs
 
 -- | Refuse to start a scratchpad submission while integration contains an
 -- amalgamation that main has not yet received. If integration is merely behind
