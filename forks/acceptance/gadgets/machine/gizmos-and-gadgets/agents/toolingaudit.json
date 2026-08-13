@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T12:07:03Z",
+  "agent": "toolingaudit",
+  "epoch": 32,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "gizmos-and-gadgets",
+  "gizmo": "machine",
+  "required_commit": "8657570bb74576317bc7899bd2f9f1fcc0ae290b",
+  "status": "accepted"
+}
