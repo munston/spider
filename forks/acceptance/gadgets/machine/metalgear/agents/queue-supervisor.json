@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T20:46:25Z",
+  "agent": "queue-supervisor",
+  "epoch": 5,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "metalgear",
+  "gizmo": "machine",
+  "required_commit": "da52c42541cbd9ad4f6cb9a5dcfd4d3f1f38cb4d",
+  "status": "accepted"
+}
