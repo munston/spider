@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-13T19:21:58Z",
+  "created_at": "2026-08-13T23:27:54Z",
   "entries": [
     {
       "agent": "guy",
@@ -16,13 +16,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
       "title": "Add llambda transport probe 021"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-13T23:27:54Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "8b98eb4a14c4d84b316545363a5b104753a2675605206ec7481c66844e7a3299",
+      "payload_path": "forks/replay-ledger/payloads/8b/8b98eb4a14c4d84b316545363a5b104753a2675605206ec7481c66844e7a3299.json",
+      "sequence": 2,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/aws-host/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
+      "title": "Add llambda transport probe 022"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 2,
+  "next_sequence": 3,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/aws-host/guy"
   },
-  "updated_at": "2026-08-13T19:21:58Z"
+  "updated_at": "2026-08-13T23:27:54Z"
 }
