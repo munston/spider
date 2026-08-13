@@ -633,6 +633,10 @@ gadgetAcceptEpoch gizmo gadget agent = do
 gadgetPromote :: String -> String -> IO ()
 gadgetPromote gizmo gadget = do
   root <- getCurrentDirectory
+  -- An interrupted promotion can remove its directory while leaving the git
+  -- worktree registry entry behind. Promotion is a recovery boundary, so prune
+  -- that stale registration here rather than requiring a manual git repair.
+  git_ root ["worktree", "prune", "--expire", "now"]
   git_ root ["fetch", "-q", "--prune", "origin"]
   let source = targetRef gizmo gadget
   w <- worktree root ("promotions" </> gizmo ++ "-" ++ gadget) source
