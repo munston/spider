@@ -27,6 +27,7 @@ import Elliot.Versioning.Snapshot
 import System.Directory
 import System.FilePath
 import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.Version as Version
 
 data Target = Target
   { targetKey :: String,
@@ -149,6 +150,21 @@ readManifest :: FilePath -> IO [VersionRecord]
 readManifest path = do
   exists <- doesFileExist path
   if not exists then pure [] else parseManifest <$> RW.readFileStrict path
+
+-- | Record a publication in the collection's version config.
+--
+-- The manifests and this config answer different questions and are kept
+-- separate on purpose. A manifest holds a fingerprint ledger saying which
+-- targets changed; the config holds the released version each target reached,
+-- which is the number a user is ever shown. Writing both here is what stops
+-- the user-facing number from being restated by hand somewhere and drifting,
+-- which is exactly how the connector came to report three different versions.
+recordPublishedVersions :: FilePath -> [Deviation] -> IO [String]
+recordPublishedVersions root deviations =
+  forM deviations $ \deviation -> do
+    let name = targetKey (deviationTarget deviation)
+    released <- Version.bumpVersionIn (Version.versionConfigPath root) name
+    pure ("version " ++ name ++ ": " ++ Version.renderVersion released)
 
 -- | Apply a publication, writing each affected manifest once.
 applyPublication :: [Deviation] -> [(String, String)] -> IO [String]

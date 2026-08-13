@@ -31,6 +31,7 @@ import System.FilePath
 import ReadWriteAndType.CommandProcessor
 import qualified ReadWriteAndType.CommandProcessor as Cmd
 import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.Version as Version
 
 -- | Repository state that is not source and must not reach the archive.
 --
@@ -78,10 +79,13 @@ ship :: [FilePath] -> FilePath -> Maybe FilePath -> IO String
 ship extraStrip root maybeOut = do
   absoluteRoot <- canonicalizePath root
   let name = takeFileName (dropTrailingPathSeparator absoluteRoot)
-  out <- canonicalizePath (maybe (takeDirectory absoluteRoot) id maybeOut)
-  when (isPrefixOf (addTrailingPathSeparator absoluteRoot) (addTrailingPathSeparator out)) $
-    fail "ship: output directory must be outside the source tree"
+  out <- canonicalizePath (maybe (absoluteRoot </> shipmentsDir) id maybeOut)
   createDirectoryIfMissing True out
+  -- Bump before the copy, not after, so the archive states the version it was
+  -- shipped as. The bump lands in the source tree too: a shipment that is not
+  -- recorded where it came from cannot be told apart from the one before it.
+  shipped <- Version.bumpVersionIn (Version.versionConfigPath absoluteRoot) name
+  RW.putStrLn ("ship: version " ++ Version.renderVersion shipped)
   temp <- getTemporaryDirectory
   stage <- freshStageDir temp name
   let copy = stage </> name
@@ -98,10 +102,12 @@ ship extraStrip root maybeOut = do
 shipStaged :: [FilePath] -> FilePath -> String -> FilePath -> FilePath -> FilePath -> FilePath -> IO ()
 shipStaged extraStrip absoluteRoot name copy stage archive part = do
   RW.putStrLn "ship: copy source tree"
-  copyTree [name ++ ".tar.gz", name ++ ".tar.gz.part"] copyExcludedDirs absoluteRoot copy
+  copyCollection absoluteRoot copy
 
   cleanStagedGizmos copy
 
+  -- Belt and braces for anything a nested gizmo carries: the allowlist above
+  -- already keeps these out at collection level.
   forM_ repositoryStateDirs (removeStaged copy . (copy </>))
   previous <- topLevelPreviousDirs copy
   forM_ previous (removeStaged copy)
@@ -125,6 +131,108 @@ shipStaged extraStrip absoluteRoot name copy stage archive part = do
 copyExcludedDirs :: [String]
 copyExcludedDirs = ["dist-newstyle"]
 
+-- | The entry points a cold collection needs to install itself. Everything else
+-- at collection level is working state, tooling or history, none of which a
+-- recipient can use and some of which cannot even be copied: agent scratchpads
+-- under .forks nest their own promotions containing a further copy of the
+-- collection, which breaches the 260-character Windows path ceiling.
+entryPoints :: [FilePath]
+entryPoints =
+  [ "installer.bat",
+    "installer.sh",
+    "uninstaller.bat",
+    "uninstaller.sh",
+    Version.versionConfigName
+  ]
+
+-- | Where shipments are written when no output directory is named.
+--
+-- Inside the collection, beside notes and run, so a collection carries its own
+-- archives instead of scattering them across the shipper's disk. It is not in
+-- the allowlist below, so a shipment never copies itself or any earlier one.
+shipmentsDir :: FilePath
+shipmentsDir = "shipments"
+
+-- | Collection-level folders that travel with the gizmos.
+--
+-- run holds the peripheral entry points a recipient drives the collection with,
+-- so unpacking the tarball leaves them able to install and operate it without
+-- assembling anything first. notes holds the written contracts that the code
+-- refers to, which are worth no less than the code that honours them.
+bundledDirs :: [FilePath]
+bundledDirs = ["notes", "run"]
+
+-- | Copy the collection and nothing else.
+--
+-- An allowlist rather than a list of things to strip, because the two fail in
+-- opposite directions. A missed exclusion ships working state, secrets or
+-- history and nobody notices; a missed inclusion fails the install immediately
+-- and visibly. The rule is structural and names no product: a .gizmos folder is
+-- its .gizmo folders, and those travel with the installers, the peripherals in
+-- run, and the contracts in notes. Repository interfaces are deliberately
+-- absent, git included; a recipient regenerates those against their own remote,
+-- which is what run/git-init.bat is for.
+copyCollection :: FilePath -> FilePath -> IO ()
+copyCollection source destination = do
+  createDirectoryIfMissing True destination
+  entries <- listDirectory source
+  forM_ entries $ \entry -> do
+    let from = source </> entry
+        to = destination </> entry
+    isDir <- doesDirectoryExist from
+    if isDir
+      then
+        if takeExtension entry == ".gizmo"
+          then copyGizmo from to
+          else when (entry `elem` bundledDirs) (copyTree [] gadgetExcludedDirs from to)
+      else when (entry `elem` entryPoints) (copyFile from to)
+
+-- | What a .gizmo folder is, in the runtime's own terms: a .gadgets authority
+-- and sibling .wires gadgets, plus the per-gadget endpoint files that travel
+-- with them, which is exactly the set merge-gadget moves when a gadget changes
+-- gizmo. Anything else found alongside is working state or operator notes, and
+-- shipping it has no effect on the recipient beyond size and confusion.
+copyGizmo :: FilePath -> FilePath -> IO ()
+copyGizmo source destination = do
+  createDirectoryIfMissing True destination
+  entries <- listDirectory source
+  forM_ entries $ \entry -> do
+    let from = source </> entry
+        to = destination </> entry
+    isDir <- doesDirectoryExist from
+    if isDir
+      then when (takeExtension entry == ".wires") (copyTree [] gadgetExcludedDirs from to)
+      else when (takeExtension entry `elem` gizmoFileKinds) (copyFile from to)
+
+gizmoFileKinds :: [String]
+gizmoFileKinds = [".gadgets", ".bat", ".config", ".sh"]
+
+gadgetExcludedDirs :: [String]
+gadgetExcludedDirs = copyExcludedDirs ++ repositoryStateDirs ++ generatedDirs
+
+-- | Build and lifecycle output. The installer rebuilds all of it, and the six
+-- bootstrap executables a cold tree needs are restored from the source root
+-- after the copy, so excluding @bin@ here costs nothing.
+generatedDirs :: [String]
+generatedDirs =
+  [".buttons", ".wires-cabal", ".wires-verification", ".build", ".install", ".test", ".document", "bin"]
+
+-- | Generated files that must never ship, because they carry the shipper's
+-- machine in them rather than merely duplicating source.
+--
+-- A .button holds a fully qualified command line, so on a recipient's machine
+-- every path in it is wrong and the tree installs against directories that do
+-- not exist. The descriptors these are generated from do ship, and the
+-- installer regenerates each one in place.
+--
+-- cabal.project is deliberately not in this set. It is generated, but its
+-- package entries are relative to the file itself, so it is portable and ships
+-- as part of the collection.
+generatedArtefact :: FilePath -> Bool
+generatedArtefact name =
+  name `elem` ["cabal.project.local", "documentation.stamp"]
+    || any (`isSuffixOf` name) [".parked", ".button", ".button.skip", ".stamp"]
+
 -- | Copy the tree, skipping junctions, build output, and a previous archive.
 copyTree :: [String] -> [String] -> FilePath -> FilePath -> IO ()
 copyTree excludedFiles excludedDirs source destination = do
@@ -134,7 +242,7 @@ copyTree excludedFiles excludedDirs source destination = do
     let from = source </> entry
         to = destination </> entry
     link <- pathIsSymbolicLink from `catch` \(_ :: SomeException) -> pure False
-    unless (link || entry `elem` excludedFiles) $ do
+    unless (link || entry `elem` excludedFiles || generatedArtefact entry) $ do
       isDir <- doesDirectoryExist from
       if isDir
         then unless (entry `elem` excludedDirs) (copyTree excludedFiles excludedDirs from to)
