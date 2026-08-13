@@ -1,4 +1,4 @@
-C:\GIZMOS\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\projects\operations-hs\src\operations-hs\.buttons\install.buttons
-C:\GIZMOS\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\projects\accelerator\src\accelerator\.buttons\install.buttons
-C:\GIZMOS\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\projects\merlin\src\merlin\.buttons\install.buttons
-C:\GIZMOS\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\projects\gizmo-runtime\src\gizmo-runtime\.buttons\install.buttons
+..\projects\operations-hs\src\operations-hs\.buttons\install.buttons
+..\projects\accelerator\src\accelerator\.buttons\install.buttons
+..\projects\merlin\src\merlin\.buttons\install.buttons
+..\projects\gizmo-runtime\src\gizmo-runtime\.buttons\install.buttons

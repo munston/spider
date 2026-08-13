@@ -554,6 +554,8 @@ testGeneratedUninstallerLifecycle = do
   writeGadgetLifecycleEndpoints authority "target" targetRoot
   bat <- readFile (targetRoot </> "uninstaller.bat")
   sh <- readFile (targetRoot </> "uninstaller.sh")
+  onepushBat <- readFile (targetRoot </> "onepush.bat")
+  onepushSh <- readFile (targetRoot </> "onepush.sh")
   batExists <- doesFileExist (targetRoot </> "uninstaller.bat")
   shExists <- doesFileExist (targetRoot </> "uninstaller.sh")
   assert "lifecycle generation writes Windows uninstaller" batExists
@@ -562,6 +564,8 @@ testGeneratedUninstallerLifecycle = do
   assert "POSIX uninstaller delegates to scoped clean" (contains " clean " sh && contains "target" sh)
   assert "Windows uninstaller persists no fixture root" (not (contains fixture bat))
   assert "POSIX uninstaller persists no fixture root" (not (contains (toPosixPath fixture) sh))
+  assert "Windows onepush repairs missing lifecycle aggregates" (contains "refresh-gadget-lifecycle" onepushBat)
+  assert "POSIX onepush repairs missing lifecycle aggregates" (contains "refresh-gadget-lifecycle" onepushSh)
 
 testMissingUninstallerIsRegenerated :: IO ()
 testMissingUninstallerIsRegenerated = do

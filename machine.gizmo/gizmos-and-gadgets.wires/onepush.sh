@@ -13,6 +13,9 @@ while [ "$#" -gt 0 ]; do
     *) echo "unsupported option: $1"; exit 1 ;;
   esac
 done
+if [ ! -f "$ROOT/.build/build.buttons" ] || [ ! -f "$ROOT/.install/install.buttons" ]; then
+  "$RUNTIME_EXE" refresh-gadget-lifecycle "$GADGETS_FILE" "$GADGET_NAME"
+fi
 if [ -z "$BUTTONS_EXE" ]; then
   BUTTONS_EXE=$("$RUNTIME_EXE" resolve-program-path "$GADGETS_FILE" "$GADGET_NAME" buttons)
 fi
