@@ -62,7 +62,7 @@ generateCodfishButtonsFor selection root = do
     let packageRel = packageArgument absoluteRoot (packageRelativePath package)
         buttonsDir = packageRoot absoluteRoot (packageRelativePath package) </> ".buttons"
         sequencePath = buttonsDir </> "document.buttons"
-        endpoint = normalise (makeRelative buttonsDir (absoluteRoot </> "bin" </> toolExe "codfish"))
+        endpoint = normalise (RW.relativePathFrom buttonsDir (absoluteRoot </> "bin" </> toolExe "codfish"))
         targetArgument option = [option, ButtonRecord.wiresRootAnchor, packageRel]
         writeButton fileName option =
           case ButtonRecord.renderButtonRecord endpoint (targetArgument option) of
@@ -80,7 +80,7 @@ generateCodfishButtonsFor selection root = do
     forM_ entries (uncurry writeButton)
     writeGeneratedFile sequencePath (unlines (map fst entries))
     return sequencePath
-  writeGeneratedFile documentButtons (unlines (map (normalise . makeRelative documentDir) projectSequences))
+  writeGeneratedFile documentButtons (unlines (map (normalise . RW.relativePathFrom documentDir) projectSequences))
   return (stageLine "codfish" [("gen-buttons", "document"), ("n", show (length packages))])
 
 packageRoot :: FilePath -> FilePath -> FilePath
