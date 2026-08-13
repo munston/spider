@@ -26,9 +26,9 @@ import qualified System.IO as IO
 -- what lets prepareHandle compare the handle's current encoding against the one
 -- it would set. Without the comparison it must set unconditionally, and setting
 -- is what flushes the read buffer and breaks console input.
-import GHC.IO.Encoding (textEncodingName)
+import qualified GHC.IO.Encoding as Encoding
 import Data.IORef
-import System.IO.Unsafe (unsafePerformIO)
+import qualified System.IO.Unsafe as Unsafe
 import System.FilePath
 
 -- ---------------------------------------------------------------------------
@@ -191,7 +191,7 @@ prepareHandle handle = do
   unless (handle `elem` done) $ do
     encoding <- utf8RoundtripEncoding
     currentEncoding <- IO.hGetEncoding handle
-    unless (fmap textEncodingName currentEncoding == Just (textEncodingName encoding)) $
+    unless (fmap Encoding.textEncodingName currentEncoding == Just (Encoding.textEncodingName encoding)) $
       IO.hSetEncoding handle encoding
     IO.hSetNewlineMode handle IO.noNewlineTranslation
     modifyIORef' preparedHandles (handle :)
@@ -206,7 +206,7 @@ prepareHandle handle = do
 -- right size of structure, and Handle's Eq is identity.
 {-# NOINLINE preparedHandles #-}
 preparedHandles :: IORef [IO.Handle]
-preparedHandles = unsafePerformIO (newIORef [])
+preparedHandles = Unsafe.unsafePerformIO (newIORef [])
 
 -- | Strict 'hGetContents' after 'prepareHandle' (forces full drain).
 hGetContentsStrict :: IO.Handle -> IO String

@@ -1,18 +1,4 @@
-module Buttons
-  ( ButtonRecord(..)
-  , buttonDirectoryAnchor
-  , packageRootAnchor
-  , wiresRootAnchor
-  , collectionRootAnchor
-  , parseButtonRecord
-  , validateButtonRecord
-  , renderButtonRecord
-  , renderParsedButtonRecord
-  , resolveButtonRecord
-  , verifiedRoutes
-  , routeOptouts
-  , go
-  ) where
+module Buttons where
 
 import Folders.Routes
 import Data.Char

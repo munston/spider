@@ -5,11 +5,7 @@ Keep Cabal's mutable build tree outside deeply nested source and scratchpad
 paths. The location is deterministic per collection, worktree and Cabal
 working directory, so concurrent scratchpads never share build state.
 -}
-module Wires.ShortBuildPath
-  ( prepareCabalArgs,
-    shortBuildDirFor,
-    suppliedBuildDir
-  ) where
+module Wires.ShortBuildPath where
 
 import Data.Bits
 import Data.Char

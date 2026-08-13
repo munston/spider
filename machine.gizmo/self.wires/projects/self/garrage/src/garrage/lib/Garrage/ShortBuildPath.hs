@@ -1,5 +1,5 @@
-{-| Short, worktree-isolated Cabal build roots for Garrage's bootstrap fallback. -}
-module Garrage.ShortBuildPath (prepareCabalArgs) where
+-- | Short, worktree-isolated Cabal build roots for Garrage's bootstrap fallback.
+module Garrage.ShortBuildPath where
 
 import Data.Bits
 import Data.Char
