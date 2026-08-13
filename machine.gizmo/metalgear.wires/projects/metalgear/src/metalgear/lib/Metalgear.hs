@@ -4,6 +4,8 @@ import Data.List
 import qualified Metalgear.Gearbox as Gearbox
 import Metalgear.Model
 import Metalgear.Scan
+-- Qualified rather than open: Spoons.Recovery exports `tag`, and so does this
+-- module, so an open import makes every use of `tag` here ambiguous.
 import qualified Spoons.Recovery as Recovery
 import Spoons.Surface
 import System.Directory

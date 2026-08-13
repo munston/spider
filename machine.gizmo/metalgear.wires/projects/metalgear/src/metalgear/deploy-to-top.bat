@@ -8,10 +8,7 @@ cd /d "%MACHINE_GIZMOS%" || exit /b 1
 set "PACKAGE=machine.gizmo\metalgear.wires\projects\metalgear\src\metalgear"
 if exist "%PACKAGE%\bin" rmdir /s /q "%PACKAGE%\bin"
 pushd "%PACKAGE%" || exit /b 1
-call "%MACHINE_GIZMOS%\machine.gizmo\self.wires\short-cabal-builddir.bat" "%MACHINE_GIZMOS%" "%MACHINE_GIZMOS%\%PACKAGE%" CABAL_BUILD_DIR
-if errorlevel 1 exit /b %ERRORLEVEL%
-echo [bootstrap] cabal build directory: %CABAL_BUILD_DIR%
-cabal install all:exes --project-file=cabal.project --builddir="%CABAL_BUILD_DIR%" --installdir=bin --install-method=copy --overwrite-policy=always
+cabal install all:exes --project-file=cabal.project --installdir=bin --install-method=copy --overwrite-policy=always
 set "RC=%ERRORLEVEL%"
 popd
 if not "%RC%"=="0" exit /b %RC%
