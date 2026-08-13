@@ -1581,6 +1581,7 @@ queueQuiesce = do
   root <- getCurrentDirectory
   drainAllQueues root
   promoteOutstandingIntegrations root
+  driftAcceptUntilQuiet 0
   outstandingPads <- unsubmittedScratchpads root
   outstandingLanes <- unpromotedAgentLanes root
   unless (null outstandingPads && null outstandingLanes) $ do
@@ -1693,6 +1694,18 @@ bridgeEquivalentLaneHistories root = do
       ancestor <- isJust <$> gitMaybe root ["merge-base", "--is-ancestor", ref, mainRef]
       absent <- absentPatchCommits root ref
       pure (not ancestor && null absent)
+
+driftAcceptUntilQuiet :: Int -> IO ()
+driftAcceptUntilQuiet attempts = do
+  root <- getCurrentDirectory
+  entries <- governedDriftEntries root
+  if null entries
+    then pure ()
+    else do
+      when (attempts >= 8) (fail "queue-quiesce: governed live capture did not converge after eight passes")
+      RW.putStrLn ("queue-quiesce: capturing " ++ show (length entries) ++ " out-of-queue governed path(s)")
+      driftAccept "queue-supervisor"
+      driftAcceptUntilQuiet (attempts + 1)
 
 unsubmittedScratchpads :: FilePath -> IO [FilePath]
 unsubmittedScratchpads root = do
@@ -1861,14 +1874,7 @@ driftAccept :: String -> IO ()
 driftAccept agent = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
-  raw <- statusAgainstRef root mainRef
-  let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
-      entries =
-        [ entry
-        | Just entry <- map parseDriftRow rows,
-          not (ignoredDrift (snd entry)),
-          governedLivePath (snd entry)
-        ]
+  entries <- governedDriftEntries root
       (targets, orphans) = groupDriftByGadget entries
   when (null entries) (RW.putStrLn "drift-accept: nothing to accept; tree reads clean")
   forM_ orphans $ \(_, path) ->
@@ -1890,6 +1896,17 @@ driftAccept agent = do
           copyFile source target
     scratchpadSubmit gizmo gadget agent ["--message", "drift-accept: capture live-tree work from " ++ agent]
 
+governedDriftEntries :: FilePath -> IO [(String, FilePath)]
+governedDriftEntries root = do
+  raw <- statusAgainstRef root mainRef
+  let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
+  pure
+    [ entry
+    | Just entry <- map parseDriftRow rows,
+      not (ignoredDrift (snd entry)),
+      governedLivePath (snd entry)
+    ]
+
 -- | Group drift rows under the gizmo and gadget that own them. A governed path
 -- reads <gizmo>.gizmo/<gadget>.wires/..., and anything else has no owner here.
 groupDriftByGadget :: [(String, FilePath)] -> (M.Map (String, String) [(String, FilePath)], [(String, FilePath)])
@@ -1902,11 +1919,15 @@ groupDriftByGadget = foldr place (M.empty, [])
 
 gadgetOfPath :: FilePath -> Maybe (String, String)
 gadgetOfPath path =
-  case slashSegments (slashKey path) of
-    (gz : wr : _ : _)
-      | ".gizmo" `isSuffixOf` gz && ".wires" `isSuffixOf` wr ->
-          Just (dropNameSuffix ".gizmo" gz, dropNameSuffix ".wires" wr)
-    _ -> Nothing
+  case slashKey path of
+    key | key == "versions.config" || "notes/" `isPrefixOf` key || "callsign-chat/" `isPrefixOf` key ->
+      Just ("machine", "self")
+    key ->
+      case slashSegments key of
+        (gz : wr : _ : _)
+          | ".gizmo" `isSuffixOf` gz && ".wires" `isSuffixOf` wr ->
+              Just (dropNameSuffix ".gizmo" gz, dropNameSuffix ".wires" wr)
+        _ -> Nothing
 
 slashSegments :: String -> [String]
 slashSegments value =
@@ -2050,6 +2071,8 @@ governedLivePath path =
   let key = slashKey path
    in ".gizmo/" `isInfixOf` key
         || "callsign-chat/" `isPrefixOf` key
+        || "notes/" `isPrefixOf` key
+        || key == "versions.config"
 
 -- | Bring the live working tree up to the promoted state.
 --
