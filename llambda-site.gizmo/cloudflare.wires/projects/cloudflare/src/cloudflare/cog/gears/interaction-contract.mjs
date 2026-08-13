@@ -108,6 +108,11 @@ const packageScript = fs.readFileSync(path.join(wireRoot, "scripts", "package-lo
 const verifier = fs.readFileSync(path.join(wireRoot, "scripts", "verify-user-package.ps1"), "utf8");
 for (const name of ["llambda-local-connector.exe", "llambda-micron.exe"]) { assert.ok(packageScript.includes("copy_payload") && packageScript.includes(name)); assert.ok(verifier.includes("$required") && verifier.includes(name)); }
 for (const name of ["atlas.exe", "nemotron.exe", "elliot.exe", "gizmo-runtime.exe"]) { assert.ok(packageScript.includes("non-broker binary") && packageScript.includes(name)); assert.ok(verifier.includes("$forbiddenBins") && verifier.includes(name)); }
+for (const token of ["CONNECTOR_VERSION", "connector-source-version.txt", "connector-payload-version.txt", "-Version \"%CONNECTOR_VERSION%\""]) assert.ok(packageScript.includes(token));
+assert.equal(/-Version \"\d+\.\d+\.\d+\.\d+\"/.test(packageScript), false);
+const collectionDeploy = fs.readFileSync(path.resolve(wireRoot, "..", "..", "deploy-site.bat"), "utf8");
+for (const token of ["rwat-version.exe", "bump-and-stamp", "installer.bat", "INSTALLED_VERSION", "RELEASE_VERSION"]) assert.ok(collectionDeploy.includes(token));
+pass("connector-version-publication-provenance");
 const deploy = fs.readFileSync(path.join(wireRoot, "scripts", "deploy-site.bat"), "utf8");
 const wrapper = fs.readFileSync(path.join(wireRoot, "scripts", "deploy-llambda-site.bat"), "utf8");
 assert.equal(deploy.includes("installer.bat"), false);
