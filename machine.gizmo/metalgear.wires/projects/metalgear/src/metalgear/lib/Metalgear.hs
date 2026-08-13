@@ -24,7 +24,7 @@ verifiedRoutes :: [VerifiedRoute]
 verifiedRoutes =
   [ VerifiedRoute { routeOption = "--list", routeArgs = [], routePrecog = "\\s -> all (`isInfixOf` s) [\"plan\",\"check\",\"cog-metalgear-plan\",\"cog-metalgear-gearbox\",\"cog-metalgear-sporks\"]" },
     VerifiedRoute { routeOption = "cog-metalgear-plan", routeArgs = [], routePrecog = "\\s -> \"cog-metalgear-plan: ok\" `isInfixOf` s && \"capabilities: 6\" `isInfixOf` s" },
-    VerifiedRoute { routeOption = "cog-metalgear-gearbox", routeArgs = [], routePrecog = "\\s -> all (`isInfixOf` s) [\"metalgear-gearbox: ok\",\"gear-count: 5\",\"capability-count: 6\",\"mutation-detected: ok\"]" },
+    VerifiedRoute { routeOption = "cog-metalgear-gearbox", routeArgs = [], routePrecog = "\\s -> all (`isInfixOf` s) [\"metalgear-gearbox: ok\",\"gear-count: 5\",\"capability-count: 6\",\"mutation-detected: ok\",\"evidence-operable: ok\",\"atomic-recovery: ok\",\"fallback-operable: ok\"]" },
     VerifiedRoute { routeOption = "cog-metalgear-operability", routeArgs = [], routePrecog = "\\s -> s == \"cog-metalgear-operability: ok\"" },
     VerifiedRoute { routeOption = "cog-metalgear-sporks", routeArgs = [], routePrecog = "\\s -> all (`isInfixOf` s) [\"cog-metalgear-sporks: ok\",\"landing/target: ok\",\"landing/fallback: ok\",\"planning/target: ok\",\"planning/fallback: ok\"]" }
   ]
@@ -39,18 +39,20 @@ go "--list" [] = pure (show ["plan", "check", "cog-metalgear-plan", "cog-metalge
 go "plan" [] = pure renderPlan
 go "check" [root] = renderFindings <$> scanPlan root
 go "cog-metalgear-plan" [] = pure ("cog-metalgear-plan: " ++ tag (length recoveryPlan == 6) ++ "\ncapabilities: " ++ show (length recoveryPlan))
-go "cog-metalgear-gearbox" [] = pure Gearbox.report
+go "cog-metalgear-gearbox" [] = repositoryRoot >>= Gearbox.report
 go "cog-metalgear-operability" [] = do
   root <- repositoryRoot
   findings <- scanPlan root
-  pure (if healthy findings then "cog-metalgear-operability: ok" else "cog-metalgear-operability: failed")
+  atomic <- atomicRecoveryCog
+  fallback <- fallbackSurvivesMissingTargets
+  pure (if healthy findings && atomic && fallback then "cog-metalgear-operability: ok" else "cog-metalgear-operability: failed")
 go "cog-metalgear-sporks" [] = do
   root <- repositoryRoot
   results <- concat <$> mapM (probeSpork root) sporks
   pure (unlines (("cog-metalgear-sporks: " ++ tag (all snd results)) : map render results))
   where
     render (name, ok) = name ++ ": " ++ tag ok
-go option _ = pure ("usage error: " ++ option)
+go option _ = fail ("usage error: " ++ option)
 
 probeSpork :: FilePath -> Spork -> IO [(String, Bool)]
 probeSpork root spork = do

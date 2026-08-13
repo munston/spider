@@ -19,16 +19,18 @@ data Capability = Capability
 recoveryPlan :: [Capability]
 recoveryPlan =
   [ Capability "landing" "land patches and preserve parallel replay foundations"
-      [ Evidence "forks-lifecycle" operations ["scratchpad-submit", "requireMainAtLatestAmalgamation", "captureReplayQueue"],
-        Evidence "lane-queue" parallel ["submissionBlockers", "planQueueBlockers"],
+      [ Evidence "forks-lifecycle" operations ["scratchpad-submit", "scratchpadSupervise", "stageAcceleratorAcceptances"],
+        Evidence "lane-queue" parallel ["submissionBlockers", "planQueueBlockers", "gitRawMaybe"],
+        Evidence "durable-supervisor" supervisor ["LS_SCRATCHPAD_SUPERVISOR_JOB_V1", "tryWithTargetLock", "recordFailure"],
         Evidence "spoons-landing" spoons ["go \"land\"", "runSporkFallback root \"landing\""]
       ],
     Capability "planning" "plan ordered agent replay queues"
-      [ Evidence "accelerator" accelerator ["cellQueuePosition", "queuePredecessorBlockers", "cog-replay-gearbox"],
+      [ Evidence "accelerator" accelerator ["cellQueuePosition", "queuePredecessorBlockers", "requireOptions", "cogReplayOrder"],
         Evidence "spoons-planning" spoons ["go \"plan\"", "runSporkFallback root \"planning\""]
       ],
     Capability "installation" "restore a broken installed tool surface without gofur"
-      [ Evidence "spoons-restore" recovery ["snapshot", "restore", "copyFile"],
+      [ Evidence "spoons-restore" recovery ["snapshot", "restore", "atomicRecoveryCog"],
+        Evidence "recovery-transaction" recoveryTransaction ["replaceFiles", "replaceDirectoryFromFiles", "rollbackInstalled"],
         Evidence "spoons-gear" spoonsGear ["installation", "gofur"]
       ],
     Capability "distribution" "stage the minimal distributable recovery frontend"
@@ -48,9 +50,11 @@ recoveryPlan =
   where
     operations = "machine.gizmo" </> "gizmos-and-gadgets.wires" </> "projects" </> "operations-hs" </> "src" </> "operations-hs" </> "lib" </> "OperationsHost.hs"
     parallel = "machine.gizmo" </> "gizmos-and-gadgets.wires" </> "projects" </> "operations-hs" </> "src" </> "operations-hs" </> "lib" </> "OperationsHost" </> "Parallel.hs"
+    supervisor = "machine.gizmo" </> "gizmos-and-gadgets.wires" </> "projects" </> "operations-hs" </> "src" </> "operations-hs" </> "lib" </> "OperationsHost" </> "QueueSupervisor.hs"
     accelerator = "machine.gizmo" </> "gizmos-and-gadgets.wires" </> "projects" </> "accelerator" </> "src" </> "accelerator" </> "lib" </> "Accelerator.hs"
     spoons = "machine.gizmo" </> "spoons.wires" </> "projects" </> "spoons" </> "src" </> "spoons" </> "lib" </> "Spoons.hs"
     recovery = "machine.gizmo" </> "spoons.wires" </> "projects" </> "spoons" </> "src" </> "spoons" </> "lib" </> "Spoons" </> "Recovery.hs"
+    recoveryTransaction = "machine.gizmo" </> "spoons.wires" </> "projects" </> "spoons" </> "src" </> "spoons" </> "lib" </> "Spoons" </> "RecoveryTransaction.hs"
     spoonsGear = "machine.gizmo" </> "spoons.wires" </> "projects" </> "spoons" </> "src" </> "spoons" </> "lib" </> "Spoons" </> "Gearbox.hs"
     surface = "machine.gizmo" </> "spoons.wires" </> "projects" </> "spoons" </> "src" </> "spoons" </> "lib" </> "Spoons" </> "Surface.hs"
     metalgear = "machine.gizmo" </> "metalgear.wires" </> "projects" </> "metalgear" </> "src" </> "metalgear" </> "lib" </> "Metalgear.hs"

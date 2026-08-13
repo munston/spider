@@ -2,6 +2,8 @@ module Metalgear.Gearbox where
 
 import Data.List
 import Metalgear.Model
+import Metalgear.Scan
+import Spoons.Recovery
 
 data Gear = Gear String [String]
 
@@ -23,14 +25,22 @@ coherent current = length current >= 5 && all (`isInfixOf` text) required
 mutationDetected :: Bool
 mutationDetected = coherent gears && all (not . coherent) [take i gears ++ drop (i + 1) gears | i <- [0 .. length gears - 1]]
 
-report :: String
-report =
-  unlines
-    [ "metalgear-gearbox: " ++ tag (coherent gears),
-      "gear-count: " ++ show (length gears),
-      "capability-count: " ++ show (length recoveryPlan),
-      "mutation-detected: " ++ tag mutationDetected
-    ]
+report :: FilePath -> IO String
+report root = do
+  findings <- scanPlan root
+  atomic <- atomicRecoveryCog
+  fallback <- fallbackSurvivesMissingTargets
+  let operable = healthy findings && atomic && fallback
+  pure $
+    unlines
+      [ "metalgear-gearbox: " ++ tag (coherent gears && mutationDetected && operable),
+        "gear-count: " ++ show (length gears),
+        "capability-count: " ++ show (length recoveryPlan),
+        "mutation-detected: " ++ tag mutationDetected,
+        "evidence-operable: " ++ tag (healthy findings),
+        "atomic-recovery: " ++ tag atomic,
+        "fallback-operable: " ++ tag fallback
+      ]
   where
     tag True = "ok"
     tag False = "failed"
