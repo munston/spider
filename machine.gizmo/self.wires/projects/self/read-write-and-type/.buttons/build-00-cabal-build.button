@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\bin\\garrage.exe","--build .. self/read-write-and-type")
+("..\\..\\..\\..\\bin\\garrage.exe","\"--build\" \"{{wires-root}}\" \"self/read-write-and-type\"")

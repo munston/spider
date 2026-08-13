@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\wires.exe","--record-verification .. self\\folders\\src\\folders")
+("..\\..\\..\\..\\..\\..\\bin\\wires.exe","\"--record-verification\" \"{{wires-root}}\" \"self\\folders\\src\\folders\"")

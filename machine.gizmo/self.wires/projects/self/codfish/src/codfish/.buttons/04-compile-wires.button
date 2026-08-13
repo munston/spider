@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\wires.exe","--compile-wires .. self\\codfish\\src\\codfish")
+("..\\..\\..\\..\\..\\..\\bin\\wires.exe","\"--compile-wires\" \"{{wires-root}}\" \"self\\codfish\\src\\codfish\"")

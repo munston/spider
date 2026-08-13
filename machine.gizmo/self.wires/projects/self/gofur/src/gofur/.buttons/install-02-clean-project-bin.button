@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\wires.exe","--clean-project-bin .. self\\gofur\\src\\gofur")
+("..\\..\\..\\..\\..\\..\\bin\\wires.exe","\"--clean-project-bin\" \"{{wires-root}}\" \"self\\gofur\\src\\gofur\"")

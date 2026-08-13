@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\garrage.exe","--build .. self/gofur/src/gofur")
+("..\\..\\..\\..\\..\\..\\bin\\garrage.exe","\"--build\" \"{{wires-root}}\" \"self/gofur/src/gofur\"")

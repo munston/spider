@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\wires.exe","--object-check .. self\\codfish\\src\\codfish")
+("..\\..\\..\\..\\..\\..\\bin\\wires.exe","\"--object-check\" \"{{wires-root}}\" \"self\\codfish\\src\\codfish\"")

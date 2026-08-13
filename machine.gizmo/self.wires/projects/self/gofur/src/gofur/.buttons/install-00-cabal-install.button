@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\gofur.exe","install-package .. self/gofur/src/gofur")
+("..\\..\\..\\..\\..\\..\\bin\\gofur.exe","\"install-package\" \"{{wires-root}}\" \"self/gofur/src/gofur\"")

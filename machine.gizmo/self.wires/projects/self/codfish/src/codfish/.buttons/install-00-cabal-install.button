@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\gofur.exe","install-package .. self/codfish/src/codfish")
+("..\\..\\..\\..\\..\\..\\bin\\gofur.exe","\"install-package\" \"{{wires-root}}\" \"self/codfish/src/codfish\"")

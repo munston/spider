@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\wires.exe","--record-install .. self\\gofur\\src\\gofur")
+("..\\..\\..\\..\\..\\..\\bin\\wires.exe","\"--record-install\" \"{{wires-root}}\" \"self\\gofur\\src\\gofur\"")

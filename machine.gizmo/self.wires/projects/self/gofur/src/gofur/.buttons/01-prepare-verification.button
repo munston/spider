@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\wires.exe","--prepare-verification .. self\\gofur\\src\\gofur")
+("..\\..\\..\\..\\..\\..\\bin\\wires.exe","\"--prepare-verification\" \"{{wires-root}}\" \"self\\gofur\\src\\gofur\"")

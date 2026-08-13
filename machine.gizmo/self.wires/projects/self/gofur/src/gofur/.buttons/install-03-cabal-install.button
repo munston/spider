@@ -1,1 +1,1 @@
-("..\\..\\..\\..\\..\\..\\bin\\wires.exe","--cabal-install .. self\\gofur\\src\\gofur")
+("..\\..\\..\\..\\..\\..\\bin\\wires.exe","\"--cabal-install\" \"{{wires-root}}\" \"self\\gofur\\src\\gofur\"")
