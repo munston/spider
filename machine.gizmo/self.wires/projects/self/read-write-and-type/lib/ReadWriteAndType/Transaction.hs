@@ -52,7 +52,12 @@ prepareAll = go []
       let previous = incoming ++ ".previous"
       hadTarget <- doesFileExist target
       let item = Prepared target incoming previous hadTarget
-      (RW.writeFileTextAs incoming body >> go (item : prepared) rest)
+      newline <-
+        if hadTarget
+          then RW.fileTextNewline <$> RW.readFileText target
+          else pure (RW.newlineForPath target)
+      let staged = RW.FileText {RW.fileTextPath = incoming, RW.fileTextNewline = newline, RW.fileTextBody = RW.normalizeToLf body}
+      (RW.writeFileText staged >> go (item : prepared) rest)
         `onException` mapM_ cleanupPrepared (item : prepared)
 
 cleanupPrepared :: Prepared -> IO ()
