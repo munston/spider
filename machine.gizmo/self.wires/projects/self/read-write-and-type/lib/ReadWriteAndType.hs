@@ -146,11 +146,20 @@ utf8RoundtripEncoding :: IO IO.TextEncoding
 utf8RoundtripEncoding = IO.mkTextEncoding "UTF-8//ROUNDTRIP"
 
 -- | Prepare a handle for textual use: UTF-8//ROUNDTRIP, no newline translation.
+--
+-- Inspect before setting. Reapplying 'hSetNewlineMode' flushes a read buffer.
+-- On a non-seekable console pipe that flush attempts to seek backwards after
+-- the first character and throws. This made every character after the first in
+-- the connector REPL capable of terminating `await` or `discover` input.
 prepareHandle :: IO.Handle -> IO ()
 prepareHandle handle = do
   encoding <- utf8RoundtripEncoding
-  IO.hSetEncoding handle encoding
-  IO.hSetNewlineMode handle IO.noNewlineTranslation
+  currentEncoding <- IO.hGetEncoding handle
+  unless (fmap IO.textEncodingName currentEncoding == Just (IO.textEncodingName encoding)) $
+    IO.hSetEncoding handle encoding
+  currentNewlineMode <- IO.hGetNewlineMode handle
+  unless (currentNewlineMode == IO.noNewlineTranslation) $
+    IO.hSetNewlineMode handle IO.noNewlineTranslation
 
 -- | Strict 'hGetContents' after 'prepareHandle' (forces full drain).
 hGetContentsStrict :: IO.Handle -> IO String

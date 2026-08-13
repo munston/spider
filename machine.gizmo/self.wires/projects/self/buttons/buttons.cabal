@@ -11,6 +11,7 @@ library
   build-depends:
       base >=4.14 && <5
     , folders
+    , filepath
   default-language:
       Haskell2010
   ghc-options: -Wall
@@ -22,6 +23,7 @@ executable buttons
       app
   build-depends:
       base >=4.14 && <5
+    , buttons
     , directory
     , filepath
     , process
@@ -30,4 +32,15 @@ executable buttons
     , read-write-and-type
   default-language:
       Haskell2010
+  ghc-options: -Wall
+
+test-suite buttons-relocation-contract
+  type: exitcode-stdio-1.0
+  main-is: RelocationSpec.hs
+  hs-source-dirs: test
+  build-depends:
+      base >=4.14 && <5
+    , buttons
+    , filepath
+  default-language: Haskell2010
   ghc-options: -Wall

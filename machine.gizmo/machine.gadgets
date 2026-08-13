@@ -30,6 +30,7 @@ gadget self root=self.wires cabal=self.wires/projects/cabal.project
 gadget gizmos-and-gadgets root=gizmos-and-gadgets.wires cabal=gizmos-and-gadgets.wires/projects/cabal.project
 
 expose-lib self folders path=self.wires/projects/self/folders/src/folders
+expose-lib self buttons path=self.wires/projects/self/buttons
 # Everything vended as a program is also vended as a library. A consumer that
 # links these needs no executables and no gizmo-runtime at run time, which is
 # what lets a shipped binary carry the toolset rather than shell out to it.

@@ -1,5 +1,6 @@
 name: wires
 depends:
+  buttons
   folders
   gofur
   garrage

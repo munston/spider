@@ -1,5 +1,6 @@
 name: garrage
 depends:
+  buttons
   folders
   read-write-and-type
 exposes:

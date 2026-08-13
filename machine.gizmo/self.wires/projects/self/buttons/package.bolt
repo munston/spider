@@ -1,0 +1,7 @@
+depends:
+  buttons
+test-suite: buttons-relocation-contract
+type: exitcode-stdio-1.0
+main-is: RelocationSpec.hs
+source-dirs:
+  test

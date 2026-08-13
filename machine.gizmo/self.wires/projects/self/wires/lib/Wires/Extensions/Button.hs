@@ -1,5 +1,7 @@
 module Wires.Extensions.Button where
 
+import qualified Buttons as Relocatable
+
 data ButtonFile =
   ButtonFile
     { buttonEndpoint :: String
@@ -17,10 +19,13 @@ parseButton text =
     _ -> Left "Unable to parse .button as a Haskell (String, String) pair."
 
 renderButton :: ButtonFile -> String
-renderButton (ButtonFile endpoint argument) = show (endpoint, argument)
+renderButton (ButtonFile endpoint argument) =
+  case Relocatable.renderParsedButtonRecord (Relocatable.ButtonRecord endpoint argument) of
+    Left message -> error message
+    Right body -> body
 
 validateButton :: ButtonFile -> Either String ()
 validateButton (ButtonFile endpoint argument)
   | null endpoint = Left ".button endpoint must not be empty."
   | null argument = Left ".button argument must not be empty."
-  | otherwise = Right ()
+  | otherwise = Relocatable.validateButtonRecord (Relocatable.ButtonRecord endpoint argument)

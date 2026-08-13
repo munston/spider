@@ -270,7 +270,7 @@ generateGofurButtonsFor selection root toolsBin = do
 
     if hasExe
       then do
-        Buttons.writeButton buttonsDir "install-00-cabal-install.button" endpoint (unwords ["install-package", rootArg, packageRelative])
+        Buttons.writeButton buttonsDir "install-00-cabal-install.button" endpoint ["install-package", rootArg, packageRelative]
         Buttons.writeButtons sequencePath entries
       else do
         Buttons.writeButtons sequencePath []
@@ -286,13 +286,10 @@ toolEndpoint :: FilePath -> FilePath -> Maybe FilePath -> String -> FilePath
 toolEndpoint buttonsDir root toolsBin name =
   case toolsBin of
     Nothing -> normalise (makeRelative buttonsDir (root </> "bin" </> toolExe name))
-    Just binDir -> normalise (binDir </> toolExe name)
+    Just binDir -> normalise (makeRelative buttonsDir (binDir </> toolExe name))
 
 toolRootArg :: FilePath -> Maybe FilePath -> FilePath
-toolRootArg root toolsBin =
-  case toolsBin of
-    Nothing -> ".."
-    Just _ -> normalise root
+toolRootArg _ _ = "{{wires-root}}"
 
 -- Remove any `install-00-generate-exe.button` lines from a sequence file.
 -- (sanitization removed; generator no longer emits install-00 entries)
@@ -585,4 +582,3 @@ cleanupStalePhaseArtifacts buttonsDir phase keep = do
       when (phase `List.isPrefixOf` entry && entry `notElem` keep && takeExtension entry `elem` [".button", ".buttons"]) $ do
         fileExists <- doesFileExist (buttonsDir </> entry)
         when fileExists (removeFile (buttonsDir </> entry))
-
