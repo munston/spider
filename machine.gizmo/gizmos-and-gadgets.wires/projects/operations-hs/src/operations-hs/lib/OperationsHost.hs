@@ -299,6 +299,7 @@ dispatch ["scratchpad-renew", gizmo, gadget, agent] = scratchpadRenew gizmo gadg
 dispatch ("scratchpad-enqueue" : gizmo : gadget : agent : rest) = scratchpadEnqueue gizmo gadget agent rest
 dispatch ["scratchpad-queue", gizmo, gadget, agent] = scratchpadQueue gizmo gadget agent
 dispatch ("scratchpad-supervise" : gizmo : gadget : rest) = scratchpadSupervise gizmo gadget rest
+dispatch ["queue-quiesce"] = queueQuiesce
 dispatch ("scratchpad-list" : _) = scratchpadList
 dispatch ("drift-accept" : agent : _) = driftAccept agent
 dispatch ("worktree-guard" : rest) = worktreeGuardCli rest
@@ -1530,6 +1531,8 @@ scratchpadSubmitUnlocked gizmo gadget agent argv = do
   requireMainCommit root expectedMain
   gadgetPromote gizmo gadget
   RW.putStrLn ("scratchpad-submit: promoted " ++ gizmo ++ "/" ++ gadget)
+  promotedMain <- commitOf root mainRef
+  propagatePromotedPaths root expectedMain promotedMain
   -- Renew rather than re-point. Amalgamation has reset the lane, and a blind
   -- checkout here would discard anything the agent had not submitted. Renewal
   -- carries that work over. Promotion is the transaction boundary: a renewal
@@ -1545,6 +1548,71 @@ scratchpadSubmitUnlocked gizmo gadget agent argv = do
   case reported of
     Right () -> pure ()
     Left problem -> RW.putStrLn ("scratchpad-submit: promoted; Callsign completion report failed: " ++ show problem)
+
+-- | Materialise the exact promotion delta into the live collection before the
+-- submission reports success. Promotion is not complete while origin/main and
+-- the installer target describe different source trees.
+propagatePromotedPaths :: FilePath -> String -> String -> IO ()
+propagatePromotedPaths root before after = do
+  changed <- lines <$> git root ["diff", "--name-only", before, after]
+  forM_ [path | path <- changed, not (null (trimWhitespace path))] $ \path -> do
+    carried <- targetRefCarriesPath root after path
+    if carried
+      then git_ root ["checkout", after, "--", path]
+      else do
+        let target = root </> path
+        filePresent <- doesFileExist target
+        directoryPresent <- doesDirectoryExist target
+        when filePresent (removeFile target)
+        when directoryPresent (removeDirectoryRecursive target)
+  RW.putStrLn ("scratchpad-submit: propagated " ++ show (length changed) ++ " promoted path(s) into installer target")
+
+-- | Drain every durable submission queue and prove the collection is quiet.
+-- This is the gate to run before installation. A queue is not exhausted while
+-- a durable job remains, a scratchpad holds unsubmitted bytes, an agent lane is
+-- ahead of main, or the installer target differs from promoted main.
+queueQuiesce :: IO ()
+queueQuiesce = do
+  root <- getCurrentDirectory
+  drainAllQueues root
+  outstandingPads <- unsubmittedScratchpads root
+  outstandingLanes <- unpromotedAgentLanes root
+  unless (null outstandingPads && null outstandingLanes) $ do
+    RW.putStrLn "queue-quiesce: implementing agents are not quiet"
+    mapM_ (RW.putStrLn . ("  scratchpad: " ++)) outstandingPads
+    mapM_ (RW.putStrLn . ("  lane: " ++)) outstandingLanes
+    fail "queue-quiesce: submit or enqueue every reported implementation before installation"
+  worktreeSyncCli []
+  remaining <- QueueSupervisor.allPendingJobs root
+  unless (null remaining) (fail "queue-quiesce: durable jobs appeared during final synchronization")
+  RW.putStrLn "queue-quiesce: queues exhausted; lanes quiet; scratchpads quiet; installer target matches promoted main"
+
+drainAllQueues :: FilePath -> IO ()
+drainAllQueues root = do
+  jobs <- QueueSupervisor.allPendingJobs root
+  let targets = nub [(QueueSupervisor.jobGizmo job, QueueSupervisor.jobGadget job) | job <- jobs]
+  forM_ targets $ \(gizmo, gadget) -> scratchpadSupervise gizmo gadget []
+  after <- QueueSupervisor.allPendingJobs root
+  unless (null after) $ do
+    mapM_ (RW.putStrLn . ("  waiting job: " ++) . show) after
+    fail "queue-quiesce: durable queue could not be exhausted"
+
+unsubmittedScratchpads :: FilePath -> IO [FilePath]
+unsubmittedScratchpads root = do
+  paths <- nub . concat <$> mapM scratchpadRoots (Scratchpad.scratchpadSearchRoots root)
+  filterM carriesWork paths
+  where
+    carriesWork path = do
+      status <- git path ["status", "--porcelain=v1", "--untracked-files=all"]
+      headCommit <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
+      accepted <- gitMaybe path ["merge-base", "--is-ancestor", headCommit, mainRef]
+      pure (not (null (trimWhitespace status)) || isNothing accepted)
+
+unpromotedAgentLanes :: FilePath -> IO [String]
+unpromotedAgentLanes root = do
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadget-agents/"]
+  filterM (fmap isNothing . gitMaybe root . (\ref -> ["merge-base", "--is-ancestor", ref, mainRef])) refs
 
 -- | Refuse to start a scratchpad submission while integration contains an
 -- amalgamation that main has not yet received. If integration is merely behind

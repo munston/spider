@@ -59,6 +59,11 @@ removeJob root job = do
 
 pendingJobs :: FilePath -> String -> String -> IO [Job]
 pendingJobs root gizmo gadget = do
+  jobs <- allPendingJobs root
+  pure [job | job <- jobs, jobGizmo job == gizmo, jobGadget job == gadget]
+
+allPendingJobs :: FilePath -> IO [Job]
+allPendingJobs root = do
   let directory = supervisorRoot root </> "jobs"
   present <- doesDirectoryExist directory
   if not present
@@ -75,7 +80,7 @@ pendingJobs root gizmo gadget = do
             case parseJob body of
               Left problem -> fail ("queue-supervisor: invalid durable job " ++ path ++ ": " ++ problem)
               Right job -> pure (Just job)
-      pure [job | Just job <- parsed, jobGizmo job == gizmo, jobGadget job == gadget]
+      pure [job | Just job <- parsed]
 
 -- | Acquire the gadget's submission lock, returning 'Nothing' when another
 -- supervisor already owns it.  Directory creation is the portable atomic
