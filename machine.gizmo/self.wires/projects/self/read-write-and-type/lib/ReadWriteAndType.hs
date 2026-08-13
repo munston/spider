@@ -22,6 +22,13 @@ import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy as LBS
 import qualified System.Directory as Directory
 import qualified System.IO as IO
+-- System.IO exports the TextEncoding type but not its name accessor, which is
+-- what lets prepareHandle compare the handle's current encoding against the one
+-- it would set. Without the comparison it must set unconditionally, and setting
+-- is what flushes the read buffer and breaks console input.
+import GHC.IO.Encoding (textEncodingName)
+import Data.IORef
+import System.IO.Unsafe (unsafePerformIO)
 import System.FilePath
 
 -- ---------------------------------------------------------------------------
@@ -153,13 +160,26 @@ utf8RoundtripEncoding = IO.mkTextEncoding "UTF-8//ROUNDTRIP"
 -- the connector REPL capable of terminating `await` or `discover` input.
 prepareHandle :: IO.Handle -> IO ()
 prepareHandle handle = do
-  encoding <- utf8RoundtripEncoding
-  currentEncoding <- IO.hGetEncoding handle
-  unless (fmap IO.textEncodingName currentEncoding == Just (IO.textEncodingName encoding)) $
-    IO.hSetEncoding handle encoding
-  currentNewlineMode <- IO.hGetNewlineMode handle
-  unless (currentNewlineMode == IO.noNewlineTranslation) $
+  done <- readIORef preparedHandles
+  unless (handle `elem` done) $ do
+    encoding <- utf8RoundtripEncoding
+    currentEncoding <- IO.hGetEncoding handle
+    unless (fmap textEncodingName currentEncoding == Just (textEncodingName encoding)) $
+      IO.hSetEncoding handle encoding
     IO.hSetNewlineMode handle IO.noNewlineTranslation
+    modifyIORef' preparedHandles (handle :)
+
+-- | Handles already prepared in this process.
+--
+-- There is no getter for a handle's newline mode -- System.IO exposes
+-- hSetNewlineMode and no counterpart -- so "has this already been set" cannot
+-- be answered by asking the handle. Remembering which handles we prepared
+-- answers it directly, and preparation is idempotent by construction rather
+-- than by inspection. A handful of handles live in a process, so a list is the
+-- right size of structure, and Handle's Eq is identity.
+{-# NOINLINE preparedHandles #-}
+preparedHandles :: IORef [IO.Handle]
+preparedHandles = unsafePerformIO (newIORef [])
 
 -- | Strict 'hGetContents' after 'prepareHandle' (forces full drain).
 hGetContentsStrict :: IO.Handle -> IO String
