@@ -1,0 +1,6 @@
+at: 20260811T212144541171100000Z
+agent: ed
+callsign: Bluejay
+kind: replay-queue
+
+agent ed replay queue on machine/gizmos-and-gadgets is submitting; depth=1; foundation=dd0175273117abf4da1b24064b628bdca64d8de1
