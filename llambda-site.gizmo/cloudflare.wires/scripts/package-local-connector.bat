@@ -11,6 +11,7 @@ set "PAYLOAD_DIR=%WORK_ROOT%\payload"
 set "PACKAGE_DIR=%WORK_ROOT%\package"
 set "OUTPUT_DIR=%WIRES_ROOT%\public\install"
 set "MSIX_OUT=%PACKAGE_DIR%\llambda-local-connector.msix"
+set "CONNECTOR_SOURCE=%GIZMOS_ROOT%\llambda-site.gizmo\aws-host.wires\bin\llambda-local-connector.exe"
 rem The signing key lives outside the repository on purpose. Under .msix it was
 rem inside a directory that site shipping strips, so a clean destroyed the
 rem publisher identity and the next package failed to install everywhere with
@@ -68,8 +69,26 @@ mkdir "%PACKAGE_DIR%" || exit /b 1
 rem The package ships the connector and llambda-micron, and nothing else.
 rem Elliot is a library dependency of micron and is never shipped as an exe:
 rem micron links it, so there is no elliot.exe and no gizmo-runtime here.
-call :copy_payload "%GIZMOS_ROOT%\llambda-site.gizmo\aws-host.wires\bin\llambda-local-connector.exe" || exit /b 1
+call :copy_payload "%CONNECTOR_SOURCE%" || exit /b 1
 call :copy_payload "%GIZMOS_ROOT%\llambda-site.gizmo\llambda-micron.wires\bin\llambda-micron.exe" || exit /b 1
+
+set "CONNECTOR_VERSION="
+"%CONNECTOR_SOURCE%" version > "%WORK_ROOT%\connector-source-version.txt"
+if errorlevel 1 exit /b %ERRORLEVEL%
+set /p CONNECTOR_VERSION=<"%WORK_ROOT%\connector-source-version.txt"
+if not defined CONNECTOR_VERSION (
+  echo packaged connector did not report a version: %CONNECTOR_SOURCE% 1>&2
+  exit /b 1
+)
+set "PAYLOAD_VERSION="
+"%PAYLOAD_DIR%\llambda-local-connector.exe" version > "%WORK_ROOT%\connector-payload-version.txt"
+if errorlevel 1 exit /b %ERRORLEVEL%
+set /p PAYLOAD_VERSION=<"%WORK_ROOT%\connector-payload-version.txt"
+if not "%PAYLOAD_VERSION%"=="%CONNECTOR_VERSION%" (
+  echo packaged connector version mismatch: source=%CONNECTOR_VERSION% payload=%PAYLOAD_VERSION% 1>&2
+  exit /b 1
+)
+echo packaging connector version %CONNECTOR_VERSION%
 
 > "%PAYLOAD_DIR%\README.txt" (
   echo llambda connector
@@ -112,9 +131,9 @@ for %%D in (dist-newstyle projects notes forks .wires-verification .gremlins-eva
 )
 echo package contents contract satisfied
 
-rem Version bump required so MSIX replaces the previous package (and Windows
-rem icon cache picks up new Assets logos rather than keeping the old mark).
-"%WINDOWS_POWERSHELL%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%write-appx-manifest.ps1" -PayloadDir "%PAYLOAD_DIR%" -Version "0.2.10.0" -LogoSourceDir "C:\GIZMOS"
+rem The manifest version comes from the executable copied above. This prevents
+rem an updated MSIX identity from wrapping an older connector binary.
+"%WINDOWS_POWERSHELL%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%write-appx-manifest.ps1" -PayloadDir "%PAYLOAD_DIR%" -Version "%CONNECTOR_VERSION%" -LogoSourceDir "C:\GIZMOS"
 if errorlevel 1 exit /b %ERRORLEVEL%
 
 if exist "%MSIX_OUT%" del /f /q "%MSIX_OUT%"
@@ -141,7 +160,7 @@ if not exist "%OUTPUT_DIR%\llambda-local-connector.msix.manifest.json" goto miss
 if not exist "%OUTPUT_DIR%\llambda-local-connector-install.ps1" goto missing_web_output
 if not exist "%OUTPUT_DIR%\llambda-local-connector-setup.cmd" goto missing_web_output
 
-echo packaged signed connector MSIX (atlas token broker 0.2.10.0)
+echo packaged signed connector MSIX (llambda connector %CONNECTOR_VERSION%)
 exit /b 0
 
 :copy_payload
