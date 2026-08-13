@@ -2,6 +2,8 @@ module Wires where
 
 import Data.List
 import Folders.Routes
+import System.Directory
+import System.FilePath
 import Wires.Build
 import Wires.Cast
 import Wires.Convert
@@ -90,8 +92,8 @@ go :: String -> [String] -> IO String
 go "--list" [] = pure (show ["--list", "--check", "--object-check", "--shielding-contract", "--shielding-scan", "--generate-buttons", "--advance-cog", "--advance-gofur-wires", "--record-save", "--save-versions"])
 go "--list" _ = pure "--list expects no arguments"
 go "--make" _ = pure "wires make placeholder"
-go "--check" [root] = formatCheckResult <$> runCheck root
-go "--check" [root, _pkg] = formatCheckResult <$> runCheck root
+go "--check" [root] = checkWithShielding root
+go "--check" [root, _pkg] = checkWithShielding root
 go "--check" _ = pure "usage: wires.exe --check <wires-root> [<package-relative-path>]"
 go "--object-check" [root] = objectCheckWithCogGate root
 go "--object-check" [root, _pkg] = objectCheckWithCogGate root
@@ -204,6 +206,25 @@ go "remove-top-level" _ = pure "usage: wires remove-top-level <wires-root> <top-
 go "--remove-top-level" [root, top] = Unregister.removeTopLevelProject root top
 go "--remove-top-level" _ = pure "usage: wires.exe --remove-top-level <wires-root> <top-level-name>"
 go option _ = pure ("unknown wires option: " ++ option)
+
+checkWithShielding :: FilePath -> IO String
+checkWithShielding root = do
+  collectionRoot <- collectionRootForWiresRoot root
+  _ <- checkShieldingScan collectionRoot
+  formatCheckResult <$> runCheck root
+
+collectionRootForWiresRoot :: FilePath -> IO FilePath
+collectionRootForWiresRoot root = do
+  absoluteRoot <- makeAbsolute root
+  findCollectionRoot absoluteRoot
+
+findCollectionRoot :: FilePath -> IO FilePath
+findCollectionRoot path = do
+  machine <- doesDirectoryExist (path </> "machine.gizmo")
+  let parent = takeDirectory path
+  if machine || parent == path
+    then pure path
+    else findCollectionRoot parent
 
 shieldingContractCheck :: Either String ()
 shieldingContractCheck =
