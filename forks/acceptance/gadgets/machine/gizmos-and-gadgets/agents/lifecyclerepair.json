@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T14:26:06Z",
+  "agent": "lifecyclerepair",
+  "epoch": 37,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "gizmos-and-gadgets",
+  "gizmo": "machine",
+  "required_commit": "beb1fba584fd4880475f2130b3855942ca37a315",
+  "status": "accepted"
+}
