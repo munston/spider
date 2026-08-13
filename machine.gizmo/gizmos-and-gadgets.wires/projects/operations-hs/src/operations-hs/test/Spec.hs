@@ -9,6 +9,7 @@ import qualified Accelerator
 import qualified Accelerator.DexterPlan as DexterPlan
 import qualified Accelerator.Runtime as AcceleratorRuntime
 import Data.List
+import qualified OperationsHost
 import qualified OperationsHost.QueueSupervisor as QueueSupervisor
 import qualified OperationsHost.Parallel as Parallel
 import qualified OperationsHost.ScratchpadPath as Scratchpad
@@ -18,6 +19,7 @@ import System.Exit
 import System.FilePath
 import System.IO
 import System.Process
+import System.Timeout
 
 data Sandbox = Sandbox
   { sbBase :: FilePath,
@@ -41,6 +43,8 @@ main = do
       scenario "github connector: remote-set, push, pull across bare origin" githubConnector
       scenario "scratchpad opened on a stale lane starts from the accepted line" scratchpadStaleLane
       scenario "preserved replay keeps its bytes and stays appliable" scratchpadReplayBytes
+      scenario "clean stale scratchpad aligns without regressive replay" scratchpadCleanAncestor
+      scenario "git patch diagnostics cannot deadlock pipe handling" gitApplyPipeDrain
       scenario "queue supervisor promotes ordered scratchpads" queueSupervisorPromotion
       scenario "accepted foundation unblocks replay" acceleratorFoundation
       scenario "runtime plan preserves distinct queue positions" acceleratorRuntimePositions
@@ -532,6 +536,36 @@ scratchpadReplayBytes = withSandbox "scratchpad-replay-bytes" [] $ \sb -> do
       length content `seq` pure (map fromEnum content)
   assertEqual "preserved replay carries no carriage returns" "0" (show (length (filter (== 13) bytes)))
   assertEqual "preserved replay is not empty" "True" (show (not (null bytes)))
+
+scratchpadCleanAncestor :: IO ()
+scratchpadCleanAncestor = withSandbox "scratchpad-clean-ancestor" [] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  oldHead <- git (scratchpadIn sb "ed") ["rev-parse", "HEAD"]
+  commitLane sb "ed" [("advance accepted target", [("accepted/new.txt", "new\n")])]
+  ops_ sb ["forks", "amalgamate-all", "--gadget", "sbx", "core", "--agents", "ed", "--verify-command", "git diff --check", "--apply"]
+  target <- rev sb "origin/gadget-agents/sbx/core/ed"
+  git_ (scratchpadIn sb "ed") ["checkout", "-q", "--detach", "-f", oldHead]
+  renewed <- ops sb ["forks", "scratchpad-renew", "sbx", "core", "ed"]
+  assertContains "clean ancestor takes direct alignment path" "clean accepted ancestor aligned directly" (stdoutOf renewed)
+  actual <- git (scratchpadIn sb "ed") ["rev-parse", "HEAD"]
+  assertEqual "clean stale scratchpad reaches accepted target" target actual
+
+gitApplyPipeDrain :: IO ()
+gitApplyPipeDrain = withSandbox "git-apply-pipes" [] $ \sb -> do
+  let missingPatch number =
+        unlines
+          [ "diff --git a/missing-" ++ show number ++ ".txt b/missing-" ++ show number ++ ".txt",
+            "deleted file mode 100644",
+            "index 7898192..0000000",
+            "--- a/missing-" ++ show number ++ ".txt",
+            "+++ /dev/null",
+            "@@ -1 +0,0 @@",
+            "-content"
+          ]
+      noisyPatch = concatMap missingPatch [1 .. 4000 :: Int]
+  completed <- timeout (10 * 1000000) (OperationsHost.gitApplyWith ["apply", "--check", "--binary", "-"] (sbClone sb) noisyPatch)
+  assertEqual "git apply returns instead of deadlocking on full diagnostics pipes" "Just False" (show completed)
 
 queueSupervisorPromotion :: IO ()
 queueSupervisorPromotion = withSandbox "queue-supervisor" [] $ \sb -> do

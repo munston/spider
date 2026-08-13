@@ -1120,6 +1120,28 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
   unless present (fail ("no scratchpad open for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agent ++ ": " ++ path))
   git_ root ["fetch", "-q", "--prune", "origin"]
   targetCommit <- commitOf root laneRef
+  cleanAncestor <- scratchpadIsCleanAncestor path targetCommit
+  if cleanAncestor
+    then do
+      git_ path ["checkout", "-q", "--detach", "-f", targetCommit]
+      recordScratchpadBase root gizmo gadget agent targetCommit
+      RW.putStrLn "scratchpad-renew: clean accepted ancestor aligned directly; no replay reconstruction required"
+    else renewScratchpadReplay root path gizmo gadget agent targetCommit
+
+-- | A clean scratchpad whose HEAD is already contained by the accepted target
+-- has no novel content to replay. This includes a stale checkout whose recorded
+-- base has moved ahead of HEAD: treating the reverse historical gap as agent
+-- work manufactures a large regressive patch and can make an unrelated landing
+-- spend minutes proving content that is already accepted.
+scratchpadIsCleanAncestor :: FilePath -> String -> IO Bool
+scratchpadIsCleanAncestor path targetCommit = do
+  status <- git path ["status", "--porcelain=v1", "--untracked-files=all"]
+  headCommit <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
+  contained <- gitMaybe path ["merge-base", "--is-ancestor", headCommit, targetCommit]
+  pure (null (trimWhitespace status) && isJust contained)
+
+renewScratchpadReplay :: FilePath -> FilePath -> String -> String -> String -> String -> IO ()
+renewScratchpadReplay root path gizmo gadget agent targetCommit = do
   -- The replay is everything the scratchpad holds beyond the point at which it
   -- last agreed with the accepted line.
   recorded <- readScratchpadBase root gizmo gadget agent
@@ -2319,12 +2341,23 @@ gitApplyWith arguments root patch = do
   (mIn, mOut, mErr, ph) <- Cmd.createProcess cp
   case (mIn, mOut, mErr) of
     (Just hin, Just hout, Just herr) -> do
-      RW.prepareHandle hin
-      RW.hPutStrText hin patch
-      RW.hClose hin
-      out <- RW.hGetContentsStrict hout
-      err <- RW.hGetContentsStrict herr
+      -- Drain both output pipes while the patch is being written. Reading them
+      -- sequentially after stdin is closed deadlocks when git fills stderr and
+      -- stops consuming a large patch: the parent is blocked writing stdin and
+      -- git is blocked waiting for the parent to read diagnostics.
+      outResult <- newEmptyMVar
+      errResult <- newEmptyMVar
+      _ <- forkIO (try (RW.hGetContentsStrict hout) >>= putMVar outResult)
+      _ <- forkIO (try (RW.hGetContentsStrict herr) >>= putMVar errResult)
+      writeResult <-
+        (try (RW.prepareHandle hin >> RW.hPutStrText hin patch) :: IO (Either SomeException ()))
+          `finally` RW.hClose hin
       code <- Cmd.waitForProcess ph
+      out <- takeMVar outResult :: IO (Either SomeException String)
+      err <- takeMVar errResult :: IO (Either SomeException String)
+      either throwIO pure writeResult
+      either throwIO pure out
+      either throwIO pure err
       pure (code == ExitSuccess)
     _ -> do
       code <- Cmd.waitForProcess ph
