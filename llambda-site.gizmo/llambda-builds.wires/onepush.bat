@@ -1,8 +1,8 @@
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 set "ROOT=%~dp0."
-set "RUNTIME_EXE=C:\GIZMOS\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\bin\gizmo-runtime.exe"
-set "GADGETS_FILE=C:\GIZMOS\llambda.gizmos\llambda-site.gizmo\llambda-site.gadgets"
+set "RUNTIME_EXE=%ROOT%\..\..\machine.gizmo\gizmos-and-gadgets.wires\bin\gizmo-runtime.exe"
+set "GADGETS_FILE=%ROOT%\..\llambda-site.gadgets"
 set "GADGET_NAME=llambda-builds"
 
 set "INSTALL_ONLY=0"
@@ -30,6 +30,10 @@ echo allowed options are --install-only and --buttons ^<path^>
 exit /b 1
 
 :args_done
+rem Refresh validates existing aggregates as well as creating missing ones.
+"%RUNTIME_EXE%" refresh-gadget-lifecycle "%GADGETS_FILE%" "%GADGET_NAME%"
+if errorlevel 1 exit /b !ERRORLEVEL!
+
 if "%BUTTONS_EXE%"=="" (
   set "RESOLVE_FILE=%TEMP%\gizmo-buttons-%RANDOM%.txt"
   "%RUNTIME_EXE%" resolve-program-path "%GADGETS_FILE%" "%GADGET_NAME%" buttons > "!RESOLVE_FILE!"
