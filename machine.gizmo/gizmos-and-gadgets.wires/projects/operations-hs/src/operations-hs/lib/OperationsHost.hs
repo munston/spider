@@ -1612,6 +1612,8 @@ promoteOutstandingIntegrations root = do
     if null absent
       then realignIntegration root ref gizmo gadget
       else promoteIntegrationDelta root ref gizmo gadget absent
+    git_ root ["fetch", "-q", "--prune", "origin"]
+  bridgeEquivalentLaneHistories root
 
 integrationIdentity :: String -> Maybe (String, String, String)
 integrationIdentity ref =
@@ -1641,6 +1643,9 @@ promoteIntegrationDelta root ref gizmo gadget absent = do
   let finish = removeWorktree root w
   (do
       forM_ absent $ \commit -> git_ w ["cherry-pick", commit]
+      -- Keep the accepted lineage without letting its older tree win.  The
+      -- replayed patches supply content; this merge supplies ancestry.
+      git_ w ["merge", "-s", "ours", "--no-edit", ref]
       stampPromotion w gizmo gadget
       git_ w ["push", "-q", "origin", "HEAD:refs/heads/main"]
       git_ w
@@ -1659,6 +1664,30 @@ promoteIntegrationDelta root ref gizmo gadget absent = do
             ++ gadget
         )
     ) `finally` finish
+
+-- | Patch-equivalent lanes are already accepted in content but may retain old
+-- commit identities after a transplant.  Join that history with the promoted
+-- line using the current tree, so acceptance requirements remain meaningful
+-- and the lanes become genuinely exhausted rather than merely ignored.
+bridgeEquivalentLaneHistories :: FilePath -> IO ()
+bridgeEquivalentLaneHistories root = do
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadget-agents/"]
+  equivalent <- filterM equivalentDivergence refs
+  unless (null equivalent) $ do
+    w <- worktree root ("promotions" </> "quiesce-equivalent-lanes") mainRef
+    let finish = removeWorktree root w
+    (do
+        forM_ equivalent $ \ref -> git_ w ["merge", "-s", "ours", "--no-edit", ref]
+        git_ w ["push", "-q", "origin", "HEAD:refs/heads/main"]
+        RW.putStrLn ("queue-quiesce: joined " ++ show (length equivalent) ++ " patch-equivalent lane histories")
+      ) `finally` finish
+    git_ root ["fetch", "-q", "--prune", "origin"]
+  where
+    equivalentDivergence ref = do
+      ancestor <- isJust <$> gitMaybe root ["merge-base", "--is-ancestor", ref, mainRef]
+      absent <- absentPatchCommits root ref
+      pure (not ancestor && null absent)
 
 unsubmittedScratchpads :: FilePath -> IO [FilePath]
 unsubmittedScratchpads root = do
