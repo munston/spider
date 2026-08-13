@@ -510,7 +510,7 @@ generateGarrageButtonsFor workspaceRoot selection toolsBin = do
         if current then return () else removeStageSkips buttonsDir "build"
         GButtons.writeButton buttonsDir "build-00-cabal-build.button" endpoint ["--build", rootArg, packageRelative]
         GButtons.writeButtons sequencePath ["build-00-cabal-build.button"]
-        return (normalise (makeRelative buildDirRoot sequencePath))
+        return (normalise (RW.relativePathFrom buildDirRoot sequencePath))
       GButtons.writeButtons (buildDirRoot </> "build.buttons") buildSequences
       return (stageLine "garrage" [("gen-buttons", "build"), ("n", show (length packagePaths))])
 
@@ -521,8 +521,8 @@ toolExe name =
 toolEndpoint :: FilePath -> FilePath -> Maybe FilePath -> String -> FilePath
 toolEndpoint buttonsDir root toolsBin name =
   case toolsBin of
-    Nothing -> normalise (makeRelative buttonsDir (root </> "bin" </> toolExe name))
-    Just binDir -> normalise (makeRelative buttonsDir (binDir </> toolExe name))
+    Nothing -> normalise (RW.relativePathFrom buttonsDir (root </> "bin" </> toolExe name))
+    Just binDir -> normalise (RW.relativePathFrom buttonsDir (binDir </> toolExe name))
 
 toolRootArg :: FilePath -> Maybe FilePath -> FilePath
 toolRootArg _ _ = "{{wires-root}}"

@@ -798,7 +798,7 @@ generateWireButtonsFor selection root = do
   cleanupInactivePhaseButtons absoluteRoot (map packageRelativePath packages) "test"
   _ <- mapM (writeProjectMakeButtons absoluteRoot) packages
   projectSequences <- mapM (writeProjectTestButtons absoluteRoot) packages
-  writeGeneratedFile testButtons (unlines (map (normalise . makeRelative testButtonsDir) projectSequences))
+  writeGeneratedFile testButtons (unlines (map (normalise . RW.relativePathFrom testButtonsDir) projectSequences))
   return ("generated wires test buttons\npackages: " ++ show (length packages))
 
 hasWiresOrGarrageDescriptor :: WiresPackageLocation -> IO Bool
@@ -817,7 +817,7 @@ writeProjectTestButtons root package = do
   let buttonsDir = packageDir package </> ".buttons"
       sequencePath = buttonsDir </> "test.buttons"
       wiresExe = root </> "bin" </> toolExe "wires"
-      endpoint = normalise (makeRelative buttonsDir wiresExe)
+      endpoint = normalise (RW.relativePathFrom buttonsDir wiresExe)
       targetArgument option = [option, ButtonRecord.wiresRootAnchor, packageRelativePath package]
       writeButton fileName option =
         writeGeneratedFile (buttonsDir </> fileName) (renderGeneratedButton endpoint (targetArgument option))
@@ -944,7 +944,7 @@ writeProjectMakeButtons root package = do
   let buttonsDir = packageDir package </> ".buttons"
       sequencePath = buttonsDir </> "make.buttons"
       wiresExe = root </> "bin" </> toolExe "wires"
-      endpoint = normalise (makeRelative buttonsDir wiresExe)
+      endpoint = normalise (RW.relativePathFrom buttonsDir wiresExe)
       targetArgument option = [option, ButtonRecord.wiresRootAnchor, packageRelativePath package]
   createDirectoryIfMissing True buttonsDir
   cleanupStaleMakeArtifacts buttonsDir (currentButtonPlanFiles plan)
@@ -967,7 +967,7 @@ writeProjectButtons root fileName option package = do
   let buttonsDir = packageDir package </> ".buttons"
       sequencePath = buttonsDir </> fileName
       wiresExe = root </> "bin" </> toolExe "wires"
-      endpoint = normalise (makeRelative buttonsDir wiresExe)
+      endpoint = normalise (RW.relativePathFrom buttonsDir wiresExe)
       arguments = [option, ButtonRecord.wiresRootAnchor, packageRelativePath package]
   createDirectoryIfMissing True buttonsDir
   writeGeneratedFile sequencePath (renderGeneratedButton endpoint arguments)
@@ -1004,7 +1004,7 @@ cleanupStalePhaseArtifacts buttonsDir phase keep = do
 
 renderProjectButtonsCleanBat :: FilePath -> FilePath -> FilePath -> String
 renderProjectButtonsCleanBat root buttonsDir sequencePath =
-  let buttonsExe = normalise (makeRelative buttonsDir (root </> "bin" </> toolExe "buttons"))
+  let buttonsExe = normalise (RW.relativePathFrom buttonsDir (root </> "bin" </> toolExe "buttons"))
       sequenceFile = takeFileName sequencePath
   in unlines
        [ "@echo off"
@@ -1019,7 +1019,7 @@ toolExe name =
 
 renderRootPhaseButtons :: FilePath -> [ProjectButtonPaths] -> (ProjectButtonPaths -> Maybe FilePath) -> String
 renderRootPhaseButtons phaseDir projects selectPath =
-  unlines (map (normalise . makeRelative phaseDir) (mapMaybe selectPath projects))
+  unlines (map (normalise . RW.relativePathFrom phaseDir) (mapMaybe selectPath projects))
 
 renderRootPhaseBat :: String -> FilePath -> String
 renderRootPhaseBat phase sequencePath =

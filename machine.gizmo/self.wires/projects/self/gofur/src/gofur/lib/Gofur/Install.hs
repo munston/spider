@@ -274,7 +274,7 @@ generateGofurButtonsFor selection root toolsBin = do
         Buttons.writeButtons sequencePath entries
       else do
         Buttons.writeButtons sequencePath []
-    return (normalise (makeRelative installDir sequencePath))
+    return (normalise (RW.relativePathFrom installDir sequencePath))
   Buttons.writeButtons (installDir </> "install.buttons") sequences
   return (stageLine "gofur" [("gen-buttons", "install"), ("n", show (length packagePaths))])
 
@@ -285,8 +285,8 @@ toolExe name =
 toolEndpoint :: FilePath -> FilePath -> Maybe FilePath -> String -> FilePath
 toolEndpoint buttonsDir root toolsBin name =
   case toolsBin of
-    Nothing -> normalise (makeRelative buttonsDir (root </> "bin" </> toolExe name))
-    Just binDir -> normalise (makeRelative buttonsDir (binDir </> toolExe name))
+    Nothing -> normalise (RW.relativePathFrom buttonsDir (root </> "bin" </> toolExe name))
+    Just binDir -> normalise (RW.relativePathFrom buttonsDir (binDir </> toolExe name))
 
 toolRootArg :: FilePath -> Maybe FilePath -> FilePath
 toolRootArg _ _ = "{{wires-root}}"

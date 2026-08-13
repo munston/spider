@@ -148,6 +148,33 @@ renderFileText ft = applyNewline (fileTextNewline ft) (fileTextBody ft)
 -- Handle policy (process pipes, temp handles)
 -- ---------------------------------------------------------------------------
 
+-- | Express a path relative to a directory, stepping up with @..@ when needed.
+--
+-- System.FilePath.makeRelative returns the target unchanged when it does not
+-- sit beneath the base, and never emits a parent step. Generated files in this
+-- collection routinely reference siblings, so makeRelative silently hands
+-- back an absolute path and pins the generated file to the writing machine.
+-- Different drives have no relative expression; returning the target lets the
+-- caller reject that case with 'isAbsolute'.
+relativePathFrom :: FilePath -> FilePath -> FilePath
+relativePathFrom base target =
+  case dropCommonPrefix (splitDirectories (normalise base)) (splitDirectories (normalise target)) of
+    Nothing -> target
+    Just ([], []) -> "."
+    Just (baseRest, targetRest) -> joinPath (replicate (length baseRest) ".." ++ targetRest)
+
+dropCommonPrefix :: [FilePath] -> [FilePath] -> Maybe ([FilePath], [FilePath])
+dropCommonPrefix [] ys = Just ([], ys)
+dropCommonPrefix xs [] = Just (xs, [])
+dropCommonPrefix xs@(x : xt) ys@(y : yt)
+  | map toLower x == map toLower y = dropCommonPrefix xt yt
+  | isDriveSegment x || isDriveSegment y = Nothing
+  | otherwise = Just (xs, ys)
+
+isDriveSegment :: FilePath -> Bool
+isDriveSegment (_ : ':' : _) = True
+isDriveSegment _ = False
+
 -- | UTF-8//ROUNDTRIP encoding used for every text handle in the collection.
 utf8RoundtripEncoding :: IO IO.TextEncoding
 utf8RoundtripEncoding = IO.mkTextEncoding "UTF-8//ROUNDTRIP"
