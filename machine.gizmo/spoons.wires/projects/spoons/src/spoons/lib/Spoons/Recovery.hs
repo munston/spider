@@ -1,6 +1,7 @@
 module Spoons.Recovery where
 
 import qualified Accelerator
+import Control.Exception
 import Control.Monad
 import Data.List
 import qualified OperationsHost

@@ -60,9 +60,12 @@ replaceDirectoryFromFiles destination sources = do
         copyFile source (incoming </> name)
       destinationExists <- doesDirectoryExist destination
       when destinationExists (renameDirectory destination previous)
-      renameDirectory incoming destination `onException` do
-        backupExists <- doesDirectoryExist previous
-        when backupExists (renameDirectory previous destination)
+      onException
+        (renameDirectory incoming destination)
+        (do
+            backupExists <- doesDirectoryExist previous
+            when backupExists (renameDirectory previous destination)
+        )
       safeRemoveDirectory previous
     ) `onException` cleanupIncoming
 
