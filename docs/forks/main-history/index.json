@@ -1031,6 +1031,12 @@
       "gadget": "self",
       "gizmo": "machine",
       "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:04:59Z",
+      "gadget": "spock",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
     }
   ],
   "format": "LS_MAIN_HISTORY_INDEX_V1"
