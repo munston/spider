@@ -8,6 +8,7 @@ import Control.Monad
 import qualified Accelerator
 import Data.List
 import qualified OperationsHost.QueueSupervisor as QueueSupervisor
+import qualified OperationsHost.Parallel as Parallel
 import qualified OperationsHost.ScratchpadPath as Scratchpad
 import Data.Time.Clock.POSIX
 import System.Directory
@@ -40,6 +41,7 @@ main = do
       scenario "preserved replay keeps its bytes and stays appliable" scratchpadReplayBytes
       scenario "queue supervisor promotes ordered scratchpads" queueSupervisorPromotion
       scenario "accepted foundation unblocks replay" acceleratorFoundation
+      scenario "unrelated accelerator workflow cannot block a submission" acceleratorMembershipIsolation
       scenario "queue job survives failed submission" queueJobSurvivesFailure
       scenario "worktree inspection preserves the staged index" driftInspectionPreservesIndex
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
@@ -566,6 +568,26 @@ acceleratorFoundation = do
       assertEqual "accepted foundation unblocks replay" "[]" (show (Accelerator.queuePredecessorBlockers after "edd"))
       assertEqual "generated queue positions are coherent" "[]" (show (Accelerator.queuePlanIssues before))
     _ -> fail "accelerator queue fixture did not create slot one"
+
+acceleratorMembershipIsolation :: IO ()
+acceleratorMembershipIsolation = do
+  let view participates =
+        Parallel.PlanView
+          { Parallel.planName = "old-workflow",
+            Parallel.planSlot = 1,
+            Parallel.planObjective = "another team's work",
+            Parallel.planOwnPaths = [],
+            Parallel.planAgentParticipates = participates,
+            Parallel.planQueuePosition = 0,
+            Parallel.planQueueAfter = ["ed"],
+            Parallel.planReplaySteps = [],
+            Parallel.planQueueBlockers = ["ed"],
+            Parallel.planQueueIssues = ["duplicate queue position 0: ed, edd"],
+            Parallel.planTrespasses = [],
+            Parallel.planCollisions = []
+          }
+  assertEqual "outsider is not governed by another workflow's replay queue" "[]" (show (Parallel.submissionBlockers [view False]))
+  assertEqual "participant still receives the workflow blocker" "False" (show (null (Parallel.submissionBlockers [view True])))
 
 queueJobSurvivesFailure :: IO ()
 queueJobSurvivesFailure = withSandbox "queue-job-failure" [] $ \sb -> do

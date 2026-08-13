@@ -41,6 +41,7 @@ data PlanView = PlanView
     planSlot :: Int,
     planObjective :: String,
     planOwnPaths :: [String],
+    planAgentParticipates :: Bool,
     planQueuePosition :: Int,
     planQueueAfter :: [String],
     planReplaySteps :: [String],
@@ -120,6 +121,7 @@ landingViews gizmo gadget agent touched = do
                           planSlot = Accelerator.slotIndex slot,
                           planObjective = Accelerator.slotObjective slot,
                           planOwnPaths = ownedBy slot agent,
+                          planAgentParticipates = isJust (lookup agent (Accelerator.slotAgents slot)),
                           planQueuePosition = maybe 0 Accelerator.cellQueuePosition (lookup agent (Accelerator.slotAgents slot)),
                           planQueueAfter = Accelerator.plannedPredecessors slot agent,
                           planReplaySteps = maybe [] Accelerator.cellReplaySteps (lookup agent (Accelerator.slotAgents slot)),
@@ -212,7 +214,12 @@ submissionBlockers views =
         | predecessor <- planQueueBlockers view
       ]
         ++ [planName view ++ " slot " ++ show (planSlot view) ++ ": " ++ issue | issue <- planQueueIssues view]
-      | view <- views
+      -- An active workflow still supplies ownership and collision diagnostics
+      -- for outsiders.  Its replay order governs only agents named by that
+      -- workflow.  Otherwise an unrelated lane can be blocked forever by an
+      -- old plan in which it has no cell and therefore no way to advance.
+      | view <- views,
+        planAgentParticipates view
     ]
 
 -- | Lines for the landing result, so the same warning reaches llambda.
