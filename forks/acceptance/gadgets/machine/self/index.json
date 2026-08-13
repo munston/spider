@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-08-13T12:05:00Z",
-  "current_epoch": 5,
+  "created_at": "2026-08-13T12:12:42Z",
+  "current_epoch": 6,
   "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
   "gadget": "self",
   "gizmo": "machine",
-  "required_commit": "0b9cf07286e5112410b86683ad21f10a4bd16599"
+  "required_commit": "e32593698b296534848fec38efe9c6d5e9087cd2"
 }
