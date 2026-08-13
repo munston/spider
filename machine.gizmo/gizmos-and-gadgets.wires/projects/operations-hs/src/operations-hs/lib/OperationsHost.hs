@@ -1668,8 +1668,8 @@ unsubmittedScratchpads root = do
     carriesWork path = do
       status <- git path ["status", "--porcelain=v1", "--untracked-files=all"]
       headCommit <- trimWhitespace <$> git path ["rev-parse", "HEAD"]
-      accepted <- gitMaybe path ["merge-base", "--is-ancestor", headCommit, mainRef]
-      pure (not (null (trimWhitespace status)) || isNothing accepted)
+      absent <- absentPatchCommits root headCommit
+      pure (not (null (trimWhitespace status)) || not (null absent))
 
 unpromotedAgentLanes :: FilePath -> IO [String]
 unpromotedAgentLanes root = do
