@@ -51,14 +51,14 @@ fillSlot spec slot step =
     { slotObjective = step,
       slotStatus = "open",
       slotAgents =
-        [ (name, seedCell spec (slotIndex slot) step name)
-          | (name, _) <- slotAgents slot
+        [ (name, seedCell spec (slotIndex slot) step name cell)
+          | (name, cell) <- slotAgents slot
         ]
     }
 
-seedCell :: LinearPlanSpec -> Int -> String -> String -> AgentCell
-seedCell spec oneBasedSlot step agent =
-  emptyCell
+seedCell :: LinearPlanSpec -> Int -> String -> String -> AgentCell -> AgentCell
+seedCell spec oneBasedSlot step agent cell =
+  cell
     { cellResponsibility = step,
       cellOwnedPaths = ownedPathsForAgent spec agent,
       cellPatchGoal = step,
