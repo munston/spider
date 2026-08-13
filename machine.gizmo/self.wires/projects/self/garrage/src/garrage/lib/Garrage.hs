@@ -536,10 +536,7 @@ toolRootArg _ _ = "{{wires-root}}"
 buildPackage :: FilePath -> FilePath -> IO String
 buildPackage root packageRelative = do
   let packageDir = root </> "projects" </> normalise packageRelative
-  absoluteRoot <- makeAbsolute root
-  projectRoot <- Verification.cabalProjectRootForPackage root packageRelative
   upToDate <- Verification.isStageCurrent root packageRelative "build.stamp"
-  cabalFile <- findPackageCabalFile packageDir
   if upToDate
     then
       return
@@ -551,33 +548,37 @@ buildPackage root packageRelative = do
             ]
         )
     else
-      case cabalFile of
-        Nothing -> error ("build failed for package: " ++ packageRelative ++ " (no .cabal file)")
-        Just cabalPath -> do
-          cabalText <- RW.readFileStrict cabalPath
-          let packageName = cabalPackageNameFromText cabalText (takeBaseName cabalPath)
-              packageTarget = cabalBuildTarget cabalText packageName
-          exitCode <-
-            runPackageBuild
-              absoluteRoot
-              projectRoot
-              [ "build",
-                packageTarget,
-                "--project-file=cabal.project"
-              ]
-          case exitCode of
-            ExitSuccess ->
-              Verification.recordStage root packageRelative "build.stamp"
-            _ ->
-              let cabalLog = normalise (projectRoot </> ".wires-cabal" </> "cabal-raw.log")
-               in error
-                    ( "build failed for package: "
-                        ++ packageRelative
-                        ++ " (target: "
-                        ++ packageTarget
-                        ++ "); see "
-                        ++ cabalLog
-                    )
+      do
+        absoluteRoot <- makeAbsolute root
+        projectRoot <- Verification.cabalProjectRootForPackage root packageRelative
+        cabalFile <- findPackageCabalFile packageDir
+        case cabalFile of
+          Nothing -> error ("build failed for package: " ++ packageRelative ++ " (no .cabal file)")
+          Just cabalPath -> do
+            cabalText <- RW.readFileStrict cabalPath
+            let packageName = cabalPackageNameFromText cabalText (takeBaseName cabalPath)
+                packageTarget = cabalBuildTarget cabalText packageName
+            exitCode <-
+              runPackageBuild
+                absoluteRoot
+                projectRoot
+                [ "build",
+                  packageTarget,
+                  "--project-file=cabal.project"
+                ]
+            case exitCode of
+              ExitSuccess ->
+                Verification.recordStage root packageRelative "build.stamp"
+              _ ->
+                let cabalLog = normalise (projectRoot </> ".wires-cabal" </> "cabal-raw.log")
+                 in error
+                      ( "build failed for package: "
+                          ++ packageRelative
+                          ++ " (target: "
+                          ++ packageTarget
+                          ++ "); see "
+                          ++ cabalLog
+                      )
 
 runPackageBuild :: FilePath -> FilePath -> [String] -> IO ExitCode
 runPackageBuild wiresRoot projectRoot cabalArgs = do

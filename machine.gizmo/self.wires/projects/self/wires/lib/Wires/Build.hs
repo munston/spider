@@ -423,16 +423,7 @@ computeProjectVerificationFingerprint root packageRelative = do
   return (show (hashText (concat packageChunks)))
 
 computeProjectStageFingerprint :: FilePath -> FilePath -> FilePath -> IO String
-computeProjectStageFingerprint root packageRelative stampName = do
-  package <- findWiresPackageLocation root packageRelative
-  absolutePkgRoot <- canonicalizePath (packageDir package)
-  packageFiles <- fmap sort (stagePackageFiles stampName package >>= mapM canonicalizePath)
-  packageChunks <- mapM (fingerprintChunk absolutePkgRoot) packageFiles
-  -- Junction closure joins the hash so a dependency change percolates to every
-  -- dependent's stamp. Garrage owns the one implementation; this twin must
-  -- agree with it or stamps written by one tool read stale to the other.
-  closureChunks <- GarrageVerification.junctionClosureChunks absolutePkgRoot
-  return (show (hashText (concat (packageChunks ++ closureChunks))))
+computeProjectStageFingerprint = GarrageVerification.computeProjectStageFingerprint
 
 isProjectVerificationCurrent :: FilePath -> FilePath -> IO Bool
 isProjectVerificationCurrent root packageRelative = do

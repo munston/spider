@@ -2,6 +2,7 @@ module Garrage.Verification where
 
 import Control.Monad
 import qualified Data.List as L
+import Data.Word
 import Folders.StageLine
 import System.Directory
 import System.FilePath
@@ -241,7 +242,7 @@ fingerprintChunk root path = do
   return (normalise (makeRelative root path) ++ "\n" ++ text ++ "\n")
 
 -- | Simple deterministic text hash (small FNV-like)
-hashText :: String -> Integer
+hashText :: String -> Word64
 hashText = foldl' hashStep 2166136261
 
 foldl' :: (a -> b -> a) -> a -> [b] -> a
@@ -249,8 +250,8 @@ foldl' = \f z xs -> case xs of
   [] -> z
   (y:ys) -> foldl' f (f z y) ys
 
-hashStep :: Integer -> Char -> Integer
-hashStep value char = ((value * 16777619) + toInteger (fromEnum char)) `mod` 1000000007
+hashStep :: Word64 -> Char -> Word64
+hashStep value char = value * 16777619 + fromIntegral (fromEnum char)
 
 -- | Very small utility: try common locations for a package relative path.
 findPackageDir :: FilePath -> FilePath -> IO FilePath
