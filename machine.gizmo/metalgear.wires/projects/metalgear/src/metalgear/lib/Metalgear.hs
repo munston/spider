@@ -5,6 +5,11 @@ import qualified Metalgear.Gearbox as Gearbox
 import Metalgear.Model
 import Metalgear.Scan
 import Spoons.Recovery
+  ( atomicRecoveryCog,
+    fallbackSurvivesMissingTargets,
+    runSporkFallback,
+    runSporkTarget
+  )
 import Spoons.Surface
 import System.Directory
 import System.FilePath
