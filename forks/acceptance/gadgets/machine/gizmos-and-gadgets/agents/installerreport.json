@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T14:53:07Z",
+  "agent": "installerreport",
+  "epoch": 38,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "gizmos-and-gadgets",
+  "gizmo": "machine",
+  "required_commit": "e78bd9e9d2be9b28554b48fe4b5aff07f3b067bb",
+  "status": "accepted"
+}
