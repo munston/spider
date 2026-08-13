@@ -48,3 +48,12 @@ test-suite gizmo-runtime-contract
     , gizmo-runtime
     , read-write-and-type
     , time
+
+test-suite bootstrap-deploy-contract
+  type:             exitcode-stdio-1.0
+  main-is:          BootstrapDeploySpec.hs
+  hs-source-dirs:   test
+  default-language: Haskell2010
+  build-depends:
+      base >=4.14 && <5
+    , gizmo-runtime
