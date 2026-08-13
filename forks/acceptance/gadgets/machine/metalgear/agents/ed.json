@@ -1,0 +1,10 @@
+{
+  "accepted_at": "",
+  "agent": "ed",
+  "epoch": 1,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "metalgear",
+  "gizmo": "machine",
+  "required_commit": "c389eb26e7be41e566e7dfd795993667df3ce158",
+  "status": "pending"
+}
