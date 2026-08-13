@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-08-13T17:15:39Z",
-  "current_epoch": 5,
+  "created_at": "2026-08-13T20:46:35Z",
+  "current_epoch": 6,
   "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
   "gadget": "metalgear",
   "gizmo": "machine",
-  "required_commit": "da52c42541cbd9ad4f6cb9a5dcfd4d3f1f38cb4d"
+  "required_commit": "5c30bd5be280faed55abf259117ee2d19b294f35"
 }
