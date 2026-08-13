@@ -31,7 +31,7 @@ renderStandalone sourceGizmo outputRoot successor = do
   authorityText <- readStrict authority
   manifestPath <- findManifest sourceGizmo
   manifestText <- readStrict manifestPath
-  let predecessor = manifestValue "target" manifestText
+  predecessor <- requireManifestValue "target" manifestText
   unless (separatedFrom predecessor authorityText) (fail "spock: fallback still depends on its paired target")
   let destination = outputRoot </> successor ++ ".gizmo"
       destinationAuthority = destination </> successor ++ ".gadgets"
@@ -76,11 +76,8 @@ standaloneAuthority name wires =
       "expose-bin " ++ name ++ " " ++ name ++ " path=" ++ takeFileName wires ++ "/bin"
     ]
 
-authorityStandalone :: String -> Bool
-authorityStandalone = separatedFrom ""
-
 separatedFrom :: FilePath -> String -> Bool
-separatedFrom target text = null target || all (not . pairedRow) (lines text)
+separatedFrom target text = not (null target) && all (not . pairedRow) (lines text)
   where
     targetName = takeBaseName (takeDirectory target)
     targetFile = takeFileName target
@@ -139,11 +136,13 @@ findManifest root = do
     [path] -> pure path
     _ -> fail "spock: expected exactly one Spork manifest"
 
-manifestValue :: String -> String -> String
-manifestValue key text =
+requireManifestValue :: String -> String -> IO String
+requireManifestValue key text =
   case [trim (drop (length key + 1) row) | row <- lines text, (key ++ ":") `isPrefixOf` trim row] of
-    value : _ -> value
-    [] -> ""
+    [value] | not (null value) -> pure value
+    [] -> fail ("spock: manifest is missing " ++ key)
+    [_] -> fail ("spock: manifest has an empty " ++ key)
+    _ -> fail ("spock: manifest repeats " ++ key)
 
 findExtension :: FilePath -> String -> IO [FilePath]
 findExtension root extension = do

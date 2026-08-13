@@ -56,6 +56,43 @@ cogRejectDrift = withScratch "spock-drift-" $ \root -> do
       Left _ -> "cog-spock-reject-drift: ok"
       Right _ -> "cog-spock-reject-drift: failed"
 
+cogRejectGoIsDrift :: IO String
+cogRejectGoIsDrift = withScratch "spock-go-is-drift-" $ \root -> do
+  let target = root </> "target.wires"
+      fallback = root </> "fallback.wires"
+  fixtureWithGoIs target "Sample.go" ["alpha"]
+  fixtureWithGoIs fallback "Different.go" ["alpha"]
+  result <- try (forgeSpork (SporkContract "unsafe-go-is" target fallback (root </> "out"))) :: IO (Either IOException SporkResult)
+  pure $
+    case result of
+      Left _ -> "cog-spock-reject-go-is-drift: ok"
+      Right _ -> "cog-spock-reject-go-is-drift: failed"
+
+cogRouteFormatting :: IO String
+cogRouteFormatting = withScratch "spock-route-format-" $ \root -> do
+  let target = root </> "target.wires"
+      fallback = root </> "fallback.wires"
+  fixture target ["alpha"]
+  fixture fallback ["alpha"]
+  let source = fallback </> "projects" </> "sample" </> "lib" </> "Sample.hs"
+  body <- readStrict source
+  writeFile source (replace "routeOption = \"alpha\"" "routeOption\n      =\n        \"alpha\"" body)
+  result <- try (forgeSpork (SporkContract "format-safe" target fallback (root </> "out"))) :: IO (Either IOException SporkResult)
+  pure (either (const "cog-spock-route-formatting: failed") (const "cog-spock-route-formatting: ok") result)
+
+cogRejectManifest :: IO String
+cogRejectManifest = withScratch "spock-manifest-" $ \root -> do
+  let source = root </> "original.gizmo"
+      authority = source </> "original.gadgets"
+      wires = source </> "original.wires"
+  fixture wires ["alpha"]
+  createDirectoryIfMissing True source
+  writeFile authority (junctionFixture wires)
+  forged <- forgeGizmoVerbatim (GizmoContract "first" source (root </> "paired"))
+  writeFile (resultManifest forged) "format: LS_SPOCK_SUCCESSOR_V1\nname: first\n"
+  result <- try (renderStandalone (resultFallbackGizmo forged) (root </> "next") "second") :: IO (Either IOException SporkResult)
+  pure (if either (const True) (const False) result then "cog-spock-reject-manifest: ok" else "cog-spock-reject-manifest: failed")
+
 junctionFixture :: FilePath -> String
 junctionFixture wires =
   unlines
@@ -67,12 +104,15 @@ junctionFixture wires =
     ]
 
 fixture :: FilePath -> [String] -> IO ()
-fixture wires routes = do
+fixture wires = fixtureWithGoIs wires "Sample.go"
+
+fixtureWithGoIs :: FilePath -> String -> [String] -> IO ()
+fixtureWithGoIs wires goIs routes = do
   let package = wires </> "projects" </> "sample"
       lib = package </> "lib"
   createDirectoryIfMissing True lib
   writeFile (wires </> "projects" </> "cabal.project") "packages:\n  sample\n"
-  writeFile (package </> "package.nut") "name: sample\ndepends:\nexposes:\n  Sample\ngo-is: Sample.go\n"
+  writeFile (package </> "package.nut") ("name: sample\ndepends:\nexposes:\n  Sample\ngo-is: " ++ goIs ++ "\n")
   writeFile (package </> "package.cog") "test-suite: sample-cog\ntype: exitcode-stdio-1.0\nmain-is: CogMain.hs\nsource-dirs:\n  cog\ndepends:\n  sample\n"
   writeFile (lib </> "Sample.hs") (moduleText routes)
 
@@ -103,3 +143,9 @@ moduleText routes =
   where
     prefix 0 = "  [ "
     prefix _ = "  , "
+
+replace :: String -> String -> String -> String
+replace old new source =
+  case findIndex (isPrefixOf old) (tails source) of
+    Nothing -> source
+    Just index -> take index source ++ new ++ drop (index + length old) source

@@ -2,6 +2,7 @@ module Spock where
 
 import Spock.Cog
 import Spock.Generate
+import qualified Spock.Gearbox as Gearbox
 import Spock.Model
 
 data VerifiedRoute = VerifiedRoute
@@ -17,10 +18,14 @@ data RouteOptout = RouteOptout
 
 verifiedRoutes :: [VerifiedRoute]
 verifiedRoutes =
-  [ VerifiedRoute { routeOption = "--list", routeArgs = [], routePrecog = "\\s -> all (`isInfixOf` s) [\"forge\",\"verbatim\",\"verbatim-gizmo\",\"standalone\",\"cog-spock-forge\",\"cog-spock-standalone\",\"cog-spock-reject-drift\"]" },
+  [ VerifiedRoute { routeOption = "--list", routeArgs = [], routePrecog = "\\s -> all (`isInfixOf` s) [\"forge\",\"verbatim\",\"verbatim-gizmo\",\"standalone\",\"cog-spock-forge\",\"cog-spock-standalone\",\"cog-spock-reject-drift\",\"cog-spock-reject-go-is-drift\",\"cog-spock-route-formatting\",\"cog-spock-reject-manifest\",\"cog-spock-gearbox\"]" },
     VerifiedRoute { routeOption = "cog-spock-forge", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-forge: ok\"" },
     VerifiedRoute { routeOption = "cog-spock-standalone", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-standalone: ok\"" },
-    VerifiedRoute { routeOption = "cog-spock-reject-drift", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-reject-drift: ok\"" }
+    VerifiedRoute { routeOption = "cog-spock-reject-drift", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-reject-drift: ok\"" },
+    VerifiedRoute { routeOption = "cog-spock-reject-go-is-drift", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-reject-go-is-drift: ok\"" },
+    VerifiedRoute { routeOption = "cog-spock-route-formatting", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-route-formatting: ok\"" },
+    VerifiedRoute { routeOption = "cog-spock-reject-manifest", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-reject-manifest: ok\"" },
+    VerifiedRoute { routeOption = "cog-spock-gearbox", routeArgs = [], routePrecog = "\\s -> all (`isInfixOf` s) [\"spock-gearbox: ok\",\"gear-count: 4\",\"mock-detected: ok\"]" }
   ]
 
 routeOptouts :: [RouteOptout]
@@ -32,7 +37,7 @@ routeOptouts =
   ]
 
 go :: String -> [String] -> IO String
-go "--list" [] = pure (show ["forge", "verbatim", "verbatim-gizmo", "standalone", "cog-spock-forge", "cog-spock-standalone", "cog-spock-reject-drift"])
+go "--list" [] = pure (show ["forge", "verbatim", "verbatim-gizmo", "standalone", "cog-spock-forge", "cog-spock-standalone", "cog-spock-reject-drift", "cog-spock-reject-go-is-drift", "cog-spock-route-formatting", "cog-spock-reject-manifest", "cog-spock-gearbox"])
 go "forge" [target, fallback, output, name] = renderResult <$> forgeSpork (SporkContract name target fallback output)
 go "verbatim" [target, output, name] = renderResult <$> forgeSpork (verbatimFallback name target output)
 go "verbatim-gizmo" [target, output, name] = renderResult <$> forgeGizmoVerbatim (GizmoContract name target output)
@@ -40,7 +45,11 @@ go "standalone" [source, output, name] = renderResult <$> renderStandalone sourc
 go "cog-spock-forge" [] = cogForge
 go "cog-spock-standalone" [] = cogStandalone
 go "cog-spock-reject-drift" [] = cogRejectDrift
-go option _ = pure ("usage error: " ++ option)
+go "cog-spock-reject-go-is-drift" [] = cogRejectGoIsDrift
+go "cog-spock-route-formatting" [] = cogRouteFormatting
+go "cog-spock-reject-manifest" [] = cogRejectManifest
+go "cog-spock-gearbox" [] = pure Gearbox.report
+go option _ = fail ("usage error: " ++ option)
 
 renderResult :: SporkResult -> String
 renderResult result =
