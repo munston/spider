@@ -1,0 +1,9 @@
+{
+  "format": "LS_FORK_JSON_PATCH_V1",
+  "agent": "ed",
+  "title": "descriptor add read-write-and-type",
+  "semantic": "LS_DESCRIPTOR_EDIT_V1",
+  "files": [
+    {"op": "upsert", "path": "machine.gizmo\\spock.wires\\projects\\spock\\src\\spock\\package.cog", "content": "test-suite: spock-cog\ntype: exitcode-stdio-1.0\nmain-is: CogMain.hs\nsource-dirs:\n  cog\ndepends:\n  read-write-and-type\n  spock\n"}
+  ]
+}

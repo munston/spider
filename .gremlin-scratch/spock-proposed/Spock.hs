@@ -1,0 +1,51 @@
+module Spock where
+
+import Spock.Cog
+import Spock.Generate
+import Spock.Model
+
+data VerifiedRoute = VerifiedRoute
+  { routeOption :: String,
+    routeArgs :: [String],
+    routePrecog :: String
+  }
+
+data RouteOptout = RouteOptout
+  { routeOptoutOption :: String,
+    routeOptoutReason :: String
+  }
+
+verifiedRoutes :: [VerifiedRoute]
+verifiedRoutes =
+  [ VerifiedRoute { routeOption = "--list", routeArgs = [], routePrecog = "\\s -> all (`isInfixOf` s) [\"forge\",\"verbatim\",\"standalone\",\"cog-spock-forge\",\"cog-spock-standalone\",\"cog-spock-reject-drift\"]" },
+    VerifiedRoute { routeOption = "cog-spock-forge", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-forge: ok\"" },
+    VerifiedRoute { routeOption = "cog-spock-standalone", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-standalone: ok\"" },
+    VerifiedRoute { routeOption = "cog-spock-reject-drift", routeArgs = [], routePrecog = "\\s -> s == \"cog-spock-reject-drift: ok\"" }
+  ]
+
+routeOptouts :: [RouteOptout]
+routeOptouts =
+  [ RouteOptout { routeOptoutOption = "forge", routeOptoutReason = "creates a separate fallback gizmo after go-is cog parity validation" },
+    RouteOptout { routeOptoutOption = "verbatim", routeOptoutReason = "uses any target wires root itself as the initial fallback source" },
+    RouteOptout { routeOptoutOption = "standalone", routeOptoutReason = "renders an isolated fallback gizmo as the next standalone replacement" }
+  ]
+
+go :: String -> [String] -> IO String
+go "--list" [] = pure (show ["forge", "verbatim", "standalone", "cog-spock-forge", "cog-spock-standalone", "cog-spock-reject-drift"])
+go "forge" [target, fallback, output, name] = renderResult <$> forgeSpork (SporkContract name target fallback output)
+go "verbatim" [target, output, name] = renderResult <$> forgeSpork (verbatimFallback name target output)
+go "standalone" [source, output, name] = renderResult <$> renderStandalone source output name
+go "cog-spock-forge" [] = cogForge
+go "cog-spock-standalone" [] = cogStandalone
+go "cog-spock-reject-drift" [] = cogRejectDrift
+go option _ = pure ("usage error: " ++ option)
+
+renderResult :: SporkResult -> String
+renderResult result =
+  unlines
+    [ "spock: ok",
+      "name: " ++ resultName result,
+      "fallback-gizmo: " ++ resultFallbackGizmo result,
+      "authority: " ++ resultAuthority result,
+      "manifest: " ++ resultManifest result
+    ]

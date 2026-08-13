@@ -1,0 +1,12 @@
+{
+  "format": "LS_FORK_JSON_PATCH_V1",
+  "agent": "ed",
+  "title": "create package spock",
+  "semantic": "LS_PACKAGE_CREATION_V1",
+  "files": [
+    {"op": "upsert", "path": ".gremlin-scratch\\spock.wires\\projects\\wire.project", "content": "packages:\n  spock\\src\\spock\n"},
+    {"op": "upsert", "path": ".gremlin-scratch\\spock.wires\\projects\\spock\\src\\spock\\package.nut", "content": "name: spock\ndepends:\nexposes:\n  Spock\ngo-is: Spock.go\n"},
+    {"op": "upsert", "path": ".gremlin-scratch\\spock.wires\\projects\\spock\\src\\spock\\package.cog", "content": "test-suite: spock-cog\ntype: exitcode-stdio-1.0\nmain-is: CogMain.hs\nsource-dirs:\n  cog\ndepends:\n  spock\n"},
+    {"op": "upsert", "path": ".gremlin-scratch\\spock.wires\\projects\\spock\\src\\spock\\lib\\Spock.hs", "content": "module Spock where\n\ndata VerifiedRoute = VerifiedRoute\n  { routeOption :: String,\n    routeArgs :: [String],\n    routePrecog :: String\n  }\n\ndata RouteOptout = RouteOptout\n  { routeOptoutOption :: String,\n    routeOptoutReason :: String\n  }\n\ngo :: String -> [String] -> IO String\ngo option _ = pure option\n\nverifiedRoutes :: [VerifiedRoute]\nverifiedRoutes = []\n\nrouteOptouts :: [RouteOptout]\nrouteOptouts = []\n"}
+  ]
+}

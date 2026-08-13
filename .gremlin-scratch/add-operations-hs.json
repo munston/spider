@@ -1,0 +1,9 @@
+{
+  "format": "LS_FORK_JSON_PATCH_V1",
+  "agent": "ed",
+  "title": "descriptor add operations-hs",
+  "semantic": "LS_DESCRIPTOR_EDIT_V1",
+  "files": [
+    {"op": "upsert", "path": "machine.gizmo\\spoons.wires\\projects\\spoons\\src\\spoons\\package.nut", "content": "name: spoons\ndepends:\n  operations-hs\n  accelerator\n  directory\n  filepath\n  process\n  read-write-and-type\nexposes:\n  Spoons\n  Spoons.Gearbox\n  Spoons.Recovery\n  Spoons.Surface\ngo-is: Spoons.go\n"}
+  ]
+}

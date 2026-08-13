@@ -1,0 +1,9 @@
+{
+  "format": "LS_FORK_JSON_PATCH_V1",
+  "agent": "ed",
+  "title": "descriptor add spoons",
+  "semantic": "LS_DESCRIPTOR_EDIT_V1",
+  "files": [
+    {"op": "upsert", "path": "machine.gizmo\\metalgear.wires\\projects\\metalgear\\src\\metalgear\\package.nut", "content": "name: metalgear\ndepends:\n  spoons\n  directory\n  filepath\n  read-write-and-type\nexposes:\n  Metalgear\n  Metalgear.Gearbox\n  Metalgear.Model\n  Metalgear.Scan\ngo-is: Metalgear.go\n"}
+  ]
+}

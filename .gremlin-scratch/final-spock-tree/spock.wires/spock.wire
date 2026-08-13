@@ -1,0 +1,4 @@
+name: spock
+projects-folder: projects
+bin-folder: bin
+wire-entry: spock
