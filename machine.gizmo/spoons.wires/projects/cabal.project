@@ -8,5 +8,7 @@ packages:
   spoons/src/spoons
   ..\..\self.wires\projects\self\folders\src\folders
   ..\..\self.wires\projects\self\read-write-and-type
+  ..\..\gizmos-and-gadgets.wires\projects\accelerator\src\accelerator
+  ..\..\gizmos-and-gadgets.wires\projects\operations-hs\src\operations-hs
 
 -- End generated junction section.
