@@ -10,6 +10,7 @@ import System.Exit
 import System.FilePath
 import System.IO
 import System.Info
+import qualified Buttons as ButtonRecord
 import ReadWriteAndType.CommandProcessor
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
@@ -133,31 +134,40 @@ runButtonFile path = do
 runButtonFileResult :: FilePath -> Maybe FilePath -> IO ExitCode
 runButtonFileResult path destination = do
   contents <- RW.readFileStrict path
-  case reads contents of
-    [((endpoint, argument), rest)] | all (`elem` " \r\n\t") rest -> do
-      let finalArgument = applyDestination destination argument
-      if null finalArgument
-        then do
-          RW.putStrLn (".button files must include a non-empty single-argument string.\nUse a .buttons sequence with a direct .bat/.exe line for no-arg entries.")
-          return (ExitFailure 1)
-        else do
-          let dir = takeDirectory path
-              candidate = if isAbsolute endpoint then endpoint else normalise (dir </> endpoint)
-          exists <- doesFileExist candidate
-          if not exists
+  absolutePath <- makeAbsolute path
+  case ButtonRecord.parseButtonRecord contents of
+    Right record -> do
+      let endpoint = ButtonRecord.recordEndpoint record
+          argument = ButtonRecord.recordArgument record
+      case ButtonRecord.validateButtonRecord record of
+        Left message -> RW.putStrLn message >> return (ExitFailure 2)
+        Right () -> do
+          let finalArgument = applyDestination destination argument
+          if null finalArgument
             then do
-              RW.putStrLn ("Button endpoint does not exist: " ++ candidate)
+              RW.putStrLn (".button files must include a non-empty single-argument string.\nUse a .buttons sequence with a direct .bat/.exe line for no-arg entries.")
               return (ExitFailure 1)
             else
-              case lowerExtension candidate of
-                ".bat" -> runEndpoint candidate (argumentList finalArgument)
-                ".exe" -> runEndpoint candidate (argumentList finalArgument)
-                "" -> runEndpoint candidate (argumentList finalArgument)
-                other -> do
-                  RW.putStrLn (".button file must name a .bat, .exe, or extensionless executable endpoint, got: " ++ other)
+              case ButtonRecord.resolveButtonRecord absolutePath (ButtonRecord.ButtonRecord endpoint finalArgument) of
+                Left message -> do
+                  RW.putStrLn message
                   return (ExitFailure 2)
-    _ -> do
-      RW.putStrLn ("Unable to parse .button file as Haskell (String, String): " ++ path)
+                Right (candidate, arguments) -> do
+                  exists <- doesFileExist candidate
+                  if not exists
+                    then do
+                      RW.putStrLn ("Button endpoint does not exist: " ++ candidate)
+                      return (ExitFailure 1)
+                    else
+                      case lowerExtension candidate of
+                        ".bat" -> runEndpoint candidate arguments
+                        ".exe" -> runEndpoint candidate arguments
+                        "" -> runEndpoint candidate arguments
+                        other -> do
+                          RW.putStrLn (".button file must name a .bat, .exe, or extensionless executable endpoint, got: " ++ other)
+                          return (ExitFailure 2)
+    Left message -> do
+      RW.putStrLn (message ++ " Path: " ++ path)
       return (ExitFailure 1)
 
 ensureDirectoryButtons :: FilePath -> IO FilePath
@@ -165,12 +175,15 @@ ensureDirectoryButtons dir = do
   entries <- listDirectory dir
   numbered <- validateNumberedButtons dir entries
   buttonsExe <- getExecutablePath
+  absoluteDir <- makeAbsolute dir
   sequencePath <- makeAbsolute (dir </> "buttons.buttons")
   let generatedSequence = normalise sequencePath
+      portableButtonsExe = normalise (makeRelative absoluteDir buttonsExe)
+      portableSequence = takeFileName sequencePath
       buttonNames = map snd numbered
   RW.writeFileTextAs generatedSequence (unlines buttonNames)
-  RW.writeFileTextAs (normalise (dir </> "run.bat")) (runBatText buttonsExe generatedSequence)
-  RW.writeFileTextAs (normalise (dir </> "clean.bat")) (cleanBatText buttonsExe generatedSequence)
+  RW.writeFileTextAs (normalise (dir </> "run.bat")) (runBatText portableButtonsExe portableSequence)
+  RW.writeFileTextAs (normalise (dir </> "clean.bat")) (cleanBatText portableButtonsExe portableSequence)
   return generatedSequence
 
 validateNumberedButtons :: FilePath -> [FilePath] -> IO [(Int, FilePath)]
@@ -212,9 +225,9 @@ runBatText buttonsExe sequencePath =
     [ "@echo off"
     , "setlocal"
     , "if \"%~1\"==\"\" ("
-    , "  \"" ++ buttonsExe ++ "\" \"" ++ sequencePath ++ "\""
+    , "  \"%~dp0" ++ buttonsExe ++ "\" \"%~dp0" ++ sequencePath ++ "\""
     , ") else ("
-    , "  \"" ++ buttonsExe ++ "\" \"" ++ sequencePath ++ "\" \"%~1\""
+    , "  \"%~dp0" ++ buttonsExe ++ "\" \"%~dp0" ++ sequencePath ++ "\" \"%~1\""
     , ")"
     , "exit /b %ERRORLEVEL%"
     ]
@@ -224,7 +237,7 @@ cleanBatText buttonsExe sequencePath =
   unlines
     [ "@echo off"
     , "setlocal"
-    , "\"" ++ buttonsExe ++ "\" --clean \"" ++ sequencePath ++ "\""
+    , "\"%~dp0" ++ buttonsExe ++ "\" --clean \"%~dp0" ++ sequencePath ++ "\""
     , "exit /b %ERRORLEVEL%"
     ]
 
@@ -279,56 +292,69 @@ runLines [] _ _ = return ExitSuccess
 runLines (l:ls) dir destination = do
   case parseInlineEndpoint l of
     Just (endpoint, argument) -> do
-      let candidate = if isAbsolute endpoint then endpoint else normalise (dir </> endpoint)
+      let inlinePath = dir </> "inline.button"
           finalArgument = applyDestination destination argument
-      exists <- doesFileExist candidate
-      if not exists
-        then do
-          emitSeqError ("inline-missing " ++ compactSeqRef candidate)
-          return (ExitFailure 1)
-        else do
-          code <- runInlineEndpoint candidate finalArgument
-          case code of
-            ExitSuccess -> runLines ls dir destination
-            _ -> do
-              emitSeqError ("failed " ++ compactSeqRef candidate ++ " " ++ show code)
-              return code
+          persistedRecord = ButtonRecord.ButtonRecord endpoint argument
+      case ButtonRecord.validateButtonRecord persistedRecord of
+        Left message -> emitSeqError message >> return (ExitFailure 2)
+        Right () ->
+          case ButtonRecord.resolveButtonRecord inlinePath (ButtonRecord.ButtonRecord endpoint finalArgument) of
+            Left message -> emitSeqError message >> return (ExitFailure 2)
+            Right (candidate, arguments) -> do
+              exists <- doesFileExist candidate
+              if not exists
+                then do
+                  emitSeqError ("inline-missing " ++ compactSeqRef candidate)
+                  return (ExitFailure 1)
+                else do
+                  code <- runInlineEndpoint candidate arguments
+                  case code of
+                    ExitSuccess -> runLines ls dir destination
+                    _ -> do
+                      emitSeqError ("failed " ++ compactSeqRef candidate ++ " " ++ show code)
+                      return code
     Nothing -> do
-      let candidate = if isAbsolute l then l else normalise (dir </> l)
-      exists <- doesFileExist candidate
-      if not exists
+      if isAbsolute l
         then do
-          emitSeqError ("missing " ++ compactSeqRef candidate)
-          return (ExitFailure 1)
+          emitSeqError ("persisted .buttons entry must be relocatable: " ++ l)
+          return (ExitFailure 2)
         else do
-          shouldSkip <- skipStillFresh candidate
-          if shouldSkip
-            then runLines ls dir destination
+          let candidate = normalise (dir </> l)
+          exists <- doesFileExist candidate
+          if not exists
+            then do
+              emitSeqError ("missing " ++ compactSeqRef candidate)
+              return (ExitFailure 1)
             else do
-              code <- runButtonPathResult candidate destination
-              case code of
-                ExitSuccess -> do
-                  _ <- markSkip candidate
-                  runLines ls dir destination
-                _ -> do
-                  emitSeqError ("failed " ++ compactSeqRef candidate ++ " " ++ show code)
-                  return code
+              shouldSkip <- skipStillFresh candidate
+              if shouldSkip
+                then runLines ls dir destination
+                else do
+                  code <- runButtonPathResult candidate destination
+                  case code of
+                    ExitSuccess -> do
+                      _ <- markSkip candidate
+                      runLines ls dir destination
+                    _ -> do
+                      emitSeqError ("failed " ++ compactSeqRef candidate ++ " " ++ show code)
+                      return code
 
-runInlineEndpoint :: FilePath -> String -> IO ExitCode
-runInlineEndpoint candidate argument =
+runInlineEndpoint :: FilePath -> [String] -> IO ExitCode
+runInlineEndpoint candidate arguments =
   case lowerExtension candidate of
-    ".buttons" -> runButtonPathResult candidate (argumentDestination argument)
-    ".button" -> runButtonPathResult candidate (argumentDestination argument)
-    ".bat" -> runEndpoint candidate (argumentList argument)
-    ".exe" -> runEndpoint candidate (argumentList argument)
-    "" -> runEndpoint candidate (argumentList argument)
+    ".buttons" -> runButtonPathResult candidate (argumentDestination arguments)
+    ".button" -> runButtonPathResult candidate (argumentDestination arguments)
+    ".bat" -> runEndpoint candidate arguments
+    ".exe" -> runEndpoint candidate arguments
+    "" -> runEndpoint candidate arguments
     other -> do
       RW.putStrLn ("Unsupported inline endpoint extension: " ++ other)
       return (ExitFailure 2)
 
-argumentDestination :: String -> Maybe FilePath
-argumentDestination "" = Nothing
-argumentDestination value = Just value
+argumentDestination :: [String] -> Maybe FilePath
+argumentDestination [] = Nothing
+argumentDestination [value] = Just value
+argumentDestination values = Just (unwords values)
 
 splitArguments :: String -> [String]
 splitArguments input = go (dropWhile isSpace input) []
@@ -628,10 +654,13 @@ cleanSequenceEntry dir line =
   case parseInlineEndpoint line of
     Just _ -> return ()
     Nothing -> do
-      let candidate = if isAbsolute line then line else normalise (dir </> line)
-      case lowerExtension candidate of
-        ".buttons" -> cleanSequence candidate
-        _ -> cleanButtonSkip candidate
+      if isAbsolute line
+        then RW.putStrLn ("refusing absolute .buttons clean entry: " ++ line)
+        else do
+          let candidate = normalise (dir </> line)
+          case lowerExtension candidate of
+            ".buttons" -> cleanSequence candidate
+            _ -> cleanButtonSkip candidate
 
 cleanButtonSkip :: FilePath -> IO ()
 cleanButtonSkip path = do

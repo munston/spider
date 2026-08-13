@@ -508,7 +508,7 @@ generateGarrageButtonsFor workspaceRoot selection toolsBin = do
             rootArg = toolRootArg absoluteRoot toolRoot
         current <- Verification.isStageCurrent absoluteRoot packageRelative "build.stamp"
         if current then return () else removeStageSkips buttonsDir "build"
-        GButtons.writeButton buttonsDir "build-00-cabal-build.button" endpoint (unwords ["--build", rootArg, packageRelative])
+        GButtons.writeButton buttonsDir "build-00-cabal-build.button" endpoint ["--build", rootArg, packageRelative]
         GButtons.writeButtons sequencePath ["build-00-cabal-build.button"]
         return (normalise (makeRelative buildDirRoot sequencePath))
       GButtons.writeButtons (buildDirRoot </> "build.buttons") buildSequences
@@ -522,13 +522,10 @@ toolEndpoint :: FilePath -> FilePath -> Maybe FilePath -> String -> FilePath
 toolEndpoint buttonsDir root toolsBin name =
   case toolsBin of
     Nothing -> normalise (makeRelative buttonsDir (root </> "bin" </> toolExe name))
-    Just binDir -> normalise (binDir </> toolExe name)
+    Just binDir -> normalise (makeRelative buttonsDir (binDir </> toolExe name))
 
 toolRootArg :: FilePath -> Maybe FilePath -> FilePath
-toolRootArg root toolsBin =
-  case toolsBin of
-    Nothing -> ".."
-    Just _ -> normalise root
+toolRootArg _ _ = "{{wires-root}}"
 
 -- | Actual implementation for the "build" command.
 -- Runs cabal build for the given package from the workspace project root.

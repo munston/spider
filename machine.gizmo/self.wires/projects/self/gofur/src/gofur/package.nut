@@ -1,5 +1,6 @@
 name: gofur
 depends:
+  buttons
   folders
   garrage
   read-write-and-type

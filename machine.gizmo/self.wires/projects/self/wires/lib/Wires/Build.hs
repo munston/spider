@@ -29,6 +29,7 @@ module Wires.Build where
 import Control.Concurrent
 import Control.Exception
 import Control.Monad
+import qualified Buttons as ButtonRecord
 import Folders.StageLine
 import Data.List
 import Data.Maybe
@@ -817,9 +818,9 @@ writeProjectTestButtons root package = do
       sequencePath = buttonsDir </> "test.buttons"
       wiresExe = root </> "bin" </> toolExe "wires"
       endpoint = normalise (makeRelative buttonsDir wiresExe)
-      targetArgument option = unwords [option, "..", packageRelativePath package]
+      targetArgument option = [option, ButtonRecord.wiresRootAnchor, packageRelativePath package]
       writeButton fileName option =
-        writeGeneratedFile (buttonsDir </> fileName) (show (endpoint, targetArgument option) ++ "\n")
+        writeGeneratedFile (buttonsDir </> fileName) (renderGeneratedButton endpoint (targetArgument option))
       -- Verification must be read-only with respect to the source it verifies.
       -- Generation steps (--advance-gofur-wires, --compile-wires, --cast) write
       -- generated source and/or cabal manifests, so they are excluded from the
@@ -944,14 +945,14 @@ writeProjectMakeButtons root package = do
       sequencePath = buttonsDir </> "make.buttons"
       wiresExe = root </> "bin" </> toolExe "wires"
       endpoint = normalise (makeRelative buttonsDir wiresExe)
-      targetArgument option = unwords [option, "..", packageRelativePath package]
+      targetArgument option = [option, ButtonRecord.wiresRootAnchor, packageRelativePath package]
   createDirectoryIfMissing True buttonsDir
   cleanupStaleMakeArtifacts buttonsDir (currentButtonPlanFiles plan)
   forM_ (planSequences plan) $ \(sequenceName, entries) ->
     unless (sequenceName `elem` phaseOwnedButtonSequences) $
-      writeGeneratedFile (buttonsDir </> sequenceName <.> "buttons") (unlines (map (renderButtonPlanEntry buttonsDir endpoint targetArgument) entries))
+      writeGeneratedFile (buttonsDir </> sequenceName <.> "buttons") (unlines (map (renderButtonPlanEntry buttonsDir endpoint (const "")) entries))
   forM_ (planButtons plan) $ \(fileName, option) ->
-    writeGeneratedFile (buttonsDir </> fileName) (show (endpoint, targetArgument option) ++ "\n")
+    writeGeneratedFile (buttonsDir </> fileName) (renderGeneratedButton endpoint (targetArgument option))
   writeGeneratedFile (buttonsDir </> "clean.bat") (renderProjectButtonsCleanBat root buttonsDir sequencePath)
   return
     ProjectButtonPaths
@@ -967,10 +968,16 @@ writeProjectButtons root fileName option package = do
       sequencePath = buttonsDir </> fileName
       wiresExe = root </> "bin" </> toolExe "wires"
       endpoint = normalise (makeRelative buttonsDir wiresExe)
-      argument = unwords [option, "..", packageRelativePath package]
+      arguments = [option, ButtonRecord.wiresRootAnchor, packageRelativePath package]
   createDirectoryIfMissing True buttonsDir
-  writeGeneratedFile sequencePath (show (endpoint, argument) ++ "\n")
+  writeGeneratedFile sequencePath (renderGeneratedButton endpoint arguments)
   return sequencePath
+
+renderGeneratedButton :: FilePath -> [String] -> String
+renderGeneratedButton endpoint arguments =
+  case ButtonRecord.renderButtonRecord endpoint arguments of
+    Left message -> error message
+    Right body -> body ++ "\n"
 
 writeGeneratedFile :: FilePath -> String -> IO ()
 writeGeneratedFile path body = do
@@ -1002,7 +1009,7 @@ renderProjectButtonsCleanBat root buttonsDir sequencePath =
   in unlines
        [ "@echo off"
        , "setlocal"
-       , "\"" ++ buttonsExe ++ "\" --clean \"" ++ sequenceFile ++ "\""
+       , "\"%~dp0" ++ buttonsExe ++ "\" --clean \"%~dp0" ++ sequenceFile ++ "\""
        , "exit /b %ERRORLEVEL%"
        ]
 

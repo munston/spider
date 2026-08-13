@@ -1,1 +1,1 @@
-("C:\\GIZMOS\\llambda.gizmos\\machine.gizmo\\self.wires\\bin\\garrage.exe","--build .. self/wires")
+("..\\..\\..\\..\\bin\\garrage.exe","--build .. self/wires")

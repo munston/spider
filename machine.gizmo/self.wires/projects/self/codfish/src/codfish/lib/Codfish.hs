@@ -1,6 +1,7 @@
 module Codfish where
 
 import Control.Monad
+import qualified Buttons as ButtonRecord
 import Data.List
 import Folders.Routes
 import Folders.StageLine
@@ -62,9 +63,11 @@ generateCodfishButtonsFor selection root = do
         buttonsDir = packageRoot absoluteRoot (packageRelativePath package) </> ".buttons"
         sequencePath = buttonsDir </> "document.buttons"
         endpoint = normalise (makeRelative buttonsDir (absoluteRoot </> "bin" </> toolExe "codfish"))
-        targetArgument option = unwords [option, "..", packageRel]
+        targetArgument option = [option, ButtonRecord.wiresRootAnchor, packageRel]
         writeButton fileName option =
-          writeGeneratedFile (buttonsDir </> fileName) (show (endpoint, targetArgument option) ++ "\n")
+          case ButtonRecord.renderButtonRecord endpoint (targetArgument option) of
+            Left message -> ioError (userError message)
+            Right body -> writeGeneratedFile (buttonsDir </> fileName) (body ++ "\n")
         entries =
           [ ("document-00-haddock.button", "--haddock")
           , ("document-01-codfish.button", "--codfish")
