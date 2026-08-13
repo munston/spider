@@ -2226,7 +2226,8 @@ driftLabel code
 -- | Paths that are never drift.
 ignoredDrift :: FilePath -> Bool
 ignoredDrift path =
-  any
+  let key = slashKey path
+   in any
     (`isInfixOf` path)
     [ "dist-newstyle",
       ".wires-cabal",
@@ -2249,6 +2250,17 @@ ignoredDrift path =
       ".msix.manifest.json",
       "llambda-local-connector-install.ps1"
     ]
+    || any
+      (`isSuffixOf` key)
+      [ "/onepush.bat",
+        "/onepush.sh",
+        "/uninstaller.bat",
+        "/uninstaller.sh",
+        "/deploy-to-projects.bat",
+        "/deploy-to-top.bat",
+        "/projects/cabal.project",
+        "/cabal.project"
+      ]
     || "forks/" `isPrefixOf` path
     || "docs/forks/" `isPrefixOf` path
     -- Forks working state: lane worktrees, captured submissions and agent
