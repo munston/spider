@@ -18,6 +18,7 @@ import qualified Garrage.Descriptor as Descriptor
 import qualified Garrage.Buttons as GButtons
 import qualified Garrage.Verification as Verification
 import qualified Garrage.ShortBuildPath as ShortBuildPath
+import qualified Buttons as ButtonRecord
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
  
@@ -493,10 +494,13 @@ generateGarrageButtonsFor workspaceRoot selection toolsBin = do
   toolRoot <- traverse makeAbsolute toolsBin
   let projectsRoot = absoluteRoot </> "projects"
       buildDirRoot = absoluteRoot </> ".build"
+      shieldingButton = "00-wires-shielding.button"
+      wiresEndpoint = toolEndpoint buildDirRoot absoluteRoot toolRoot "wires"
+  GButtons.writeButton buildDirRoot shieldingButton wiresEndpoint ["--shielding-scan", ButtonRecord.collectionRootAnchor]
   exists <- doesDirectoryExist projectsRoot
   if not exists
     then do
-      GButtons.writeButtons (buildDirRoot </> "build.buttons") []
+      GButtons.writeButtons (buildDirRoot </> "build.buttons") [shieldingButton]
       return (stageLine "garrage" [("gen-buttons", "build"), ("n", "0")])
     else do
       packagePaths <- readProjectPackagesWithSelection selection absoluteRoot
@@ -511,7 +515,7 @@ generateGarrageButtonsFor workspaceRoot selection toolsBin = do
         GButtons.writeButton buttonsDir "build-00-cabal-build.button" endpoint ["--build", rootArg, packageRelative]
         GButtons.writeButtons sequencePath ["build-00-cabal-build.button"]
         return (normalise (RW.relativePathFrom buildDirRoot sequencePath))
-      GButtons.writeButtons (buildDirRoot </> "build.buttons") buildSequences
+      GButtons.writeButtons (buildDirRoot </> "build.buttons") (shieldingButton : buildSequences)
       return (stageLine "garrage" [("gen-buttons", "build"), ("n", show (length packagePaths))])
 
 toolExe :: String -> FilePath

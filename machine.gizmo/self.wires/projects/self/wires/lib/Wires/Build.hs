@@ -795,28 +795,11 @@ generateWireButtonsFor selection root = do
   let testButtonsDir = absoluteRoot </> ".test"
       testButtons = testButtonsDir </> "test.buttons"
   createDirectoryIfMissing True testButtonsDir
-  writeRootShieldingPreflight absoluteRoot
   cleanupInactivePhaseButtons absoluteRoot (map packageRelativePath packages) "test"
   _ <- mapM (writeProjectMakeButtons absoluteRoot) packages
   projectSequences <- mapM (writeProjectTestButtons absoluteRoot) packages
   writeGeneratedFile testButtons (unlines (map (normalise . RW.relativePathFrom testButtonsDir) projectSequences))
   return ("generated wires test buttons\npackages: " ++ show (length packages))
-
-writeRootShieldingPreflight :: FilePath -> IO ()
-writeRootShieldingPreflight root = do
-  let buildDir = root </> ".build"
-      sequencePath = buildDir </> "build.buttons"
-      preflightName = "00-wires-shielding.button"
-      preflightPath = buildDir </> preflightName
-      wiresExe = root </> "bin" </> toolExe "wires"
-      endpoint = normalise (RW.relativePathFrom buildDir wiresExe)
-      arguments = ["--shielding-scan", ButtonRecord.collectionRootAnchor]
-  createDirectoryIfMissing True buildDir
-  exists <- doesFileExist sequencePath
-  existing <- if exists then RW.readFileStrict sequencePath else pure ""
-  let entries = filter (/= preflightName) (lines existing)
-  writeGeneratedFile preflightPath (renderGeneratedButton endpoint arguments)
-  writeGeneratedFile sequencePath (unlines (preflightName : entries))
 
 hasWiresOrGarrageDescriptor :: WiresPackageLocation -> IO Bool
 hasWiresOrGarrageDescriptor package = do
