@@ -24,6 +24,7 @@ module OperationsHost.Parallel where
 import qualified Accelerator
 import Control.Exception
 import Data.List
+import Data.Maybe
 import OperationsHost.Base
 import System.Directory
 import System.FilePath
@@ -92,20 +93,23 @@ normalisePath = dropWhile (== '/') . map (\c -> if c == '\\' then '/' else c) . 
 -- non-complete slot.
 -- LLAMBDA-DESIGN:GOV-ACTIVE-WORKFLOWS
 landingViews :: String -> String -> String -> [String] -> IO [PlanView]
+-- LLAMBDA-DESIGN:GOV-AUTHORITATIVE-PLAN
 landingViews gizmo gadget agent touched = do
   root <- repositoryRoot
-  let directory = root </> "forks" </> "accelerators" </> gizmo </> gadget
-  present <- doesDirectoryExist directory
-  if not present
-    then pure []
-    else do
-      entries <- workflowCandidates <$> listDirectory directory
-      fmap concat $ mapM (\name -> do
-        loaded <- try (Accelerator.loadNamed gizmo gadget name)
-        pure $ case loaded :: Either SomeException (Either String Accelerator.State) of
-          Left _ -> []
-          Right (Left _) -> []
-          Right (Right st) ->
+  -- Plans govern accepted work, so read them from accepted main.  Reading the
+  -- live collection made the queue supervisor see stale predecessor state
+  -- after promotion because scratchpad promotion intentionally does not refresh
+  -- the working tree.  That left the second agent blocked after the first had
+  -- already landed.
+  let directory = gitPath ("forks" </> "accelerators" </> gizmo </> gadget)
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  listed <- fromMaybe "" <$> gitMaybe root ["ls-tree", "-r", "--name-only", mainRef, "--", directory]
+  let paths = sort [path | path <- lines listed, takeExtension path == ".json"]
+  fmap concat $ mapM (\path -> do
+    body <- gitRawMaybe root ["show", mainRef ++ ":" ++ gitPath path]
+    pure $ case body >>= either (const Nothing) Just . Accelerator.parseStateText of
+      Nothing -> []
+      Just st ->
             case Accelerator.findSlot (Accelerator.stateCursorSlot st) st of
               Nothing -> []
               Just slot
@@ -124,7 +128,7 @@ landingViews gizmo gadget agent touched = do
                           planTrespasses = trespassesFor slot agent touched,
                           planCollisions = Accelerator.detectPathCollisions slot
                         }
-                    ]) entries
+                    ]) paths
 
 -- | Names represented by state files in an accelerator directory.
 --
@@ -133,6 +137,9 @@ landingViews gizmo gadget agent touched = do
 workflowCandidates :: [FilePath] -> [String]
 workflowCandidates entries =
   sort [dropExtension entry | entry <- entries, takeExtension entry == ".json"]
+
+gitPath :: FilePath -> FilePath
+gitPath = map (\character -> if character == '\\' then '/' else character)
 
 repositoryRoot :: IO FilePath
 repositoryRoot = getCurrentDirectory >>= ascend

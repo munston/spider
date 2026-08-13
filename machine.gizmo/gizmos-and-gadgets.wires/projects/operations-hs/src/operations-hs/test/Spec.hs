@@ -5,7 +5,10 @@ module Main where
 
 import Control.Exception
 import Control.Monad
+import qualified Accelerator
 import Data.List
+import qualified OperationsHost.QueueSupervisor as QueueSupervisor
+import qualified OperationsHost.ScratchpadPath as Scratchpad
 import Data.Time.Clock.POSIX
 import System.Directory
 import System.Exit
@@ -35,6 +38,10 @@ main = do
       scenario "github connector: remote-set, push, pull across bare origin" githubConnector
       scenario "scratchpad opened on a stale lane starts from the accepted line" scratchpadStaleLane
       scenario "preserved replay keeps its bytes and stays appliable" scratchpadReplayBytes
+      scenario "queue supervisor promotes ordered scratchpads" queueSupervisorPromotion
+      scenario "accepted foundation unblocks replay" acceleratorFoundation
+      scenario "queue job survives failed submission" queueJobSurvivesFailure
+      scenario "worktree inspection preserves the staged index" driftInspectionPreservesIndex
       scenario "worktree-sync removes dropped committed paths but refuses novel work" worktreeSyncDeletion
       {- scenario "gadget-sync-all refuses dirty uncaptured lane" dirtySyncRefused -}
       putStrLn "operations-hs native contract passed"
@@ -521,9 +528,76 @@ scratchpadReplayBytes = withSandbox "scratchpad-replay-bytes" [] $ \sb -> do
   assertEqual "preserved replay carries no carriage returns" "0" (show (length (filter (== 13) bytes)))
   assertEqual "preserved replay is not empty" "True" (show (not (null bytes)))
 
+queueSupervisorPromotion :: IO ()
+queueSupervisorPromotion = withSandbox "queue-supervisor" [] $ \sb -> do
+  withCurrentDirectory (sbClone sb) $ do
+    _ <- Accelerator.go "init" ["sbx", "core", "ordered", "--agents", "ed", "edd", "--slots", "1", "--objective", "ordered submission"]
+    _ <- Accelerator.go "set-agent" ["sbx", "core", "ordered", "ed", "1", "--paths", "queued/ed.txt", "--queue-position", "1"]
+    _ <- Accelerator.go "set-agent" ["sbx", "core", "ordered", "edd", "1", "--paths", "queued/edd.txt", "--queue-position", "2"]
+    pure ()
+  git_ (sbClone sb) ["add", "forks/accelerators"]
+  git_ (sbClone sb) ["commit", "-q", "-m", "queue plan"]
+  git_ (sbClone sb) ["push", "-q", "origin", "main"]
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "ed"]
+  ops_ sb ["forks", "scratchpad-open", "sbx", "core", "edd"]
+  writeText (scratchpadIn sb "ed") ("queued" </> "ed.txt") "first\n"
+  writeText (scratchpadIn sb "edd") ("queued" </> "edd.txt") "second\n"
+  ops_ sb ["forks", "scratchpad-enqueue", "sbx", "core", "edd", "--defer", "--message", "second queued"]
+  ops_ sb ["forks", "scratchpad-enqueue", "sbx", "core", "ed", "--defer", "--message", "first queued"]
+  ops_ sb ["forks", "scratchpad-supervise", "sbx", "core"]
+  assertEqual "first queued replay promoted" "first\n" =<< showFile sb "origin/main" "queued/ed.txt"
+  assertEqual "second queued replay promoted" "second\n" =<< showFile sb "origin/main" "queued/edd.txt"
+  acceptedPlan <- showFile sb "origin/main" "forks/accelerators/sbx/core/ordered.json"
+  assertEqual "both queue cells accepted with their work" "2" (show (length (filter (isInfixOf "\"status\": \"accepted\"") (lines acceptedPlan))))
+  jobs <- QueueSupervisor.pendingJobs (sbClone sb) "sbx" "core"
+  assertEqual "supervisor clears jobs only after promotion" "0" (show (length jobs))
+
+acceleratorFoundation :: IO ()
+acceleratorFoundation = do
+  let initial = Accelerator.makeState "now" "sbx" "core" "ordered" ["ed", "edd"] 1 "queue"
+      accepted = Accelerator.JObject [("status", Accelerator.JString "accepted")]
+      afterEd = Accelerator.replaceAgent 1 "ed" (\cell -> cell {Accelerator.cellAccepted = accepted}) initial
+      beforeSlot = Accelerator.findSlot 1 initial
+      afterSlot = Accelerator.findSlot 1 afterEd
+  case (beforeSlot, afterSlot) of
+    (Just before, Just after) -> do
+      assertEqual "later replay initially waits" "[\"ed\"]" (show (Accelerator.queuePredecessorBlockers before "edd"))
+      assertEqual "accepted foundation unblocks replay" "[]" (show (Accelerator.queuePredecessorBlockers after "edd"))
+      assertEqual "generated queue positions are coherent" "[]" (show (Accelerator.queuePlanIssues before))
+    _ -> fail "accelerator queue fixture did not create slot one"
+
+queueJobSurvivesFailure :: IO ()
+queueJobSurvivesFailure = withSandbox "queue-job-failure" [] $ \sb -> do
+  ops_ sb ["forks", "gadget-init", "sbx", "core"]
+  QueueSupervisor.writeJob
+    (sbClone sb)
+    QueueSupervisor.Job
+      { QueueSupervisor.jobGizmo = "sbx",
+        QueueSupervisor.jobGadget = "core",
+        QueueSupervisor.jobAgent = "missing",
+        QueueSupervisor.jobBase = "base",
+        QueueSupervisor.jobTarget = "target",
+        QueueSupervisor.jobDepth = 1,
+        QueueSupervisor.jobLastFailure = Nothing
+      }
+  ops_ sb ["forks", "scratchpad-supervise", "sbx", "core"]
+  jobs <- QueueSupervisor.pendingJobs (sbClone sb) "sbx" "core"
+  case jobs of
+    [job] -> assertEqual "failed queue retains diagnostic" "True" (show (maybe False (not . null) (QueueSupervisor.jobLastFailure job)))
+    _ -> fail "queue supervisor did not retain exactly one failed job"
+
+driftInspectionPreservesIndex :: IO ()
+driftInspectionPreservesIndex = withSandbox "drift-index" [("governed.txt", "base\n")] $ \sb -> do
+  writeText (sbClone sb) "governed.txt" "staged\n"
+  git_ (sbClone sb) ["add", "governed.txt"]
+  ops_ sb ["forks", "worktree-drift", "--ref", "origin/main"]
+  staged <- git (sbClone sb) ["diff", "--cached", "--name-only"]
+  assertEqual "worktree inspection preserves the staged index" "governed.txt" (trim staged)
+
 scratchpadIn :: Sandbox -> String -> FilePath
 scratchpadIn sb agent =
-  sbClone sb </> ".forks" </> "scratchpads" </> "sbx" </> "core" </> agent
+  Scratchpad.scratchpadPath (sbClone sb) "sbx" "core" agent
 
 
 agents :: [String]

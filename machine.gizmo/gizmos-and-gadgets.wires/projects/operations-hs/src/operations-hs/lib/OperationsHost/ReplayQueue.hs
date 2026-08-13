@@ -31,6 +31,13 @@ writeSnapshot root gizmo gadget agent base target underlay replay = do
       entries = Entry "accepted-underlay" underlay : replay
       present = [(n, entry) | (n, entry) <- zip [0 :: Int ..] entries, not (null (entryPatch entry))]
   createDirectoryIfMissing True dir
+  -- A target hash can be snapshotted more than once while the top replay is
+  -- edited.  Remove the old inventory first; otherwise a shorter replacement
+  -- leaves stale patch files beside queue.txt and a human or recovery tool can
+  -- replay bytes that the current queue no longer names.
+  previous <- listDirectory dir
+  forM_ previous $ \name ->
+    when (takeExtension name == ".patch" || name == "queue.txt") (removeFile (dir </> name))
   forM_ present $ \(n, entry) ->
     RW.writeRaw (dir </> pad n ++ "-" ++ token (entryLabel entry) ++ ".patch") (entryPatch entry)
   RW.writeFileTextAs (dir </> "queue.txt")

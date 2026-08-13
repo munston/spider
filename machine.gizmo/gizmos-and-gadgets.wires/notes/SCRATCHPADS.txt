@@ -36,16 +36,24 @@ Commands
 --------
 
   scratchpad-open <gizmo> <gadget> <agent>
-      Create the scratchpad, or reuse an existing one. An existing scratchpad is
-      never recreated: doing so would destroy the in-progress work it exists to
-      protect.
+      Create the scratchpad. An existing scratchpad is refused and is never
+      reused or recreated: either action could let two processes share or
+      destroy the in-progress work it exists to protect.
 
   scratchpad-list
       Every open scratchpad, its lane, and whether it holds a current replay.
 
-  scratchpad-enqueue <gizmo> <gadget> <agent> [--message <text>]
-      Checkpoint the current top patch without submitting it. The checkpoint is
-      pushed to the agent lane and its queue depth is published through Callsign.
+  scratchpad-enqueue <gizmo> <gadget> <agent> [--message <text>] [--defer]
+      Checkpoint the current top patch, push it to the agent lane, write a
+      durable supervisor job and publish its queue depth through Callsign. By
+      default the queue supervisor immediately submits every ready job in plan
+      order. --defer records intent without starting the supervisor.
+
+  scratchpad-supervise <gizmo> <gadget> [--clear-stale-lock]
+      Retry durable jobs for one gadget. Submission is serialized with JSON
+      landing, crashing, direct amalgamation and promotion. A failed job keeps
+      its diagnostic and is not retried in a tight loop. --clear-stale-lock is
+      only for a lock left by a process that is known to have terminated.
 
   scratchpad-queue <gizmo> <gadget> <agent>
       Snapshot and publish the current ordered replay queue without changing
@@ -71,10 +79,9 @@ Visibility
 
   worktree-drift
       What in the working tree is not yet landed. Answering this by hand is
-      unreliable, because the local branch drifts behind the promoted ref and
-      every git comparison then inherits a stale index and reports files as
-      missing that are present on disk. worktree-drift syncs to the promoted ref
-      before comparing.
+      unreliable, because the local branch drifts behind the promoted ref.
+      worktree-drift compares the requested ref directly with the working tree
+      and does not move HEAD or alter the staged index.
 
       Build state, vendored binaries, generated lifecycle and Forks working
       state are excluded. None of those are drift.
@@ -95,9 +102,10 @@ state on its independent remote branch, so chat or queue coordination cannot
 move main during amalgamation.
 
 Accelerator is the planning stage for parallel replay queues. Each active agent
-cell may declare --queue-position, --queue-after and --replay-steps. Lower queue
-positions and named predecessors are foundations: scratchpad-submit refuses to
-advance a lane until those cells are accepted or skipped. Queue snapshots sent
+cell declares --queue-position and may declare --replay-steps. Lower queue
+positions are foundations: scratchpad-submit refuses to advance a lane until
+those cells are accepted or skipped. Successful submission carries the cell's
+acceptance in the same promoted commit as its work. Queue snapshots sent
 through Callsign include the active Accelerator slot, ordering, foundations,
 planned replay steps and blockers, so every lane coordinates against the same
 durable plan while main changes underneath it.

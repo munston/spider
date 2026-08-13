@@ -24,10 +24,12 @@ import qualified OperationsHost.Callsign as Callsign
 import qualified OperationsHost.DecisionLedger as DecisionLedger
 import qualified OperationsHost.Gearbox as Gearbox
 import qualified OperationsHost.Parallel as Parallel
+import qualified OperationsHost.QueueSupervisor as QueueSupervisor
 import qualified OperationsHost.ReplayQueue as ReplayQueue
 import qualified OperationsHost.ScratchpadPath as Scratchpad
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
+import qualified Accelerator
 
 data J
   = JObject (M.Map String J)
@@ -98,7 +100,7 @@ verifiedRoutes =
     VerifiedRoute
       { routeOption = "cog-governance-gearbox",
         routeArgs = [],
-        routePrecog = "\\s -> \"cog-governance-gearbox: ok\" `isInfixOf` s && \"gear-count: 9\" `isInfixOf` s && \"coherence: 0\" `isInfixOf` s && \"mock-detected: ok\" `isInfixOf` s && \"GOV-REACHABLE-REFS\" `isInfixOf` s && \"GOV-REPLAY-QUEUE-CALLSIGN\" `isInfixOf` s && \"GOV-ACCELERATOR-REPLAY-GEARBOX\" `isInfixOf` s"
+        routePrecog = "\\s -> \"cog-governance-gearbox: ok\" `isInfixOf` s && \"gear-count: 10\" `isInfixOf` s && \"coherence: 0\" `isInfixOf` s && \"mock-detected: ok\" `isInfixOf` s && \"GOV-QUEUE-SUPERVISOR\" `isInfixOf` s && \"GOV-ATOMIC-PLAN-ACCEPTANCE\" `isInfixOf` s"
       }
   ]
 
@@ -263,9 +265,9 @@ laneSafeToAlign root branch source = do
 -}
 
 dispatch ("gadget-land-json-file" : gizmo : gadget : agent : file : _) =
-  gadgetLandJsonFile gizmo gadget agent file
+  withGadgetSubmissionLock gizmo gadget (gadgetLandJsonFile gizmo gadget agent file)
 dispatch ("scratchpad-land-json-file" : gizmo : gadget : agent : file : _) =
-  scratchpadLandJsonFile gizmo gadget agent file
+  withGadgetSubmissionLock gizmo gadget (scratchpadLandJsonFile gizmo gadget agent file)
 dispatch ("callsign-say" : agent : rest) = callsignSay agent (unwords rest)
 dispatch ["callsign-read"] = callsignRead
 dispatch ["callsign-handle", agent, handle] = callsignHandle agent handle
@@ -281,8 +283,9 @@ dispatch ("delete-agent-lane" : gizmo : gadget : agent : _) =
 dispatch ("delete-agent-lanes" : gizmo : gadget : rest) =
   mapM_ (deleteAgentLane gizmo gadget) (laneAgentNames rest)
 dispatch ("gadget-accept-epoch" : gizmo : gadget : agent : _) =
-  gadgetAcceptEpoch gizmo gadget agent
-dispatch ("gadget-promote" : gizmo : gadget : _) = gadgetPromote gizmo gadget
+  withGadgetSubmissionLock gizmo gadget (gadgetAcceptEpoch gizmo gadget agent)
+dispatch ("gadget-promote" : gizmo : gadget : _) =
+  withGadgetSubmissionLock gizmo gadget (gadgetPromote gizmo gadget)
 -- The active collection is passed explicitly rather than taken from the working
 -- directory: both operations run most of their stages inside a dedicated clone,
 -- so the directory they are invoked from is not the tree they finish by writing.
@@ -295,6 +298,7 @@ dispatch ("scratchpad-submit" : gizmo : gadget : agent : rest) = scratchpadSubmi
 dispatch ["scratchpad-renew", gizmo, gadget, agent] = scratchpadRenew gizmo gadget agent
 dispatch ("scratchpad-enqueue" : gizmo : gadget : agent : rest) = scratchpadEnqueue gizmo gadget agent rest
 dispatch ["scratchpad-queue", gizmo, gadget, agent] = scratchpadQueue gizmo gadget agent
+dispatch ("scratchpad-supervise" : gizmo : gadget : rest) = scratchpadSupervise gizmo gadget rest
 dispatch ("scratchpad-list" : _) = scratchpadList
 dispatch ("drift-accept" : agent : _) = driftAccept agent
 dispatch ("worktree-guard" : rest) = worktreeGuardCli rest
@@ -762,7 +766,11 @@ governedDeletionTarget gizmoDir governed =
 -- failure names the stage it failed at, which is what made the batch version
 -- diagnosable and is worth keeping.
 gadgetLand :: FilePath -> String -> String -> String -> FilePath -> String -> IO ()
-gadgetLand active gizmo gadget agent patch profile = do
+gadgetLand active gizmo gadget agent patch profile =
+  QueueSupervisor.withTargetLock active gizmo gadget (gadgetLandUnlocked active gizmo gadget agent patch profile)
+
+gadgetLandUnlocked :: FilePath -> String -> String -> String -> FilePath -> String -> IO ()
+gadgetLandUnlocked active gizmo gadget agent patch profile = do
   let origin = governedOrigin active
       gadgetBranch = integrationBranch gizmo gadget
       tmpBranch = "land-" ++ cleanName gizmo ++ "-" ++ cleanName gadget
@@ -875,7 +883,11 @@ gadgetLand active gizmo gadget agent patch profile = do
 -- This is the whole of crash.bat. It deliberately does not merge main, accept an
 -- epoch, amalgamate or promote: promotion state is left exactly as it was.
 gadgetCrash :: FilePath -> String -> String -> String -> FilePath -> String -> IO ()
-gadgetCrash active gizmo gadget agent patch profile = do
+gadgetCrash active gizmo gadget agent patch profile =
+  QueueSupervisor.withTargetLock active gizmo gadget (gadgetCrashUnlocked active gizmo gadget agent patch profile)
+
+gadgetCrashUnlocked :: FilePath -> String -> String -> String -> FilePath -> String -> IO ()
+gadgetCrashUnlocked active gizmo gadget agent patch profile = do
   let origin = governedOrigin active
       gadgetBranch = integrationBranch gizmo gadget
       laneBranch = gadgetAgentBranch gizmo gadget agent
@@ -993,6 +1005,11 @@ scratchpadOpen :: String -> String -> String -> IO ()
 scratchpadOpen gizmo gadget agent = do
   root <- getCurrentDirectory
   git_ root ["fetch", "-q", "--prune", "origin"]
+  -- A scratchpad is useful only when its accepted base is current.  Gadget
+  -- integrations legitimately lag main after another gadget is promoted; align
+  -- that stale ancestor before selecting the lane.  An integration ahead of or
+  -- diverged from main is pending work and is refused by this same predicate.
+  _ <- requireMainAtLatestAmalgamation root gizmo gadget
   path <- activeScratchpadPath root gizmo gadget agent
   let lane = gadgetAgentBranch gizmo gadget agent
       laneRef = "origin/" ++ lane
@@ -1253,9 +1270,27 @@ scratchpadEnqueue gizmo gadget agent argv = do
       ]
   git_ path ["push", "-q", "-f", "origin", "HEAD:refs/heads/" ++ gadgetAgentBranch gizmo gadget agent]
   (_, target, entries, queuePath) <- snapshotCurrentQueue root path gizmo gadget agent base
+  when (null entries) (fail "scratchpad-enqueue: no replay to queue")
+  QueueSupervisor.writeJob
+    root
+    QueueSupervisor.Job
+      { QueueSupervisor.jobGizmo = gizmo,
+        QueueSupervisor.jobGadget = gadget,
+        QueueSupervisor.jobAgent = agent,
+        QueueSupervisor.jobBase = base,
+        QueueSupervisor.jobTarget = target,
+        QueueSupervisor.jobDepth = length entries,
+        QueueSupervisor.jobLastFailure = Nothing
+      }
   publishReplayQueue root gizmo gadget agent "waiting" base entries
   RW.putStrLn ("scratchpad-enqueue: depth=" ++ show (length entries) ++ " target=" ++ target)
   RW.putStrLn ("  replay queue: " ++ queuePath)
+  if "--defer" `elem` argv
+    then RW.putStrLn "scratchpad-enqueue: deferred; run scratchpad-supervise to advance the queue"
+    else do
+      supervised <- QueueSupervisor.tryWithTargetLock root gizmo gadget (supervisePendingQueues root gizmo gadget)
+      when (isNothing supervised) $
+        RW.putStrLn "scratchpad-enqueue: supervisor already active; durable job left for its next scan"
 
 scratchpadQueue :: String -> String -> String -> IO ()
 scratchpadQueue gizmo gadget agent = do
@@ -1291,6 +1326,81 @@ publishReplayQueue root gizmo gadget agent state base entries = do
   _ <- publishCallsignMessage root agent "replay-queue" body
   pure ()
 
+withGadgetSubmissionLock :: String -> String -> IO a -> IO a
+withGadgetSubmissionLock gizmo gadget action = do
+  root <- getCurrentDirectory
+  QueueSupervisor.withTargetLock root gizmo gadget action
+
+-- | Advance every explicitly enqueued replay that is currently eligible.
+--
+-- Enqueue writes the durable job before trying this lock.  A concurrent
+-- supervisor therefore cannot lose a late arrival: it rescans after each
+-- promotion and once more before releasing the lock.  Failed jobs remain on
+-- disk with their diagnostic and are not retried in a tight loop.
+-- LLAMBDA-DESIGN:GOV-QUEUE-SUPERVISOR
+scratchpadSupervise :: String -> String -> [String] -> IO ()
+scratchpadSupervise gizmo gadget argv = do
+  root <- getCurrentDirectory
+  if "--clear-stale-lock" `elem` argv
+    then do
+      cleared <- QueueSupervisor.clearLock root gizmo gadget
+      RW.putStrLn ("queue-supervisor: stale lock " ++ if cleared then "cleared" else "not present")
+    else QueueSupervisor.withTargetLock root gizmo gadget (supervisePendingQueues root gizmo gadget)
+
+supervisePendingQueues :: FilePath -> String -> String -> IO ()
+supervisePendingQueues root gizmo gadget = loop []
+  where
+    loop attempted = do
+      jobs <- QueueSupervisor.pendingJobs root gizmo gadget
+      candidates <- forM [job | job <- jobs, QueueSupervisor.jobAgent job `notElem` attempted] $ \job -> do
+        views <- Parallel.landingViews gizmo gadget (QueueSupervisor.jobAgent job) []
+        let blockers = Parallel.submissionBlockers views
+            positions = [Parallel.planQueuePosition view | view <- views, Parallel.planQueuePosition view > 0]
+            priority = if null positions then maxBound else maximum positions
+        pure (priority, QueueSupervisor.jobAgent job, blockers, job)
+      case sortOn (\(priority, agent, _, _) -> (priority, agent)) [candidate | candidate@(_, _, blockers, _) <- candidates, null blockers] of
+        [] -> do
+          let waiting = [(QueueSupervisor.jobAgent job, blockers) | (_, _, blockers, job) <- candidates]
+          if null jobs
+            then RW.putStrLn "queue-supervisor: queue empty"
+            else do
+              RW.putStrLn ("queue-supervisor: " ++ show (length jobs) ++ " durable job(s) waiting")
+              forM_ waiting $ \(agent, blockers) ->
+                RW.putStrLn ("  " ++ agent ++ if null blockers then ": failed in this pass" else ": " ++ intercalate "; " blockers)
+        (_, agent, _, job) : _ -> do
+          RW.putStrLn ("queue-supervisor: submitting " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agent)
+          outcome <- try (scratchpadSubmitUnlocked gizmo gadget agent ["--message", "queue-supervisor: submit " ++ agent])
+          case outcome of
+            Right () -> do
+              QueueSupervisor.removeJob root job
+              RW.putStrLn ("queue-supervisor: completed " ++ agent)
+              loop attempted
+            Left (problem :: SomeException) -> do
+              QueueSupervisor.recordFailure root job (show problem)
+              _ <- try (publishCallsignMessage root agent "replay-queue-failed" (show problem)) :: IO (Either SomeException Callsign.Message)
+              RW.putStrLn ("queue-supervisor: retained failed job for " ++ agent ++ ": " ++ show problem)
+              loop (agent : attempted)
+
+-- LLAMBDA-DESIGN:GOV-ATOMIC-PLAN-ACCEPTANCE
+stageAcceleratorAcceptances :: FilePath -> String -> String -> String -> [Parallel.PlanView] -> IO ()
+stageAcceleratorAcceptances path gizmo gadget agent views =
+  withCurrentDirectory path $
+    forM_ views $ \view ->
+      when (Parallel.planQueuePosition view > 0) $ do
+        result <-
+          Accelerator.go
+            "accept"
+            [ gizmo,
+              gadget,
+              Parallel.planName view,
+              agent,
+              show (Parallel.planSlot view),
+              "--note",
+              "accepted by queue-supervised scratchpad promotion"
+            ]
+        unless ("wrote " `isPrefixOf` result) $
+          fail ("queue-supervisor: could not stage Accelerator acceptance: " ++ result)
+
 -- | Submit the work in an agent's scratchpad, all the way to main.
 --
 -- The scratchpad is a worktree on the agent's lane, so submission is: commit
@@ -1305,6 +1415,14 @@ publishReplayQueue root gizmo gadget agent state base entries = do
 -- reason to work in a scratchpad rather than the live tree.
 scratchpadSubmit :: String -> String -> String -> [String] -> IO ()
 scratchpadSubmit gizmo gadget agent argv = do
+  root <- getCurrentDirectory
+  withGadgetSubmissionLock gizmo gadget $ do
+    scratchpadSubmitUnlocked gizmo gadget agent argv
+    jobs <- QueueSupervisor.pendingJobs root gizmo gadget
+    mapM_ (QueueSupervisor.removeJob root) [job | job <- jobs, QueueSupervisor.jobAgent job == agent]
+
+scratchpadSubmitUnlocked :: String -> String -> String -> [String] -> IO ()
+scratchpadSubmitUnlocked gizmo gadget agent argv = do
   root <- getCurrentDirectory
   path <- activeScratchpadPath root gizmo gadget agent
   let lane = gadgetAgentBranch gizmo gadget agent
@@ -1358,6 +1476,11 @@ scratchpadSubmit gizmo gadget agent argv = do
           ++ expectedMain
           ++ "; renew the scratchpad before submission"
       )
+  -- Accelerator acceptance is part of the submitted replay, not a follow-up
+  -- mutation of the live tree.  If promotion fails this record remains only on
+  -- the agent lane.  If promotion succeeds the work and its ordering evidence
+  -- reach main atomically, which unblocks the next queued agent.
+  stageAcceleratorAcceptances path gizmo gadget agent planViews
   git_ path ["add", "-A"]
   replayed <- git path ["diff", "--cached", "--name-status"]
   unless (null (trimWhitespace replayed)) $ do
@@ -1383,10 +1506,19 @@ scratchpadSubmit gizmo gadget agent argv = do
   RW.putStrLn ("scratchpad-submit: promoted " ++ gizmo ++ "/" ++ gadget)
   -- Renew rather than re-point. Amalgamation has reset the lane, and a blind
   -- checkout here would discard anything the agent had not submitted. Renewal
-  -- carries that work over.
-  scratchpadRenew gizmo gadget agent
+  -- carries that work over. Promotion is the transaction boundary: a renewal
+  -- or Callsign failure after this point must not leave a supervisor job that
+  -- retries an already accepted submission.
+  renewal <- try (scratchpadRenew gizmo gadget agent) :: IO (Either SomeException ())
+  case renewal of
+    Right () -> pure ()
+    Left problem -> RW.putStrLn ("scratchpad-submit: promoted; scratchpad renewal needs attention: " ++ show problem)
   finalBase <- fromMaybe expectedMain <$> readScratchpadBase root gizmo gadget agent
-  publishReplayQueue root gizmo gadget agent "complete" finalBase []
+  let finalState = either (const "complete-renewal-failed") (const "complete") renewal
+  reported <- try (publishReplayQueue root gizmo gadget agent finalState finalBase []) :: IO (Either SomeException ())
+  case reported of
+    Right () -> pure ()
+    Left problem -> RW.putStrLn ("scratchpad-submit: promoted; Callsign completion report failed: " ++ show problem)
 
 -- | Refuse to start a scratchpad submission while integration contains an
 -- amalgamation that main has not yet received. If integration is merely behind
@@ -1678,19 +1810,25 @@ worktreeGuardCli argv = do
       unless allowUnlanded $
         fail "worktree-guard: refusing to destroy unlanded work"
 
--- | Read status against a target ref without consuming the caller's HEAD.
+-- | Read status against a target ref without changing HEAD or the index.
 --
--- A mixed reset is used here because the established drift parser compares the
--- worktree with the target in the index. Reset also moves HEAD, however, so a
--- refused guard used to make a local-only commit unreachable before its owner
--- could push it. Restoring HEAD in a finalizer preserves that recovery route
--- even when status collection itself fails.
+-- The old implementation used @reset --mixed@ and restored only HEAD.  Merely
+-- asking whether a landing was safe therefore silently unstaged every file in
+-- the collection.  A diff from the requested tree to the working tree already
+-- includes staged and unstaged changes.  Untracked paths are added explicitly.
+-- Renames are disabled so each side is represented by the same simple
+-- name-status row consumed by 'parseDriftRow'.
+-- LLAMBDA-DESIGN:GOV-NONMUTATING-DRIFT
 statusAgainstRef :: FilePath -> String -> IO String
 statusAgainstRef root ref = do
-  originalHead <- trimWhitespace <$> git root ["rev-parse", "HEAD"]
-  let restoreHead = git_ root ["update-ref", "HEAD", originalHead]
-  git_ root ["reset", "--mixed", "-q", ref]
-  git root ["status", "--porcelain", "-uall"] `finally` restoreHead
+  changed <- git root ["diff", "--name-status", "--no-renames", ref, "--"]
+  untracked <- git root ["ls-files", "--others", "--exclude-standard"]
+  pure
+    ( unlines
+        ( lines changed
+            ++ ["?? " ++ path | path <- lines untracked, not (null (trimWhitespace path))]
+        )
+    )
 
 -- | Whether the named agent already has a scratchpad worktree for this gadget.
 --
@@ -1997,7 +2135,7 @@ isLedger p =
 amalgamateCli :: [String] -> IO ()
 amalgamateCli argv
   | flag "--gadget" argv = case valuesAfter "--gadget" argv of
-      (gizmo : gadget : _) -> amalgamateGadget argv gizmo gadget
+      (gizmo : gadget : _) -> withGadgetSubmissionLock gizmo gadget (amalgamateGadget argv gizmo gadget)
       _ -> fail "--gadget requires gizmo and gadget"
   | otherwise = amalgamateRepo argv
 

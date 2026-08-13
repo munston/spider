@@ -10,6 +10,7 @@ library
                       OperationsHost.DecisionLedger
                       OperationsHost.Gearbox
                       OperationsHost.Parallel
+                      OperationsHost.QueueSupervisor
                       OperationsHost.ReplayQueue
                       OperationsHost.ScratchpadPath
   hs-source-dirs:     lib

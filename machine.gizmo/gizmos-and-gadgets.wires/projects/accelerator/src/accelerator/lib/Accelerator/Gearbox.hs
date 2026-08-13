@@ -17,12 +17,12 @@ data Maturity = Maturity
 
 gears :: [Gear]
 gears =
-  [ Gear "plan" "lib/Accelerator.hs" ["cellQueuePosition", "cellQueueAfter", "cellReplaySteps", "queuePredecessorBlockers", "queuePlanIssues"],
+  [ Gear "plan" "lib/Accelerator.hs" ["cellQueuePosition", "plannedPredecessors", "cellReplaySteps", "queuePredecessorBlockers", "queuePlanIssues", "cogReplayOrder", "cogOptionRefusal"],
     Gear "lane-plan" "../../../operations-hs/src/operations-hs/lib/OperationsHost/Parallel.hs" ["planQueuePosition", "planQueueBlockers", "submissionBlockers", "queueAnnouncement"],
     Gear "lane-lifecycle" "../../../operations-hs/src/operations-hs/lib/OperationsHost.hs" ["captureReplayQueue", "publishReplayQueue", "Parallel.submissionBlockers"],
     Gear "lane-replay" "../../../operations-hs/src/operations-hs/lib/OperationsHost/ReplayQueue.hs" ["LS_SCRATCHPAD_REPLAY_QUEUE_V1", "accepted-underlay", "writeSnapshot"],
     Gear "callsign" "../../../operations-hs/src/operations-hs/lib/OperationsHost/Callsign.hs" ["queueAnnouncement", "replay-queue coordination"],
-    Gear "contract" "../../../operations-hs/src/operations-hs/test/Spec.hs" ["Accelerator plans replay queue foundations", "accepted foundation unblocks replay", "Callsign brokers an ordered replay queue"],
+    Gear "contract" "../../../operations-hs/src/operations-hs/test/Spec.hs" ["queue supervisor promotes ordered scratchpads", "accepted foundation unblocks replay", "queue job survives failed submission"],
     Gear "gearbox" "lib/Accelerator/Gearbox.hs" ["mutationDetected", "coherence", "lane-lifecycle"]
   ]
 
