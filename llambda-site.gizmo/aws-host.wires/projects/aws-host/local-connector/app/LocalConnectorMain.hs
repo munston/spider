@@ -733,6 +733,9 @@ healthValueFor manager = do
         Nothing -> True
         Just (Right _) -> True
         Just (Left _) -> False
+      -- OverloadedStrings otherwise leaves the payload literal ambiguous
+      -- between aeson's Key and Value instances.
+      watcherStatus :: String
       watcherStatus = case watcher of
         Nothing -> "not-started"
         Just (Right _) -> "ready"
