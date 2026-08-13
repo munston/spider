@@ -1,67 +1,12 @@
 module Spock.Cog where
 
 import Control.Exception
-import Control.Monad
 import Data.List
 import Spock.Generate
 import Spock.Model
-import Spock.PatchRecovery
 import System.Directory
-import System.Exit
 import System.FilePath
 import System.IO
-import System.Process
-
-cogRecoverPatch :: IO String
-cogRecoverPatch = withScratch "spock-patch-recovery-" $ \root -> do
-  let repository = root </> "repository"
-      oldPatch = root </> "old.patch"
-      recoveredPatch = root </> "recovered.patch"
-  createDirectory repository
-  git_ repository ["init", "-q"]
-  writeFile (repository </> "shared.txt") "base\n"
-  writeFile (repository </> "landed.txt") "base\n"
-  commitAll repository "base"
-  base <- trim <$> git repository ["rev-parse", "HEAD"]
-  writeFile (repository </> "shared.txt") "old-patch\n"
-  writeFile (repository </> "landed.txt") "accepted\n"
-  writeFile (repository </> "advancing.txt") "new\n"
-  git_ repository ["add", "-A"]
-  patchBody <- git repository ["diff", "--cached", "--binary", base]
-  writeFile oldPatch patchBody
-  git_ repository ["reset", "-q", "--hard", base]
-  writeFile (repository </> "shared.txt") "current-main\n"
-  writeFile (repository </> "landed.txt") "accepted\n"
-  commitAll repository "current"
-  current <- trim <$> git repository ["rev-parse", "HEAD"]
-  result <- recoverPatch repository base oldPatch current recoveredPatch
-  recovered <- readStrict recoveredPatch
-  pure $
-    if recoveryChanged result == ["advancing.txt"]
-        && recoveryConflicts result == ["shared.txt"]
-        && "advancing.txt" `isInfixOf` recovered
-        && not ("landed.txt" `isInfixOf` recovered)
-        && not ("old-patch" `isInfixOf` recovered)
-      then "cog-spock-recover-patch: ok"
-      else "cog-spock-recover-patch: failed"
-
-commitAll :: FilePath -> String -> IO ()
-commitAll repository message = do
-  git_ repository ["add", "-A"]
-  git_ repository ["-c", "user.name=Spock Cog", "-c", "user.email=spock-cog@local", "commit", "-q", "-m", message]
-
-git :: FilePath -> [String] -> IO String
-git directory arguments = do
-  (status, output, problem) <- readProcessWithExitCode "git" ("-C" : directory : arguments) ""
-  case status of
-    ExitSuccess -> pure output
-    _ -> fail ("spock cog git failed: " ++ problem ++ output)
-
-git_ :: FilePath -> [String] -> IO ()
-git_ directory arguments = void (git directory arguments)
-
-trim :: String -> String
-trim = dropWhileEnd (`elem` ['\r', '\n', ' ', '\t']) . dropWhile (`elem` ['\r', '\n', ' ', '\t'])
 
 cogForge :: IO String
 cogForge = withScratch "spock-forge-" $ \root -> do

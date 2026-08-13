@@ -8,11 +8,11 @@ module Spock.Gearbox where
 import Spock.Model
 import Spock.Surface
 
-data Gear = TargetGoIs | FallbackGoIs | TargetCogRoutes | FallbackCogRoutes | PatchRecovery
+data Gear = TargetGoIs | FallbackGoIs | TargetCogRoutes | FallbackCogRoutes
   deriving (Eq, Show)
 
 gears :: [Gear]
-gears = [TargetGoIs, FallbackGoIs, TargetCogRoutes, FallbackCogRoutes, PatchRecovery]
+gears = [TargetGoIs, FallbackGoIs, TargetCogRoutes, FallbackCogRoutes]
 
 coherent :: RouteSurface -> RouteSurface -> Bool
 coherent = sameSurface
@@ -33,7 +33,7 @@ mutationDetected =
 report :: String
 report =
   unlines
-    [ "spock-gearbox: " ++ tag (length gears == 5 && mutationDetected),
+    [ "spock-gearbox: " ++ tag (length gears == 4 && mutationDetected),
       "gear-count: " ++ show (length gears),
       "mock-detected: " ++ tag mutationDetected
     ]
