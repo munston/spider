@@ -96,8 +96,7 @@ rem junction direction: a provider is established before its consumer. Leaving
 rem robocop to the [4/4] sweep put the provider after the consumer and only
 rem appeared to work because the dependency is library-only, so cabal pulled
 rem robocop's sources into elliot's build plan and repaired the order silently.
-echo [2c/4] robocop onepush --install-only
-call "%ROBOCOP_ONEPUSH%" --install-only --buttons "%BUTTONS_EXE%"
+call :run_onepush_script "[2c/4]" "machine.gizmo" "robocop" "%ROBOCOP_ONEPUSH%" "%BUTTONS_EXE%"
 if errorlevel 1 (
   goto fail
 )
@@ -113,8 +112,7 @@ if not exist "%ELLIOT_EXE%" (
   goto fail
 )
 
-echo [3b/4] elliot onepush --install-only
-call "%ELLIOT_ONEPUSH%" --install-only --buttons "%BUTTONS_EXE%"
+call :run_onepush_script "[3b/4]" "machine.gizmo" "elliot" "%ELLIOT_ONEPUSH%" "%BUTTONS_EXE%"
 if errorlevel 1 (
   goto fail
 )
@@ -144,8 +142,7 @@ for /d %%D in ("%GIZMOS%*") do (
         )
 
         if "!SKIP!"=="0" (
-          echo   elliot onepush: !GZ! gadget %%G
-          call :run_elliot "!AUTHORITY!" "%%G"
+          call :run_elliot "!AUTHORITY!" "%%G" "!GZ!"
 
           if errorlevel 1 (
             goto fail
@@ -164,6 +161,29 @@ popd >nul
 endlocal
 exit /b 0
 
+:run_onepush_script
+set "RUN_LOG=%TEMP%\llambda-installer-%RANDOM%-%RANDOM%.log"
+call "%~4" --install-only --buttons "%~5" >"!RUN_LOG!" 2>&1
+set "RUN_RC=!ERRORLEVEL!"
+
+if not "!RUN_RC!"=="0" (
+  echo %~1 %~3 onepush --install-only
+  type "!RUN_LOG!"
+  del /q "!RUN_LOG!" >nul 2>nul
+  exit /b !RUN_RC!
+)
+
+findstr /c:"wires:cabal:begin" /c:"garrage stage=build" /c:"gofur stage=install" "!RUN_LOG!" >nul
+if errorlevel 1 (
+  echo skip %~2 gadget %~3: current
+) else (
+  echo %~1 %~3 onepush --install-only
+  type "!RUN_LOG!"
+)
+
+del /q "!RUN_LOG!" >nul 2>nul
+exit /b 0
+
 :run_elliot
 pushd "%MACHINE%" >nul
 if errorlevel 1 (
@@ -171,11 +191,29 @@ if errorlevel 1 (
   exit /b 1
 )
 
-"%ELLIOT_EXE%" --authority "%~1" --target "%~2" onepush --install-only
-set "RUN_RC=%ERRORLEVEL%"
+set "RUN_LOG=%TEMP%\llambda-installer-%RANDOM%-%RANDOM%.log"
+"%ELLIOT_EXE%" --authority "%~1" --target "%~2" onepush --install-only >"!RUN_LOG!" 2>&1
+set "RUN_RC=!ERRORLEVEL!"
 
+if not "!RUN_RC!"=="0" (
+  echo   elliot onepush: %~3 gadget %~2
+  type "!RUN_LOG!"
+  del /q "!RUN_LOG!" >nul 2>nul
+  popd >nul
+  exit /b !RUN_RC!
+)
+
+findstr /c:"wires:cabal:begin" /c:"garrage stage=build" /c:"gofur stage=install" "!RUN_LOG!" >nul
+if errorlevel 1 (
+  echo   skip %~3 gadget %~2: current
+) else (
+  echo   elliot onepush: %~3 gadget %~2
+  type "!RUN_LOG!"
+)
+
+del /q "!RUN_LOG!" >nul 2>nul
 popd >nul
-exit /b %RUN_RC%
+exit /b 0
 
 :fail
 set "INSTALL_RC=%ERRORLEVEL%"
