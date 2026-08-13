@@ -9,6 +9,7 @@ library
       Spoons
       , Spoons.Gearbox
       , Spoons.Recovery
+      , Spoons.RecoveryTransaction
       , Spoons.Surface
 
   hs-source-dirs:

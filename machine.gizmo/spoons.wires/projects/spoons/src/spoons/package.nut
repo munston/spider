@@ -10,5 +10,6 @@ exposes:
   Spoons
   Spoons.Gearbox
   Spoons.Recovery
+  Spoons.RecoveryTransaction
   Spoons.Surface
 go-is: Spoons.go

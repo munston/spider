@@ -6,6 +6,7 @@ import Data.List
 import qualified OperationsHost
 import qualified ReadWriteAndType as RW
 import Spoons.Surface
+import Spoons.RecoveryTransaction
 import System.Directory
 import System.Exit
 import System.FilePath
@@ -23,30 +24,26 @@ recoveryRoot root = root </> ".spoons" </> "bin"
 snapshot :: FilePath -> IO String
 snapshot root = do
   let destination = recoveryRoot root
-  createDirectoryIfMissing True destination
-  copied <- forM recoveryTools $ \tool -> do
+  resolved <- forM recoveryTools $ \tool -> do
     source <- firstPresent (installedCandidates root tool)
-    let target = destination </> toolRecovery tool
-        present = maybe False (const True) source
-    forM_ source (`copyFile` target)
-    pure (toolName tool, present)
-  pure (unlines (["spoons snapshot: " ++ tag (all snd copied)] ++ map render copied))
-  where
-    render (name, present) = name ++ ": " ++ tag present
+    pure (tool, source)
+  let missing = [toolName tool | (tool, Nothing) <- resolved]
+  if not (null missing)
+    then pure (unlines ("spoons snapshot: refused" : map (\name -> name ++ ": missing") missing))
+    else do
+      replaceDirectoryFromFiles destination [(source, toolRecovery tool) | (tool, Just source) <- resolved]
+      pure (unlines ("spoons snapshot: ok" : [toolName tool ++ ": ok" | (tool, _) <- resolved]))
 
 restore :: FilePath -> IO String
 restore root = do
-  restored <- forM recoveryTools $ \tool -> do
-    let source = recoveryRoot root </> toolRecovery tool
-        target = root </> toolInstalled tool
-    present <- doesFileExist source
-    when present $ do
-      createDirectoryIfMissing True (takeDirectory target)
-      copyFile source target
-    pure (toolName tool, present)
-  pure (unlines (["spoons restore: " ++ tag (all snd restored)] ++ map render restored))
-  where
-    render (name, present) = name ++ ": " ++ tag present
+  let replacements =
+        [ Replacement
+            (recoveryRoot root </> toolRecovery tool)
+            (root </> toolInstalled tool)
+          | tool <- recoveryTools
+        ]
+  replaceFiles replacements
+  pure (unlines ("spoons restore: ok" : [toolName tool ++ ": ok" | tool <- recoveryTools]))
 
 runRecoveryTool :: FilePath -> String -> [String] -> IO String
 runRecoveryTool root name args =
@@ -86,7 +83,9 @@ runLinked name _ = pure ("spork fallback unavailable: " ++ name)
 runProcessTool :: [String] -> FilePath -> IO String
 runProcessTool args path = do
   (code, out, err) <- readProcessWithExitCode path args ""
-  pure ("spoons tool: " ++ path ++ "\nexit: " ++ showCode code ++ "\n" ++ out ++ err)
+  case code of
+    ExitSuccess -> pure ("spoons tool: " ++ path ++ "\nexit: 0\n" ++ out ++ err)
+    ExitFailure number -> fail ("spoons tool failed: " ++ path ++ " (exit " ++ show number ++ ")\n" ++ out ++ err)
 
 chooseTool :: FilePath -> Tool -> IO (Maybe FilePath)
 chooseTool root tool = do
@@ -114,15 +113,15 @@ fallbackSurvivesMissingTargets =
 
 stageDistribution :: FilePath -> FilePath -> IO String
 stageDistribution root destination = do
-  createDirectoryIfMissing True destination
-  copied <- forM distributionNames $ \name -> do
+  resolved <- forM distributionNames $ \name -> do
     source <- distributionSource root name
-    case source of
-      Nothing -> pure (name, False)
-      Just path -> copyFile path (destination </> takeFileName path) >> pure (name, True)
-  pure (unlines (["spoons distribution: " ++ tag (all snd copied)] ++ map render copied))
-  where
-    render (name, present) = name ++ ": " ++ tag present
+    pure (name, source)
+  let missing = [name | (name, Nothing) <- resolved]
+  if not (null missing)
+    then pure (unlines ("spoons distribution: refused" : map (\name -> name ++ ": missing") missing))
+    else do
+      replaceDirectoryFromFiles destination [(source, takeFileName source) | (_, Just source) <- resolved]
+      pure (unlines ("spoons distribution: ok" : [name ++ ": ok" | (name, _) <- resolved]))
 
 distributionSource :: FilePath -> String -> IO (Maybe FilePath)
 distributionSource root name = firstPresent candidates
@@ -141,11 +140,7 @@ firstPresent (path : rest) = do
 
 installedCandidates :: FilePath -> Tool -> [FilePath]
 installedCandidates root tool =
-  (root </> toolInstalled tool) :
-    [ root </> "machine.gizmo" </> "gizmos-and-gadgets.wires" </> "projects" </> package </> "src" </> package </> "bin" </> exe "accelerator"
-      | toolName tool == "accelerator",
-        package <- ["operations-hs", "gizmo-runtime", "merlin"]
-    ]
+  [root </> toolInstalled tool]
 
 showCode :: ExitCode -> String
 showCode ExitSuccess = "0"
@@ -154,3 +149,28 @@ showCode (ExitFailure code) = show code
 tag :: Bool -> String
 tag True = "ok"
 tag False = "missing"
+
+atomicRecoveryCog :: IO Bool
+atomicRecoveryCog =
+  RW.withTempDirectory "spoons-atomic-recovery-" $ \root -> do
+    forM_ recoveryTools $ \tool -> do
+      let installed = root </> toolInstalled tool
+      createDirectoryIfMissing True (takeDirectory installed)
+      RW.writeFileTextAs installed ("v1:" ++ toolName tool ++ "\n")
+    firstSnapshot <- snapshot root
+    let missingTool = last recoveryTools
+    forM_ recoveryTools $ \tool -> RW.writeFileTextAs (root </> toolInstalled tool) ("v2:" ++ toolName tool ++ "\n")
+    removeFile (root </> toolInstalled missingTool)
+    refusedSnapshot <- snapshot root
+    preserved <- RW.readFileStrict (recoveryRoot root </> toolRecovery (head recoveryTools))
+    forM_ recoveryTools $ \tool -> RW.writeFileTextAs (root </> toolInstalled tool) ("live:" ++ toolName tool ++ "\n")
+    removeFile (recoveryRoot root </> toolRecovery missingTool)
+    refusedRestore <- try (restore root) :: IO (Either SomeException String)
+    live <- mapM (RW.readFileStrict . (root </>) . toolInstalled) recoveryTools
+    pure
+      ( "spoons snapshot: ok" `isInfixOf` firstSnapshot
+          && "spoons snapshot: refused" `isInfixOf` refusedSnapshot
+          && preserved == "v1:" ++ toolName (head recoveryTools) ++ "\n"
+          && either (const True) (const False) refusedRestore
+          && live == ["live:" ++ toolName tool ++ "\n" | tool <- recoveryTools]
+      )

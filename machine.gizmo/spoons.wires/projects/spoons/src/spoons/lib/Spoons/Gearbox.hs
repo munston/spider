@@ -1,6 +1,7 @@
 module Spoons.Gearbox where
 
 import Data.List
+import Spoons.Recovery
 import Spoons.Surface
 
 data Gear = Gear String [String]
@@ -33,14 +34,16 @@ mutationDetected = coherent gears && all (not . coherent) mutations
   where
     mutations = [take index gears ++ drop (index + 1) gears | index <- [0 .. length gears - 1]]
 
-report :: String
-report =
-  unlines
-    [ "spoons-gearbox: " ++ tag (coherent gears),
-      "gear-count: " ++ show (length gears),
-      "mutation-detected: " ++ tag mutationDetected,
-      "surface-evidence: " ++ tag (all (`isInfixOf` gearText) ["OperationsHost.go", "Accelerator.go", "gofur", "llambda-micron"])
-    ]
+report :: IO String
+report = do
+  atomic <- atomicRecoveryCog
+  pure $
+    unlines
+      [ "spoons-gearbox: " ++ tag (coherent gears && mutationDetected && atomic),
+        "gear-count: " ++ show (length gears),
+        "mutation-detected: " ++ tag mutationDetected,
+        "atomic-recovery: " ++ tag atomic
+      ]
   where
     tag True = "ok"
     tag False = "failed"
