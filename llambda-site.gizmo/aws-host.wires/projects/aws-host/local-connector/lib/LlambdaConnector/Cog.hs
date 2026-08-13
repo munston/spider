@@ -4,6 +4,8 @@ module LlambdaConnector.Cog where
 
 import Crypto.Error
 import qualified Crypto.PubKey.Ed25519 as Ed25519
+import Control.Concurrent
+import Control.Exception
 import Data.Aeson
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Lazy.Char8 as BL
@@ -17,6 +19,14 @@ import qualified DownloadWatcher as Watcher
 import qualified Landing
 import LlambdaConnector.Gearbox
 import qualified SignedMessages
+import System.Directory
+import System.Environment
+import System.FilePath
+import System.IO
+import System.Process
+import System.Timeout
+import qualified ReadWriteAndType as RW
+import qualified ReadWriteAndType.Version as Version
 
 connectorCogReport :: IO String
 connectorCogReport = do
@@ -35,6 +45,8 @@ connectorCogReport = do
 connectorGears :: IO [Gear]
 connectorGears = do
   identityGears <- identityChecks
+  (watcherReady, watcherCompletion) <- watcherLifecycle
+  replHandle <- replHandleCheck
   pure
     ( [ Gear "CONN-COLLECTION-SYMBOL" collectionSymbol,
         Gear "CONN-ORIGIN-GATE" originGate,
@@ -42,7 +54,11 @@ connectorGears = do
         Gear "CONN-PATCH-PATH" envelopePaths,
         Gear "CONN-TOKEN-AUTH" envelopeAuthorization,
         Gear "CONN-WATCH-BASELINE" watcherBaseline,
+        Gear "CONN-WATCH-READY" watcherReady,
+        Gear "CONN-WATCH-COMPLETION" watcherCompletion,
         Gear "CONN-WATCH-STABLE" watcherStable,
+        Gear "CONN-REPL-HANDLE" replHandle,
+        Gear "CONN-VERSION-STAMP" versionStamp,
         Gear "CONN-PATCH-IDEMPOTENT" resultIdempotency,
         Gear "CONN-MICRON-TRUSTED-ROOT" micronTrustedRoot,
         Gear "CONN-SPAWN-RESULT" spawnResult,
@@ -78,6 +94,67 @@ watcherBaseline = Watcher.changedDownloads oldSnapshot newSnapshot == ["new.json
 
 watcherStable :: Bool
 watcherStable = Watcher.downloadStable 100 100 && not (Watcher.downloadStable 100 101)
+
+versionStamp :: Bool
+versionStamp =
+  let version = Version.Version 0 2 11 0
+      cabalText = "cabal-version: 3.0\nname: local-connector\nversion: 0.2.0.0\n"
+   in Version.parseVersion (Version.renderVersionFull version) == Right version
+        && Version.rewriteCabalVersion version cabalText
+          == Right "cabal-version: 3.0\nname: local-connector\nversion: 0.2.11.0\n"
+
+-- A pipe is non-seekable and reproduces the console failure. Preparing it a
+-- second time after one character has been buffered must be a no-op.
+replHandleCheck :: IO Bool
+replHandleCheck = do
+  (_, output, _, processHandle) <-
+    createProcess (proc "cmd.exe" ["/c", "echo await"]) {std_out = CreatePipe}
+  case output of
+    Nothing -> waitForProcess processHandle >> pure False
+    Just handle -> do
+      outcome <- try $ do
+        RW.prepareHandle handle
+        _ <- hGetChar handle
+        RW.prepareHandle handle
+      hClose handle
+      _ <- waitForProcess processHandle
+      pure (either (const False) (const True) (outcome :: Either SomeException ()))
+
+-- Exercise the actual watcher and the actual await subscription. The delay is
+-- intentional: it proves that a completion produced before `await` is entered
+-- remains buffered instead of being lost to a competing scanner.
+watcherLifecycle :: IO (Bool, Bool)
+watcherLifecycle = withTemporaryDownloads $ \downloads -> do
+  manager <- Watcher.newDownloadManager
+  bracket (forkIO (Watcher.watchDownloads manager)) killThread $ \_ -> do
+    ready <- timeout 2000000 (Watcher.awaitWatcherReady manager)
+    case ready of
+      Just (Right watched) -> do
+        let incoming = downloads </> "incoming.json"
+        RW.writeFileTextAs incoming "{}"
+        threadDelay 3500000
+        completed <- timeout 1000000 (Watcher.awaitDownloads manager)
+        pure (equalPath watched downloads, fmap (map takeFileName) completed == Just ["incoming.json"])
+      _ -> pure (False, False)
+
+withTemporaryDownloads :: (FilePath -> IO a) -> IO a
+withTemporaryDownloads action = do
+  temporary <- getTemporaryDirectory
+  bracket (freshDirectory temporary) removeDirectoryRecursive $ \downloads -> do
+    previous <- lookupEnv "LLAMBDA_DOWNLOADS_DIR"
+    bracket_ (setEnv "LLAMBDA_DOWNLOADS_DIR" downloads) (restore previous) (action downloads)
+  where
+    freshDirectory temporary = do
+      (path, handle) <- openTempFile temporary "llambda-connector-cog"
+      hClose handle
+      removeFile path
+      createDirectory path
+      canonicalizePath path
+    restore Nothing = unsetEnv "LLAMBDA_DOWNLOADS_DIR"
+    restore (Just value) = setEnv "LLAMBDA_DOWNLOADS_DIR" value
+
+equalPath :: FilePath -> FilePath -> Bool
+equalPath left right = normalise left == normalise right
 
 originGate :: Bool
 originGate =
