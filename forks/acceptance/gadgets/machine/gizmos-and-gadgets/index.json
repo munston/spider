@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-08-13T20:45:19Z",
-  "current_epoch": 47,
+  "created_at": "2026-08-13T20:55:42Z",
+  "current_epoch": 48,
   "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
   "gadget": "gizmos-and-gadgets",
   "gizmo": "machine",
-  "required_commit": "ff90918d4f45a3f354c9177b991cd21629e2d45e"
+  "required_commit": "7b6912c56a3f6c2f101cce4e34a91dfc30f14128"
 }
