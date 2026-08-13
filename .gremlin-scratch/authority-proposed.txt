@@ -1,1 +1,0 @@
-# machine.gadgets -- composition authority for the machine gizmo.

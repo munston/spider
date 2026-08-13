@@ -1,7 +1,0 @@
-test-suite: spock-cog
-type: exitcode-stdio-1.0
-main-is: CogMain.hs
-source-dirs:
-  cog
-depends:
-  spock

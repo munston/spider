@@ -1,9 +1,0 @@
-{
-  "format": "LS_FORK_JSON_PATCH_V1",
-  "agent": "ed",
-  "title": "descriptor add read-write-and-type",
-  "semantic": "LS_DESCRIPTOR_EDIT_V1",
-  "files": [
-    {"op": "upsert", "path": "machine.gizmo\\spock.wires\\projects\\spock\\src\\spock\\package.nut", "content": "name: spock\ndepends:\n  read-write-and-type\n  directory\n  filepath\nexposes:\n  Spock\n  Spock.Cog\n  Spock.Generate\n  Spock.Model\n  Spock.Surface\ngo-is: Spock.go\n"}
-  ]
-}
