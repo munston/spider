@@ -15,13 +15,18 @@
 -- beside them.
 module OperationsHost.Base where
 
+import Control.Concurrent
 import Control.Exception
+import Control.Monad
 import Data.Char
+import Data.IORef
 import Data.List
+import Data.Time.Clock
 import System.Directory
 import System.Exit
 import System.FilePath
 import System.IO
+import System.IO.Unsafe
 import ReadWriteAndType.CommandProcessor
 import qualified ReadWriteAndType.CommandProcessor as Cmd
 import qualified ReadWriteAndType as RW
@@ -113,8 +118,85 @@ valuesAfter k (x : xs)
 -- Git helpers
 
 -- | Run git, capturing stdout and stderr under CommandProcessor text policy.
+-- | Every git call the operations layer makes, with the slow ones narrated.
+--
+-- Landing runs dozens of git operations and captures the output of all of them,
+-- so a fetch or a worktree add against a large repository showed nothing at all
+-- while it ran. From outside, a landing that was working and a landing that was
+-- wedged looked identical: one line saying micron had started, then silence for
+-- minutes.
+--
+-- Announcing every call would bury the console, because most return in
+-- milliseconds. So a call says nothing unless it is still running after a
+-- second, and then it names itself and reports how long it took. Quiet means
+-- fast, and anything you see is something that was actually worth waiting for.
 gitCapture :: FilePath -> [String] -> IO (ExitCode, String, String)
-gitCapture root args = Cmd.captureIn (Just root) "git" args
+gitCapture root args = do
+  slow <- newIORef False
+  herald <-
+    forkIO
+      ( do
+          threadDelay 1000000
+          writeIORef slow True
+          RW.putStrLn ("  ops: " ++ prettyGit args ++ " ...")
+      )
+  started <- getCurrentTime
+  outcome <- Cmd.captureIn (Just root) "git" args `finally` killThread herald
+  -- A push changes what origin holds, so the next reader must not be served
+  -- from the fetch window. Invalidating here rather than at each call site
+  -- covers pushes made from promotion worktrees too, which do not share this
+  -- root and could otherwise leave the cache claiming freshness it lost.
+  when ("push" `elem` args) invalidateOriginFetch
+  announced <- readIORef slow
+  when announced $ do
+    ended <- getCurrentTime
+    RW.putStrLn
+      ("  ops: " ++ prettyGit args ++ " done in " ++ show (round (diffUTCTime ended started) :: Int) ++ "s")
+  pure outcome
+
+-- | A git invocation short enough to read in a console.
+--
+-- Refs and paths are the long part and the least informative: the verb and its
+-- subject say what is happening, and a full ref spec wraps the line. Long
+-- arguments keep their tail, because that is where a branch or gadget name is.
+prettyGit :: [String] -> String
+prettyGit args = "git " ++ unwords (map shorten (take 4 (filter informative args)))
+  where
+    informative argument = not ("-q" == argument || "--quiet" == argument)
+    shorten argument
+      | length argument <= 34 = argument
+      | otherwise = "..." ++ drop (length argument - 31) argument
+
+-- | When origin was last fetched in this run.
+{-# NOINLINE lastOriginFetch #-}
+lastOriginFetch :: IORef (Maybe UTCTime)
+lastOriginFetch = unsafePerformIO (newIORef Nothing)
+
+-- | Fetch origin, but not again if it was just fetched.
+--
+-- A landing calls this from dozens of places -- before a guard, before a
+-- promotion, after a push, inside a loop over integration refs -- because each
+-- step wants to be sure it is reasoning about current refs. Individually that
+-- is right; collectively it fetched the same repository forty-odd times in one
+-- run, and against three hundred megabytes that is most of a minute spent
+-- confirming nothing had changed.
+--
+-- A few seconds of staleness is safe here because within one landing this
+-- process is the only writer, and its own pushes update the remote-tracking
+-- refs directly. The window is short enough that a genuinely concurrent change
+-- is still picked up by the next phase.
+fetchOrigin :: FilePath -> IO ()
+fetchOrigin root = do
+  now <- getCurrentTime
+  previous <- readIORef lastOriginFetch
+  let recent = maybe False (\stamp -> diffUTCTime now stamp < 10) previous
+  unless recent $ do
+    git_ root ["fetch", "-q", "--prune", "origin"]
+    writeIORef lastOriginFetch (Just now)
+
+-- | Force the next 'fetchOrigin' to go to the remote.
+invalidateOriginFetch :: IO ()
+invalidateOriginFetch = writeIORef lastOriginFetch Nothing
 
 git :: FilePath -> [String] -> IO String
 git root args = do
@@ -192,13 +274,59 @@ forceAlign root branch source = do
 safeRemoveDir :: FilePath -> IO ()
 safeRemoveDir p = removeDirectoryRecursive p `catch` \(_ :: SomeException) -> pure ()
 
+-- | A disposable worktree at a known path.
+--
+-- The directory is cleared first, and then the registration is too. Removing
+-- only the directory leaves git holding an administrative entry for it, and the
+-- next add refuses with "missing but already registered" -- so one interrupted
+-- run poisoned that path for every run after it, and the recovery was a manual
+-- prune. Any failure between add and remove leaves exactly that state, which
+-- makes it the normal case rather than an unlucky one.
 worktree :: FilePath -> FilePath -> String -> IO FilePath
 worktree root token ref = do
   let p = root </> forksDir </> token
   safeRemoveDir p
+  git_ root ["worktree", "prune"]
   createDirectoryIfMissing True (takeDirectory p)
   git_ root ["worktree", "add", "-q", "--detach", p, ref]
   pure p
+
+-- | A worktree holding only the directories named, and nothing else.
+--
+-- A full checkout of this collection is sixty megabytes across seventeen
+-- hundred files, and most of it is content a governance operation never reads:
+-- the shipped installer payload, the site's images. Materialising all of it to
+-- write one regenerated file cost several seconds per worktree, on an operation
+-- that runs on most installer passes.
+--
+-- Sparse checkout keeps that cost proportional to what is actually being
+-- written. Paths outside the cone are marked skip-worktree rather than missing,
+-- so `git add -A` still sees a complete tree and will not stage their deletion
+-- -- which is what makes this safe to commit from.
+--
+-- Falls back to a full checkout if sparse setup fails, because a slow landing
+-- is better than a wrong one.
+sparseWorktree :: FilePath -> FilePath -> String -> [FilePath] -> IO FilePath
+sparseWorktree root token ref directories = do
+  let p = root </> forksDir </> token
+  safeRemoveDir p
+  git_ root ["worktree", "prune"]
+  createDirectoryIfMissing True (takeDirectory p)
+  git_ root ["worktree", "add", "-q", "--no-checkout", "--detach", p, ref]
+  outcome <-
+    try
+      ( do
+          git_ p ["sparse-checkout", "init", "--cone"]
+          git_ p (["sparse-checkout", "set"] ++ nub directories)
+          git_ p ["checkout", "-q"]
+      ) ::
+      IO (Either SomeException ())
+  case outcome of
+    Right () -> pure p
+    Left _ -> do
+      git_ p ["sparse-checkout", "disable"] `catch` \(_ :: SomeException) -> pure ()
+      git_ p ["checkout", "-q"]
+      pure p
 
 removeWorktree :: FilePath -> FilePath -> IO ()
 removeWorktree root p = git_ root ["worktree", "remove", "--force", p] `catch` \(_ :: SomeException) -> safeRemoveDir p

@@ -21,6 +21,7 @@ import Control.Monad
 import Data.Aeson
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.Char
+import Data.IORef
 import Data.List
 import Data.Time.Clock
 import Data.Time.Format
@@ -134,9 +135,12 @@ runMicronVisible patchId spec = do
     (Just outHandle, Just errHandle) -> do
       outDone <- newEmptyMVar
       errDone <- newEmptyMVar
-      _ <- forkFinally (streamMicron patchId "micron-stdout" outHandle) (putMVar outDone)
-      _ <- forkFinally (streamMicron patchId "micron-stderr" errHandle) (putMVar errDone)
+      spoken <- newIORef (0 :: Int)
+      _ <- forkFinally (streamMicron spoken patchId "micron-stdout" outHandle) (putMVar outDone)
+      _ <- forkFinally (streamMicron spoken patchId "micron-stderr" errHandle) (putMVar errDone)
+      pulse <- forkIO (micronPulse patchId spoken 0 (-1))
       code <- Cmd.waitForProcess processHandle
+      killThread pulse
       out <- streamText <$> takeMVar outDone
       err <- streamText <$> takeMVar errDone
       progress patchId "micron-exit" ("code=" ++ show code)
@@ -146,8 +150,35 @@ runMicronVisible patchId spec = do
       progress patchId "micron-exit" ("code=" ++ show code ++ " output pipes unavailable")
       pure (code, "", "")
 
-streamMicron :: Maybe String -> String -> IO.Handle -> IO String
-streamMicron patchId stream handle = do
+-- | Say that micron is alive while it is saying nothing itself.
+--
+-- Landing can sit silent for minutes -- waiting on a submission lock, fetching,
+-- amalgamating, compiling -- and the console showed only "starting
+-- llambda-micron" for the whole of it, which reads as a hang rather than as
+-- work. There is no way from the outside to tell a slow landing from a wedged
+-- one, so the run says so itself.
+--
+-- The line count distinguishes the two cases that matter: silent since the last
+-- tick means micron is inside one long step, while a rising count means it is
+-- progressing and merely verbose. Ticks stop as soon as the process exits.
+micronPulse :: Maybe String -> IORef Int -> Int -> Int -> IO ()
+micronPulse patchId spoken elapsed lastSeen = do
+  threadDelay 15000000
+  let seconds = elapsed + 15
+  seen <- readIORef spoken
+  progress
+    patchId
+    "micron-waiting"
+    ( show seconds
+        ++ "s elapsed; "
+        ++ show seen
+        ++ " line(s) so far"
+        ++ (if seen == lastSeen then "; silent since the last check" else "")
+    )
+  micronPulse patchId spoken seconds seen
+
+streamMicron :: IORef Int -> Maybe String -> String -> IO.Handle -> IO String
+streamMicron spoken patchId stream handle = do
   RW.prepareHandle handle
   collect []
   where
@@ -157,6 +188,7 @@ streamMicron patchId stream handle = do
         then pure (unlines (reverse accumulated))
         else do
           line <- IO.hGetLine handle
+          modifyIORef' spoken (+ 1)
           progress patchId stream line
           collect (line : accumulated)
 
@@ -265,7 +297,19 @@ strip :: String -> String
 strip = dropWhileEnd isSpace . dropWhile isSpace
 
 record :: Maybe String -> Maybe String -> String -> String -> String -> Bool -> Maybe Bool -> [String] -> String -> IO LandingResult
-record interaction patchId collection target agent landOk buildOk diagnostics summary = do
+record = recordWith True
+
+-- | Record a result without asking the mog about it.
+--
+-- The mog's own advisory is recorded as a result, so that it travels the same
+-- encrypted channel as the failure it explains. Its record is a failure too,
+-- which would ask the mog to advise on its own advice, and again on that --
+-- one live provider turn per round, for ever.
+recordAdvisory :: Maybe String -> Maybe String -> String -> String -> String -> Bool -> Maybe Bool -> [String] -> String -> IO LandingResult
+recordAdvisory = recordWith False
+
+recordWith :: Bool -> Maybe String -> Maybe String -> String -> String -> String -> Bool -> Maybe Bool -> [String] -> String -> IO LandingResult
+recordWith advise interaction patchId collection target agent landOk buildOk diagnostics summary = do
   path <- resultsPath
   createDirectoryIfMissing True (takeDirectory path)
   existing <- readResults
@@ -292,7 +336,11 @@ record interaction patchId collection target agent landOk buildOk diagnostics su
     Nothing -> pure ()
     Just interactionId -> do
       progress patchId "message-publish" ("interaction=" ++ interactionId)
-      _ <- SignedMessages.leaveMessageFor interactionId "landing-result" (BL.unpack (encode entry))
+      -- The status projection, not the whole entry. The signed message is
+      -- stored and shared unencrypted, so anything placed here is readable by
+      -- any holder of the share token; the diagnostics belong to the encrypted
+      -- results channel and travel there instead. See 'landingStatus'.
+      _ <- SignedMessages.leaveMessageFor interactionId "landing-result" (BL.unpack (encode (landingStatus entry)))
       progress patchId "message-ready" ("result=" ++ show issued ++ " waiting for browser collection")
       -- Advise on any failure, not only a failed compile.
       --
@@ -306,7 +354,18 @@ record interaction patchId collection target agent landOk buildOk diagnostics su
       -- and the caller holds the download lock for as long as it takes. Blocking
       -- here stalls every later patch behind one slow answer. The advisory is
       -- worth waiting for but nothing is waiting on it.
-      unless (resultOk entry) (void (forkIO (Mog.adviseCompileFailure interactionId issued patchId summary diagnostics)))
+      when advise $
+        unless (resultOk entry) $
+          void
+            ( forkIO
+                ( Mog.adviseCompileFailure
+                    (publishMogAdvice interactionId patchId collection target agent)
+                    issued
+                    patchId
+                    summary
+                    diagnostics
+                )
+            )
       pure ()
   pure entry
 
@@ -332,8 +391,57 @@ readPendingResults = do
       case resultInteraction entry of
         Nothing -> pure True
         Just interaction -> do
-          signed <- SignedMessages.ensureLandingResult interaction (resultId entry) (BL.unpack (encode entry))
+          signed <- SignedMessages.ensureLandingResult interaction (resultId entry) (BL.unpack (encode (landingStatus entry)))
           pure (publicationAllowed (resultInteraction entry) signed)
+
+-- | How the mog's advisory reaches the account.
+--
+-- Recorded as a result rather than published as its own signed message, for
+-- two reasons. A signed message is not encrypted, and the advice quotes the
+-- diagnostics and proposes edits to this codebase, so it is exactly the kind of
+-- content the encrypted channel exists for. And the advice is only meaningful
+-- beside the failure it explains, so it carries the original diagnostics with
+-- it: one artefact holding the compiler's account and the mog's reading of it,
+-- rather than two the reader has to correlate by result id.
+--
+-- The status that travels in clear still names the patch and says it failed, so
+-- a reader without the key learns that advice exists and which landing it
+-- belongs to, without any of its content.
+publishMogAdvice :: String -> Maybe String -> String -> String -> String -> String -> [String] -> IO ()
+publishMogAdvice interactionId patchId collection target agent adviceSummary adviceDiagnostics =
+  void (recordAdvisory (Just interactionId) patchId collection target agent False Nothing adviceDiagnostics adviceSummary)
+
+-- | The part of a result that is allowed to travel in clear.
+--
+-- The signed message is stored and shared unencrypted -- it is signed for
+-- authenticity, not sealed for confidentiality -- so whatever it carries is
+-- readable by anyone holding the share token. Sending the whole result there
+-- put the diagnostics beside the encrypted copy in plaintext, and the weaker
+-- channel then defined the actual protection: the AES-GCM work on /results was
+-- guarding bytes that were being published in the clear next to it.
+--
+-- What stays is outcome, not content: which patch, against which target, at
+-- what time, and whether it landed and built. That is what a remote reader
+-- needs to say "patch 029 failed", and it names nothing about the machine or
+-- the code. 'summary' is deliberately excluded even though it reads like a
+-- label, because it embeds compiler and tool text -- "gofur install failed
+-- for: aws-host/local-connector; see C:\\..." -- and 'diagnostics' is the
+-- payload this exists to keep sealed.
+--
+-- The id is retained because 'landingResultAcknowledged' matches acknowledged
+-- messages to results by it.
+landingStatus :: LandingResult -> Value
+landingStatus r =
+  object
+    [ "id" .= resultId r,
+      "interaction_id" .= resultInteraction r,
+      "patch_id" .= resultPatch r,
+      "at" .= resultAt r,
+      "target" .= resultTarget r,
+      "land_ok" .= resultLandOk r,
+      "build_ok" .= resultBuildOk r,
+      "ok" .= resultOk r
+    ]
 
 publicationAllowed :: Maybe String -> Bool -> Bool
 publicationAllowed Nothing _ = True

@@ -48,6 +48,18 @@ verifiedRoutes =
         routeArgs = [],
         routePrecog =
           "\\s -> \"cog-shielding-scan-gizmos: ok\" `isInfixOf` s && \"import-shielding-clear: ok\" `isInfixOf` s && \"export-shielding-clear: ok\" `isInfixOf` s && \"import-shielding: 0\" `isInfixOf` s && \"export-shielding: 0\" `isInfixOf` s"
+      },
+    VerifiedRoute
+      { routeOption = "cog-foreign-root-live",
+        routeArgs = [],
+        routePrecog =
+          "\\s -> \"cog-foreign-root-live: ok\" `isInfixOf` s && \"foreign-root-ok: ok\" `isInfixOf` s && \"foreign-root: 0\" `isInfixOf` s && \"foreign-root-scratchpad: 0\" `isInfixOf` s && \"foreign-root-gear-coherency: 0\" `isInfixOf` s"
+      },
+    VerifiedRoute
+      { routeOption = "cog-committed-root-live",
+        routeArgs = [],
+        routePrecog =
+          "\\s -> \"cog-committed-root-live: ok\" `isInfixOf` s && \"committed-root-ok: ok\" `isInfixOf` s && \"committed-foreign-root: 0\" `isInfixOf` s && \"committed-foreign-root-scratchpad: 0\" `isInfixOf` s && \"committed-root-gear-coherency: 0\" `isInfixOf` s"
       }
   ]
 
@@ -76,7 +88,9 @@ go "--list" [] =
           "cog-shielding-scan-clean",
           "cog-shielding-guards-live",
           "cog-shielding-contract-live",
-          "cog-shielding-scan-gizmos"
+          "cog-shielding-scan-gizmos",
+          "cog-foreign-root-live",
+          "cog-committed-root-live"
         ]
     )
 go "--list" _ = pure "--list expects no arguments"
@@ -101,4 +115,8 @@ go "cog-shielding-contract-live" [] = cogShieldingContractLive
 go "cog-shielding-contract-live" _ = pure "cog-shielding-contract-live expects no arguments"
 go "cog-shielding-scan-gizmos" [] = cogShieldingScanGizmos
 go "cog-shielding-scan-gizmos" _ = pure "cog-shielding-scan-gizmos expects no arguments"
+go "cog-foreign-root-live" [] = cogForeignRootLive
+go "cog-foreign-root-live" _ = pure "cog-foreign-root-live expects no arguments"
+go "cog-committed-root-live" [] = cogCommittedRootLive
+go "cog-committed-root-live" _ = pure "cog-committed-root-live expects no arguments"
 go option _ = fail ("unknown merlin option: " ++ option)

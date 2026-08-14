@@ -26,9 +26,9 @@ import qualified System.IO as IO
 -- what lets prepareHandle compare the handle's current encoding against the one
 -- it would set. Without the comparison it must set unconditionally, and setting
 -- is what flushes the read buffer and breaks console input.
-import GHC.IO.Encoding (textEncodingName)
+import GHC.IO.Encoding
 import Data.IORef
-import System.IO.Unsafe (unsafePerformIO)
+import System.IO.Unsafe
 import System.FilePath
 
 -- ---------------------------------------------------------------------------

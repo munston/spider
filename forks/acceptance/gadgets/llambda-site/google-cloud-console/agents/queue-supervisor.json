@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T21:11:55Z",
+  "agent": "queue-supervisor",
+  "epoch": 1,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "google-cloud-console",
+  "gizmo": "llambda-site",
+  "required_commit": "8d73055b9856e24c20e04259409865dcba79a8ac",
+  "status": "accepted"
+}

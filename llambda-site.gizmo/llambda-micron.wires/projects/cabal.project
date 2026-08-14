@@ -9,6 +9,7 @@ packages:
   ..\..\..\machine.gizmo\elliot.wires\projects\elliot\src\elliot
   ..\..\..\machine.gizmo\elliot.wires\projects\elliot\src\elliot-repl
   ..\..\..\machine.gizmo\robocop.wires\projects\robocop\src\robocop
+  ..\..\..\machine.gizmo\self.wires\projects\self\buttons
   ..\..\..\machine.gizmo\self.wires\projects\self\folders\src\folders
   ..\..\..\machine.gizmo\self.wires\projects\self\wires
   ..\..\..\machine.gizmo\self.wires\projects\self\garrage\src\garrage

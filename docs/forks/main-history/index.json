@@ -731,6 +731,798 @@
       "gadget": "self",
       "gizmo": "machine",
       "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T14:19:08Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T14:26:41Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T14:37:02Z",
+      "gadget": "spoons",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T14:40:17Z",
+      "gadget": "metalgear",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T14:42:06Z",
+      "gadget": "metalgear",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T14:44:35Z",
+      "gadget": "metalgear",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T14:54:48Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T16:56:43Z",
+      "gadget": "spock",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T17:14:43Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T17:15:59Z",
+      "gadget": "metalgear",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T17:18:34Z",
+      "gadget": "spock",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T17:20:05Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T17:22:43Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T18:50:45Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T19:01:28Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T19:08:48Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T19:37:16Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:08:46Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:16:26Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:19:29Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:22:31Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:24:04Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:31:08Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:35:34Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:36:28Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:37:14Z",
+      "gadget": "cloudflare",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:38:35Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:40:15Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:40:47Z",
+      "gadget": "cloudflare",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:41:41Z",
+      "gadget": "google-cloud-console",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:42:33Z",
+      "gadget": "llambda-builds",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:43:32Z",
+      "gadget": "llambda-micron",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:44:31Z",
+      "gadget": "elliot",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:45:51Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:46:54Z",
+      "gadget": "metalgear",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:47:51Z",
+      "gadget": "robocop",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:49:00Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:49:48Z",
+      "gadget": "spock",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:50:36Z",
+      "gadget": "spoons",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:56:08Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:57:42Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T20:59:36Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:00:07Z",
+      "gadget": "cloudflare",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:00:41Z",
+      "gadget": "google-cloud-console",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:01:14Z",
+      "gadget": "llambda-builds",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:01:49Z",
+      "gadget": "llambda-micron",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:02:23Z",
+      "gadget": "elliot",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:03:02Z",
+      "gadget": "metalgear",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:03:36Z",
+      "gadget": "robocop",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:04:24Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:04:59Z",
+      "gadget": "spock",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:05:39Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:06:12Z",
+      "gadget": "cloudflare",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:06:45Z",
+      "gadget": "google-cloud-console",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:07:18Z",
+      "gadget": "llambda-builds",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:07:54Z",
+      "gadget": "llambda-micron",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:08:28Z",
+      "gadget": "elliot",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:09:07Z",
+      "gadget": "metalgear",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:09:41Z",
+      "gadget": "robocop",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:10:17Z",
+      "gadget": "spock",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:10:58Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:11:32Z",
+      "gadget": "cloudflare",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:12:06Z",
+      "gadget": "google-cloud-console",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:12:40Z",
+      "gadget": "llambda-builds",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:13:18Z",
+      "gadget": "llambda-micron",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T21:15:02Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T23:10:05Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T23:10:53Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T23:28:44Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T23:41:48Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T23:51:20Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T23:52:08Z",
+      "gadget": "cloudflare",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T23:55:52Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-13T23:56:57Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T00:02:24Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T00:06:29Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T00:07:35Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T00:17:36Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T00:22:49Z",
+      "gadget": "cloudflare",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T00:24:39Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T00:25:34Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T00:30:23Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T07:08:01Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T07:11:33Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T07:49:56Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T07:57:12Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:19:41Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:20:37Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:22:52Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:24:31Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:33:12Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:34:09Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:34:24Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:35:37Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:38:18Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:43:56Z",
+      "gadget": "llambda-micron",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:49:25Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:50:30Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T09:55:46Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T10:35:45Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T10:36:45Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T10:37:15Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T10:38:39Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T10:39:39Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T10:40:38Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:03:23Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:04:09Z",
+      "gadget": "cloudflare",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:07:25Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:09:07Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:10:21Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:18:54Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:19:52Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:28:27Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:29:29Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:42:27Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:47:51Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T12:55:59Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T13:04:11Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T13:05:48Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T13:06:46Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T13:15:14Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T14:38:35Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T14:42:49Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T14:45:42Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T14:51:17Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T14:52:16Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T15:12:55Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T15:14:00Z",
+      "gadget": "self",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T15:14:56Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T15:20:15Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T15:28:00Z",
+      "gadget": "llambda-micron",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T15:28:57Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
     }
   ],
   "format": "LS_MAIN_HISTORY_INDEX_V1"

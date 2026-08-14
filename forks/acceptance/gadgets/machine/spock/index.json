@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-08-13T12:08:15Z",
-  "current_epoch": 1,
+  "created_at": "2026-08-13T20:49:36Z",
+  "current_epoch": 4,
   "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
   "gadget": "spock",
   "gizmo": "machine",
-  "required_commit": "72a0941f1a6ccde25d6dcd535ed551c3c4b4d4e1"
+  "required_commit": "cb08626b6522f72da068cca76a778cbfdaedd2c1"
 }

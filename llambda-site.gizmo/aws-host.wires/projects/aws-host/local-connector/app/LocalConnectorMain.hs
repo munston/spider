@@ -11,7 +11,7 @@ import qualified Data.ByteString.Lazy as BL
 import Data.Char
 import Data.List
 import Data.Maybe
-import Data.Version (showVersion)
+import Data.Version
 import qualified Collections
 import qualified ConnectorIdentity
 import qualified ConnectorOrigin

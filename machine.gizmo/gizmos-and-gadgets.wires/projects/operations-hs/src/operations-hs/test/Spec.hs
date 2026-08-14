@@ -6,6 +6,8 @@ module Main where
 import Control.Exception
 import Control.Monad
 import qualified Accelerator
+import qualified Accelerator.DexterPlan as DexterPlan
+import qualified Accelerator.Runtime as AcceleratorRuntime
 import Data.List
 import qualified OperationsHost.QueueSupervisor as QueueSupervisor
 import qualified OperationsHost.Parallel as Parallel
@@ -41,6 +43,7 @@ main = do
       scenario "preserved replay keeps its bytes and stays appliable" scratchpadReplayBytes
       scenario "queue supervisor promotes ordered scratchpads" queueSupervisorPromotion
       scenario "accepted foundation unblocks replay" acceleratorFoundation
+      scenario "runtime plan preserves distinct queue positions" acceleratorRuntimePositions
       scenario "unrelated accelerator workflow cannot block a submission" acceleratorMembershipIsolation
       scenario "queue job survives failed submission" queueJobSurvivesFailure
       scenario "worktree inspection preserves the staged index" driftInspectionPreservesIndex
@@ -568,6 +571,27 @@ acceleratorFoundation = do
       assertEqual "accepted foundation unblocks replay" "[]" (show (Accelerator.queuePredecessorBlockers after "edd"))
       assertEqual "generated queue positions are coherent" "[]" (show (Accelerator.queuePlanIssues before))
     _ -> fail "accelerator queue fixture did not create slot one"
+
+acceleratorRuntimePositions :: IO ()
+acceleratorRuntimePositions = do
+  let spec =
+        DexterPlan.LinearPlanSpec
+          { DexterPlan.planName = "ordered-runtime",
+            DexterPlan.planGizmo = "sbx",
+            DexterPlan.planGadget = "core",
+            DexterPlan.planDocVersion = 1,
+            DexterPlan.planGlobalObjective = "preserve queue order",
+            DexterPlan.planOperator = "ed",
+            DexterPlan.planAgents = ["ed", "edd"],
+            DexterPlan.planRules = [],
+            DexterPlan.planSteps = ["first"],
+            DexterPlan.planOwnedPaths = [],
+            DexterPlan.planPowerupHints = []
+          }
+      state = AcceleratorRuntime.linearStateFromSpec spec "now"
+  case Accelerator.findSlot 1 state of
+    Just slot -> assertEqual "runtime-generated cells keep one-based positions" "[1,2]" (show (map (Accelerator.cellQueuePosition . snd) (Accelerator.queueOrder slot)))
+    Nothing -> fail "runtime plan did not create slot one"
 
 acceleratorMembershipIsolation :: IO ()
 acceleratorMembershipIsolation = do

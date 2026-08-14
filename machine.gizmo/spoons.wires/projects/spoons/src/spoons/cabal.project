@@ -1,4 +1,6 @@
 packages:
   .
-  C:/GIZMOS/.pads/llambda.gizmos/machine+gizmos-and-gadgets+ed/machine.gizmo/self.wires/projects/self/folders/src/folders
-  C:/GIZMOS/.pads/llambda.gizmos/machine+gizmos-and-gadgets+ed/machine.gizmo/self.wires/projects/self/read-write-and-type
+  ../../../../../self.wires/projects/self/folders/src/folders
+  ../../../../../self.wires/projects/self/read-write-and-type
+  ../../../../../gizmos-and-gadgets.wires/projects/accelerator/src/accelerator
+  ../../../../../gizmos-and-gadgets.wires/projects/operations-hs/src/operations-hs

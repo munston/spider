@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-14T12:03:45Z",
+  "agent": "queue-supervisor",
+  "epoch": 17,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "cloudflare",
+  "gizmo": "llambda-site",
+  "required_commit": "580f47c6f53bc4e23c215be0f040a73f00a36183",
+  "status": "accepted"
+}

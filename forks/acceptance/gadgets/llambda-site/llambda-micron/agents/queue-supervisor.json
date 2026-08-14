@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-14T15:27:29Z",
+  "agent": "queue-supervisor",
+  "epoch": 7,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "llambda-micron",
+  "gizmo": "llambda-site",
+  "required_commit": "293aab598bffa9f6646b292437cd8b5294dd23c6",
+  "status": "accepted"
+}

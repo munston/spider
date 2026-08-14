@@ -41,7 +41,8 @@ scanFile :: FilePath -> FilePath -> IO [Issue]
 scanFile root file = do
   text <- RW.readFileStrict file
   let fileLines = lines text
-  pure (scanGeneratedCog root file fileLines ++ concat (zipWith (scanLine root file) [1 ..] fileLines))
+      continuations = importContinuationLines fileLines
+  pure (scanGeneratedCog root file fileLines ++ concat (zipWith (scanLine root file continuations) [1 ..] fileLines))
 
 scanGeneratedCog :: FilePath -> FilePath -> [String] -> [Issue]
 scanGeneratedCog root file fileLines
@@ -61,12 +62,12 @@ scanGeneratedCog root file fileLines
         firstLine : _ -> "generated-by: gofur codegen" `isInfixOf` firstLine
         [] -> False
 
-scanLine :: FilePath -> FilePath -> Int -> String -> [Issue]
-scanLine root file n line
+scanLine :: FilePath -> FilePath -> [Int] -> Int -> String -> [Issue]
+scanLine root file continuations n line
   | "merlin: allow" `isInfixOf` map toLower line = []
   | otherwise =
       genericIssues
-        ++ scanShieldingLine root file n line
+        ++ scanShieldingLine root file continuations n line
         ++ scanGuardBypassLine root file n line
   where
     rel = makeRelative root file

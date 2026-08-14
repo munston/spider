@@ -4,13 +4,15 @@ import Data.Char
 import Data.List
 import Merlin.Report
 import Merlin.Scan
+import qualified Merlin.Scan.CommittedRoot as CommittedRoot
+import qualified Merlin.Scan.ForeignRoot as ForeignRoot
 import qualified Merlin.Scan.Guards as Guards
 import qualified Merlin.Scan.Gearbox as Gearbox
 import Merlin.Types
 import System.Directory
 import System.Exit
 import System.FilePath
-import System.Process
+import ReadWriteAndType.CommandProcessor
 
 cogMerlinSelfTest :: IO String
 cogMerlinSelfTest = do
@@ -184,6 +186,93 @@ cogShieldingGuardsLive = do
         ]
           ++ [label ++ "-path: " ++ path | (label, path) <- paths, not (null path)]
       )
+
+-- | The foreign-root rule as it stands in the working tree.
+--
+-- Counted by rule rather than by total, because a scratchpad reference and a
+-- sibling-collection reference are the same severity but not the same repair:
+-- one means somebody built inside a pad, the other means the artefact travelled.
+cogForeignRootLive :: IO String
+cogForeignRootLive = do
+  discovered <- discoverGizmosRoot
+  case discovered of
+    Nothing ->
+      pure $
+        unlines
+          [ "cog-foreign-root-live: fail",
+            "gizmos-root: missing"
+          ]
+    Just root -> do
+      issues <- ForeignRoot.scanForeignRoots root
+      gears <- ForeignRoot.loadForeignRootGears root
+      let foreignCount = countIssueRule "foreign-root" issues
+          padCount = countIssueRule "foreign-root-scratchpad" issues
+          coherency = concatMap (Gearbox.linkFailures gears) ForeignRoot.foreignRootGearLinks
+          gearCount = length gears
+          gearFloor = length (ForeignRoot.foreignRootGearCandidates root)
+          ok = foreignCount == 0 && padCount == 0 && null coherency && gearCount >= gearFloor
+      pure $
+        unlines
+          ( [ "cog-foreign-root-live: ok",
+              "gizmos-root: " ++ normalise root,
+              "foreign-root-ok: " ++ tagEq ok,
+              "foreign-root: " ++ show foreignCount,
+              "foreign-root-scratchpad: " ++ show padCount,
+              "foreign-root-gear-count: " ++ show gearCount,
+              "foreign-root-gear-floor: " ++ show gearFloor,
+              "foreign-root-gear-coherency: " ++ show (length coherency)
+            ]
+              ++ describeIssues issues
+              ++ ["foreign-root-gear-detail: " ++ failure | failure <- coherency]
+          )
+
+-- | The same rule applied to what HEAD carries.
+--
+-- Both gear sets are loaded because the committed link names the merlin cog,
+-- which is a gear the foreign-root set owns; loading only the committed set
+-- would report that link as a missing gear rather than as coherent.
+cogCommittedRootLive :: IO String
+cogCommittedRootLive = do
+  discovered <- discoverGizmosRoot
+  case discovered of
+    Nothing ->
+      pure $
+        unlines
+          [ "cog-committed-root-live: fail",
+            "gizmos-root: missing"
+          ]
+    Just root -> do
+      issues <- CommittedRoot.scanForeignRootsCommitted root
+      committedGears <- CommittedRoot.loadCommittedGears root
+      foreignGears <- ForeignRoot.loadForeignRootGears root
+      let gears = committedGears ++ foreignGears
+          foreignCount = countIssueRule "committed-foreign-root" issues
+          padCount = countIssueRule "committed-foreign-root-scratchpad" issues
+          coherency = concatMap (Gearbox.linkFailures gears) CommittedRoot.committedGearLinks
+          ok = foreignCount == 0 && padCount == 0 && null coherency
+      pure $
+        unlines
+          ( [ "cog-committed-root-live: ok",
+              "gizmos-root: " ++ normalise root,
+              "committed-root-ok: " ++ tagEq ok,
+              "committed-foreign-root: " ++ show foreignCount,
+              "committed-foreign-root-scratchpad: " ++ show padCount,
+              "committed-root-gear-coherency: " ++ show (length coherency)
+            ]
+              ++ describeIssues issues
+              ++ ["committed-root-gear-detail: " ++ failure | failure <- coherency]
+          )
+
+countIssueRule :: String -> [Issue] -> Int
+countIssueRule rule issues = length [() | Issue _ _ _ r _ <- issues, r == rule]
+
+-- | Enough of each fault to locate it, capped so a contaminated tree still
+-- produces a readable cog line rather than thousands.
+describeIssues :: [Issue] -> [String]
+describeIssues issues =
+  [ "detail: " ++ rule ++ " " ++ path ++ ":" ++ show n
+    | Issue path n _ rule _ <- take 20 issues
+  ]
 
 scanCanonicalBypass :: (String, FilePath) -> IO [Issue]
 scanCanonicalBypass (_, path) = Guards.scanGuardBypassFile path

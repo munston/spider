@@ -186,11 +186,19 @@ export async function uploadResult(env, interaction, body) {
   if (encoded.length > MAX_RESULT_BYTES) {
     return json({ ok: false, error: "result-too-large", max_bytes: MAX_RESULT_BYTES }, 413);
   }
+  // Idempotent by result_id alone. Comparing the stored envelope against the
+  // incoming one cannot detect a conflict here: encryptResult draws a fresh
+  // random IV every call, so the same report re-encrypted is never byte-equal
+  // to what is already stored, and every retry looked like a collision.
+  //
+  // That turned a retry into a permanent deadlock. The connector refuses to
+  // acknowledge a result until its signed message has been acknowledged, and
+  // the message is only minted while serving /results -- so the first pass
+  // always stores the result and always fails to acknowledge it, and every
+  // later pass was rejected here before it could reach the acknowledgement.
+  // The relay swallows its errors, so the result was re-offered for ever.
   const existing = interaction.results.find((entry) => entry.result_id === resultId);
   if (existing) {
-    if (JSON.stringify(existing.result) !== JSON.stringify(sanitizeResult(result))) {
-      return json({ ok: false, error: "result-id-conflict" }, 409);
-    }
     return json({ ok: true, duplicate: true, revision: interaction.revision, stored: existing });
   }
   const stored = {
@@ -278,6 +286,20 @@ function ownerView(interaction) {
   };
 }
 
+// The share view carries both channels, and they are not equivalent.
+//
+// results are ciphertext: AES-GCM envelopes this worker cannot read, decrypted
+// only by a holder of the interaction key, which never reaches the server
+// because it travels in a URL fragment. That is where diagnostics live.
+//
+// messages are signed but not sealed, so everything in one is readable by any
+// holder of the share token. The connector now puts only a status projection
+// there -- patch, target, time, and whether it landed and built.
+//
+// results was previously computed here and then dropped from the response,
+// which left the encrypted channel written but unreachable: the report page
+// reads interaction.results and so could never render anything, and the only
+// readable copy of a landing was the plaintext one beside it.
 export function sharedView(interaction) {
   const encryptedResults = interaction.results.filter((entry) => validEncryptedResult(entry.result));
   const messages = (interaction.messages || []).filter((entry) => entry.verified === true);
@@ -287,6 +309,7 @@ export function sharedView(interaction) {
     revision: interaction.revision,
     updated_at: messages.length ? messages[messages.length - 1].received_at : (encryptedResults.length ? encryptedResults[encryptedResults.length - 1].received_at : interaction.created_at),
     connector: interaction.connector || null,
+    results: encryptedResults,
     messages
   };
 }

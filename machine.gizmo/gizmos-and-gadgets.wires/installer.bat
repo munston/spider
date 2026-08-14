@@ -13,7 +13,10 @@ set "TOP=%ROOT%\bin"
 set "PROJECTS=%ROOT%\projects\bin"
 set "MANIFESTS=%ROOT%\projects"
 for %%I in ("%ROOT%\..\self.wires\bin\buttons.exe") do set "BUTTONS=%%~fI"
+for %%I in ("%ROOT%\..\..") do set "COLLECTION=%%~fI"
+set "SUPERVISOR=%TOP%\operations-hs.exe"
 set "REBUILD=0"
+set "BOOTSTRAP_SKIPPED=0"
 
 :parse
 if "%~1"=="" goto parsed
@@ -38,8 +41,8 @@ call :complete "%PROJECTS%"
 set "PROJECTS_OK=!ERRORLEVEL!"
 
 if "!REBUILD!"=="0" if "!TOP_OK!"=="0" if "!PROJECTS_OK!"=="0" (
-  echo skip gizmos-and-gadgets bootstrap: deployed toolsets present
-  exit /b 0
+  set "BOOTSTRAP_SKIPPED=1"
+  goto quiesce
 )
 
 echo [bootstrap] deploy gizmos-and-gadgets tools
@@ -69,7 +72,25 @@ if errorlevel 1 (
   echo projects-level bootstrap deployment incomplete 1>&2
   exit /b 1
 )
-echo gizmos-and-gadgets bootstrap complete
+:quiesce
+if not exist "%SUPERVISOR%" (
+  echo queue supervisor not found after bootstrap: %SUPERVISOR% 1>&2
+  exit /b 1
+)
+pushd "%COLLECTION%" >nul
+if errorlevel 1 (
+  echo unable to enter collection for queue supervision: %COLLECTION% 1>&2
+  exit /b 1
+)
+"%SUPERVISOR%" queue-quiesce
+set "QUIESCE_CODE=!ERRORLEVEL!"
+popd
+if not "!QUIESCE_CODE!"=="0" exit /b !QUIESCE_CODE!
+if "!BOOTSTRAP_SKIPPED!"=="1" (
+  echo skip gizmos-and-gadgets bootstrap: deployed toolsets present; queue exhausted
+) else (
+  echo gizmos-and-gadgets bootstrap complete; queue exhausted
+)
 exit /b 0
 
 :deploy

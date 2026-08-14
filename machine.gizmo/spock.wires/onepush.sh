@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
 set -eu
 ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-RUNTIME_EXE='C:\GIZMOS\llambda.gizmos\.forks\scratchpads\machine\gizmos-and-gadgets\ed\machine.gizmo\gizmos-and-gadgets.wires\bin\gizmo-runtime.exe'
-GADGETS_FILE='C:\GIZMOS\llambda.gizmos\.forks\scratchpads\machine\gizmos-and-gadgets\ed\machine.gizmo\machine.gadgets'
+RUNTIME_EXE="$ROOT/../gizmos-and-gadgets.wires/bin/gizmo-runtime.exe"
+GADGETS_FILE="$ROOT/../machine.gadgets"
 GADGET_NAME='spock'
 INSTALL_ONLY=0
 BUTTONS_EXE=""
@@ -13,6 +13,8 @@ while [ "$#" -gt 0 ]; do
     *) echo "unsupported option: $1"; exit 1 ;;
   esac
 done
+# Refresh validates existing aggregates as well as creating missing ones.
+"$RUNTIME_EXE" refresh-gadget-lifecycle "$GADGETS_FILE" "$GADGET_NAME"
 if [ -z "$BUTTONS_EXE" ]; then
   BUTTONS_EXE=$("$RUNTIME_EXE" resolve-program-path "$GADGETS_FILE" "$GADGET_NAME" buttons)
 fi

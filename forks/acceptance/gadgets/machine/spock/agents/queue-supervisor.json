@@ -1,0 +1,10 @@
+{
+  "accepted_at": "2026-08-13T21:10:03Z",
+  "agent": "queue-supervisor",
+  "epoch": 4,
+  "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
+  "gadget": "spock",
+  "gizmo": "machine",
+  "required_commit": "cb08626b6522f72da068cca76a778cbfdaedd2c1",
+  "status": "accepted"
+}
