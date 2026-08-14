@@ -222,7 +222,14 @@ runCapturedProcess program args mcwd = do
       (_, _, _, processHandle) <- Cmd.createProcess spec
       Cmd.waitForProcess processHandle
     else do
-      (code, _, _) <- Cmd.readCreateProcessWithExitCode (Cmd.withCwd mcwd (Cmd.proc program args)) ""
+      -- Report what failed. The output was captured and then dropped, so an
+      -- install that failed said only "gofur install failed for: <package>"
+      -- and pointed at the build log, which described a build that had
+      -- succeeded. The reason never reached anyone.
+      (code, out, err) <- Cmd.readCreateProcessWithExitCode (Cmd.withCwd mcwd (Cmd.proc program args)) ""
+      when (code /= ExitSuccess) $ do
+        RW.putStrLn ("gofur install failed: " ++ program ++ " " ++ unwords args)
+        mapM_ (RW.putStrLn . ("  " ++)) (take 40 (filter (not . null) (lines (out ++ "\n" ++ err))))
       pure code
 
 -- | Move a locked target out of the way, reporting where it went.
