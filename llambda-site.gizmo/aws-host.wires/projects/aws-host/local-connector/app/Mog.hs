@@ -32,21 +32,34 @@ instance FromJSON NvidiaResponse where
         content <- withObject "message" (.: "content") messageValue
         pure (NvidiaResponse content)
 
-adviseCompileFailure :: String -> Int -> Maybe String -> String -> [String] -> IO ()
-adviseCompileFailure interaction resultId patchId summary diagnostics = do
+-- | One advisory turn, published beside the failure that prompted it.
+--
+-- The report is handed to 'publish' rather than sent anywhere directly, so the
+-- mog needs no knowledge of how a landing reaches the account and Landing keeps
+-- sole ownership of that. It also breaks the import cycle that calling back
+-- into Landing would create.
+--
+-- What is published is the compiler's account and the mog's reading of it in
+-- one artefact. Previously the advice went out as its own signed message, which
+-- left a reader holding two objects to correlate by result id -- and put model
+-- output quoting this codebase into the unencrypted channel, where the
+-- diagnostics it was quoting had deliberately not been placed.
+adviseCompileFailure :: (String -> [String] -> IO ()) -> Int -> Maybe String -> String -> [String] -> IO ()
+adviseCompileFailure publish resultId patchId summary diagnostics = do
   response <- oneShotCompileAdvice resultId summary diagnostics
-  let body =
-        unlines
-          [ "MOG_COMPILE_ASSIST_V1",
-            "result_id: " ++ show resultId,
-            "patch_id: " ++ maybe "-" id patchId,
-            "attempts: 1",
-            "This is advisory context only. No edit or landing was performed by the mog.",
-            "response:",
-            response
-          ]
-  _ <- SignedMessages.leaveMessageFor interaction "mog-compile-assistant" body
-  pure ()
+  publish
+    ("mog advice for result " ++ show resultId ++ ": " ++ summary)
+    ( diagnostics
+        ++ [ "",
+             "MOG_COMPILE_ASSIST_V1",
+             "result_id: " ++ show resultId,
+             "patch_id: " ++ maybe "-" id patchId,
+             "attempts: 1",
+             "This is advisory context only. No edit or landing was performed by the mog.",
+             "response:"
+           ]
+        ++ lines response
+    )
 
 oneShotCompileAdvice :: Int -> String -> [String] -> IO String
 oneShotCompileAdvice resultId summary diagnostics = do
