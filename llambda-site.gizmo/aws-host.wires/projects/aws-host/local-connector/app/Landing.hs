@@ -21,6 +21,7 @@ import Control.Monad
 import Data.Aeson
 import qualified Data.ByteString.Lazy.Char8 as BL
 import Data.Char
+import Data.IORef
 import Data.List
 import Data.Time.Clock
 import Data.Time.Format
@@ -134,20 +135,50 @@ runMicronVisible patchId spec = do
     (Just outHandle, Just errHandle) -> do
       outDone <- newEmptyMVar
       errDone <- newEmptyMVar
-      _ <- forkFinally (streamMicron patchId "micron-stdout" outHandle) (putMVar outDone)
-      _ <- forkFinally (streamMicron patchId "micron-stderr" errHandle) (putMVar errDone)
+      spoken <- newIORef (0 :: Int)
+      _ <- forkFinally (streamMicron spoken patchId "micron-stdout" outHandle) (putMVar outDone)
+      _ <- forkFinally (streamMicron spoken patchId "micron-stderr" errHandle) (putMVar errDone)
+      pulse <- forkIO (micronPulse patchId spoken 0 (-1))
       code <- Cmd.waitForProcess processHandle
+      killThread pulse
       out <- streamText <$> takeMVar outDone
       err <- streamText <$> takeMVar errDone
       progress patchId "micron-exit" ("code=" ++ show code)
       pure (code, out, err)
+
+-- | Say that micron is alive while it is saying nothing itself.
+--
+-- Landing can sit silent for minutes -- waiting on a submission lock, fetching,
+-- amalgamating, compiling -- and the console showed only "starting
+-- llambda-micron" for the whole of it, which reads as a hang rather than as
+-- work. There is no way from the outside to tell a slow landing from a wedged
+-- one, so the run says so itself.
+--
+-- The line count distinguishes the two cases that matter: silent since the last
+-- tick means micron is inside one long step, while a rising count means it is
+-- progressing and merely verbose. Ticks stop as soon as the process exits.
+micronPulse :: Maybe String -> IORef Int -> Int -> Int -> IO ()
+micronPulse patchId spoken elapsed lastSeen = do
+  threadDelay 15000000
+  let seconds = elapsed + 15
+  seen <- readIORef spoken
+  progress
+    patchId
+    "micron-waiting"
+    ( show seconds
+        ++ "s elapsed; "
+        ++ show seen
+        ++ " line(s) so far"
+        ++ (if seen == lastSeen then "; silent since the last check" else "")
+    )
+  micronPulse patchId spoken seconds seen
     _ -> do
       code <- Cmd.waitForProcess processHandle
       progress patchId "micron-exit" ("code=" ++ show code ++ " output pipes unavailable")
       pure (code, "", "")
 
-streamMicron :: Maybe String -> String -> IO.Handle -> IO String
-streamMicron patchId stream handle = do
+streamMicron :: IORef Int -> Maybe String -> String -> IO.Handle -> IO String
+streamMicron spoken patchId stream handle = do
   RW.prepareHandle handle
   collect []
   where
@@ -157,6 +188,7 @@ streamMicron patchId stream handle = do
         then pure (unlines (reverse accumulated))
         else do
           line <- IO.hGetLine handle
+          modifyIORef' spoken (+ 1)
           progress patchId stream line
           collect (line : accumulated)
 
