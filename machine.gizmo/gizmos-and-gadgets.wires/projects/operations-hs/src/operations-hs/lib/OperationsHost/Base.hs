@@ -291,6 +291,43 @@ worktree root token ref = do
   git_ root ["worktree", "add", "-q", "--detach", p, ref]
   pure p
 
+-- | A worktree holding only the directories named, and nothing else.
+--
+-- A full checkout of this collection is sixty megabytes across seventeen
+-- hundred files, and most of it is content a governance operation never reads:
+-- the shipped installer payload, the site's images. Materialising all of it to
+-- write one regenerated file cost several seconds per worktree, on an operation
+-- that runs on most installer passes.
+--
+-- Sparse checkout keeps that cost proportional to what is actually being
+-- written. Paths outside the cone are marked skip-worktree rather than missing,
+-- so `git add -A` still sees a complete tree and will not stage their deletion
+-- -- which is what makes this safe to commit from.
+--
+-- Falls back to a full checkout if sparse setup fails, because a slow landing
+-- is better than a wrong one.
+sparseWorktree :: FilePath -> FilePath -> String -> [FilePath] -> IO FilePath
+sparseWorktree root token ref directories = do
+  let p = root </> forksDir </> token
+  safeRemoveDir p
+  git_ root ["worktree", "prune"]
+  createDirectoryIfMissing True (takeDirectory p)
+  git_ root ["worktree", "add", "-q", "--no-checkout", "--detach", p, ref]
+  outcome <-
+    try
+      ( do
+          git_ p ["sparse-checkout", "init", "--cone"]
+          git_ p (["sparse-checkout", "set"] ++ nub directories)
+          git_ p ["checkout", "-q"]
+      ) ::
+      IO (Either SomeException ())
+  case outcome of
+    Right () -> pure p
+    Left _ -> do
+      git_ p ["sparse-checkout", "disable"] `catch` \(_ :: SomeException) -> pure ()
+      git_ p ["checkout", "-q"]
+      pure p
+
 removeWorktree :: FilePath -> FilePath -> IO ()
 removeWorktree root p = git_ root ["worktree", "remove", "--force", p] `catch` \(_ :: SomeException) -> safeRemoveDir p
 

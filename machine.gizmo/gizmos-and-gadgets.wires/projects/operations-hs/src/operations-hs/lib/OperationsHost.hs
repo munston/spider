@@ -822,7 +822,11 @@ prepareGovernedClone origin work = do
       present <- doesDirectoryExist work
       when present (safeRemoveDir work)
       createDirectoryIfMissing True (takeDirectory work)
-      git_ (takeDirectory work) ["clone", "-q", origin, work]
+      -- No file contents up front. This repository carries compiled binaries in
+      -- its history -- some three hundred megabytes of them -- and a landing
+      -- reads source, not every artefact ever built here. Git fetches the blobs
+      -- it actually touches, on demand.
+      git_ (takeDirectory work) ["clone", "-q", "--filter=blob:none", origin, work]
   inside <- gitMaybe work ["rev-parse", "--is-inside-work-tree"]
   unless (inside == Just "true") $
     fail ("governed worktree is invalid: " ++ work)
@@ -1064,8 +1068,11 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
       gadgetBranch = integrationBranch gizmo gadget
       laneBranch = gadgetAgentBranch gizmo gadget agent
       gizmoDir = gizmo ++ ".gizmo"
-  temp <- getTemporaryDirectory
-  let work = temp </> ("machine-gizmos-crash-worktree-" ++ cleanName agent)
+  -- Beside the collection rather than in %TEMP%. The clone is the expensive
+  -- part of a crash -- a full copy of the governed repository -- and %TEMP% is
+  -- swept, so every sweep silently turned the next landing back into a cold
+  -- clone. Under .forks it persists and 'prepareGovernedClone' only fetches.
+  let work = active </> forksDir </> ("crash-" ++ cleanName agent)
   requireGovernedInputs patch origin
   RW.putStrLn ("crashing " ++ gizmo ++ "/" ++ gadget ++ " onto lane " ++ laneBranch ++ " profile " ++ profile)
   RW.putStrLn "this does not amalgamate or promote"
@@ -2110,6 +2117,20 @@ reportScratchpad root path = do
 -- them landed. Drift against the promoted ref is grouped by owning gadget,
 -- copied into the agent's scratchpad, and submitted through the same
 -- acceptance, amalgamation and promotion route as any other work.
+-- | Capture live-tree drift straight onto main.
+--
+-- Drift is generated content the collection produced about itself -- refreshed
+-- lifecycle records, regenerated projects, acceptance bookkeeping. It is not an
+-- agent's work, and treating it as such was ruinous: capturing a single file
+-- opened a scratchpad, wrote a replay snapshot, submitted a lane, amalgamated
+-- it, and promoted the result, which is six worktrees and a clone to record one
+-- regenerated line. On this repository that is minutes, and it ran on every
+-- installer pass.
+--
+-- So it is committed the way it is produced: directly. One worktree at main,
+-- the drifted paths copied in, one commit, and a fast-forward of main and the
+-- integration ref together. No lane, no epoch, no amalgamation -- there is no
+-- second history here to interleave, only the tree describing itself.
 driftAccept :: String -> IO ()
 driftAccept agent = do
   root <- getCurrentDirectory
@@ -2121,20 +2142,37 @@ driftAccept agent = do
     RW.putStrLn ("drift-accept: no owning gadget for " ++ path ++ "; land it another way")
   forM_ (M.toList targets) $ \((gizmo, gadget), paths) -> do
     RW.putStrLn ("drift-accept: " ++ gizmo ++ "/" ++ gadget ++ " (" ++ show (length paths) ++ " path(s))")
-    open <- scratchpadIsOpen root gizmo gadget agent
-    unless open (scratchpadOpen gizmo gadget agent)
-    pad <- activeScratchpadPath root gizmo gadget agent
-    forM_ paths $ \(status, path) -> do
-      let source = root </> path
-          target = pad </> path
-      if "deleted" `isPrefixOf` status
-        then do
-          present <- doesFileExist target
-          when present (removeFile target)
-        else do
-          createDirectoryIfMissing True (takeDirectory target)
-          copyFile source target
-    scratchpadSubmit gizmo gadget agent ["--message", "drift-accept: capture live-tree work from " ++ agent]
+    -- Only the directories being written. Drift overwrites named paths and
+    -- commits; it never reads the rest of the tree, so materialising it is pure
+    -- cost -- and most of that tree is the installer payload and site images.
+    let cone = nub [takeDirectory path | (_, path) <- paths, not (null (takeDirectory path))]
+    w <- sparseWorktree root ("drift" </> gizmo ++ "-" ++ gadget) mainRef cone
+    let carry (status, path) = do
+          let source = root </> path
+              target = w </> path
+          if "deleted" `isPrefixOf` status
+            then do
+              present <- doesFileExist target
+              when present (removeFile target)
+            else do
+              createDirectoryIfMissing True (takeDirectory target)
+              copyFile source target
+    mapM_ carry paths
+    git_ w ["add", "-A"]
+    staged <- git w ["diff", "--cached", "--name-only"]
+    if null (trimWhitespace staged)
+      then RW.putStrLn "  already accepted; nothing to commit"
+      else do
+        git_ w
+          [ "-c", "user.name=Forks",
+            "-c", "user.email=forks@local",
+            "commit", "-q", "-m",
+            "drift-accept: capture live-tree work from " ++ agent
+          ]
+        git_ w ["push", "-q", "origin", "HEAD:refs/heads/main"]
+        git_ w ["push", "-q", "origin", "HEAD:refs/heads/" ++ integrationBranch gizmo gadget]
+        RW.putStrLn ("  accepted into " ++ gizmo ++ "/" ++ gadget)
+    removeWorktree root w
 
 governedDriftEntries :: FilePath -> IO [(String, FilePath)]
 governedDriftEntries root = do
