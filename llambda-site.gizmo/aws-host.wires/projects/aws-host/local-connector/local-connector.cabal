@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name: local-connector
-version: 0.2.19.0
+version: 0.2.14.0
 build-type: Simple
 
 library
@@ -50,6 +50,7 @@ executable llambda-local-connector
     , Landing
     , Mog
     , SignedMessages
+    , CompileErrorProbe
   hs-source-dirs:
       app
   build-depends:

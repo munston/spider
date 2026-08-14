@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-14T10:35:12Z",
+  "created_at": "2026-08-14T12:41:50Z",
   "entries": [
     {
       "agent": "guy",
@@ -151,13 +151,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
       "title": "Remove compile-error probe 029 and its cabal entry"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-14T12:41:50Z",
+      "file_count": 2,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "cc937da4450c7e592a226be92265e24a113d1d527e3c661f42ad5c0e18f3fbf3",
+      "payload_path": "forks/replay-ledger/payloads/cc/cc937da4450c7e592a226be92265e24a113d1d527e3c661f42ad5c0e18f3fbf3.json",
+      "sequence": 11,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/aws-host/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
+      "title": "Deliberate compile failure probe 030"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 11,
+  "next_sequence": 12,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/aws-host/guy"
   },
-  "updated_at": "2026-08-14T10:35:12Z"
+  "updated_at": "2026-08-14T12:41:50Z"
 }
