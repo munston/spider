@@ -16,7 +16,6 @@ import System.Directory
 import System.Exit
 import System.FilePath
 import ReadWriteAndType.CommandProcessor
-import qualified SignedMessages
 import qualified ReadWriteAndType as RW
 import qualified ReadWriteAndType.CommandProcessor as Cmd
 
