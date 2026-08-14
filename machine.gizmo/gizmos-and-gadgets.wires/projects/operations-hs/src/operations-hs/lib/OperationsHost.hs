@@ -202,7 +202,7 @@ dispatch :: [String] -> IO ()
 dispatch ("gadget-init" : gizmo : gadget : _) = gadgetInit gizmo gadget
 dispatch ("gadget-sync-all" : gizmo : gadget : _) = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let target = targetRef gizmo gadget
   roster <- readRoster root
   forM_ roster $ \a ->
@@ -225,7 +225,7 @@ dispatch ("gadget-sync-all" : gizmo : gadget : _) = do
 
 dispatch ("gadget-sync-all" : gizmo : gadget : _) = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let target = targetRef gizmo gadget
   roster <- readRoster root
   forM_ roster $ \a -> do
@@ -407,20 +407,43 @@ publishCallsign channel subject = do
           git_ channel ["push", "-q", "origin", "HEAD:refs/heads/callsign"]
     _ -> pure ()
 
+-- | A checkout of the callsign branch, kept between landings.
+--
+-- This used to clone the whole governed repository into a fresh temporary
+-- directory and delete it again on the way out, so every landing paid a full
+-- clone -- around six seconds and three hundred megabytes -- to publish one
+-- short message, and threw the result away so the next landing would pay it
+-- again.
+--
+-- Two changes. The checkout lives under .forks and survives, so all but the
+-- first landing is a fetch. And the clone asks for no file contents up front:
+-- callsign needs one small branch, not the history of every artefact this
+-- collection has ever built, and git fetches the few blobs it actually touches
+-- on demand.
+--
+-- Kept rather than bracketed, which means an interrupted landing leaves the
+-- directory behind. That is safe here because it is a cache and is treated as
+-- one: the fetch and the forced checkout below reset it to the remote's state
+-- before anything reads it.
 withCallsignChannel :: FilePath -> (FilePath -> IO a) -> IO a
-withCallsignChannel root action = bracket acquire safeRemoveDir action
+withCallsignChannel root action = acquire >>= action
   where
     acquire = do
       remote <- trimWhitespace <$> git root ["remote", "get-url", "origin"]
-      temp <- getTemporaryDirectory
-      (marker, handle) <- openTempFile temp "llambda-callsign-channel"
-      hClose handle
-      removeFile marker
-      git_ root ["clone", "-q", remote, marker]
-      git_ marker ["fetch", "-q", "origin"]
-      exists <- refExists marker "origin/callsign"
-      git_ marker ["checkout", "-q", "-B", "callsign", if exists then "origin/callsign" else "origin/main"]
-      pure marker
+      let work = root </> forksDir </> "callsign"
+      cloned <- doesDirectoryExist (work </> ".git")
+      if cloned
+        then do
+          git_ work ["remote", "set-url", "origin", remote]
+          git_ work ["fetch", "-q", "--prune", "origin"]
+        else do
+          present <- doesDirectoryExist work
+          when present (safeRemoveDir work)
+          createDirectoryIfMissing True (takeDirectory work)
+          git_ (takeDirectory work) ["clone", "-q", "--filter=blob:none", remote, work]
+      exists <- refExists work "origin/callsign"
+      git_ work ["checkout", "-q", "-B", "callsign", if exists then "origin/callsign" else "origin/main"]
+      pure work
 
 -- | Show the roster this collection runs.
 agentList :: IO ()
@@ -467,7 +490,7 @@ agentRemove names
 ensureAgentLane :: String -> String -> String -> IO ()
 ensureAgentLane gizmo gadget agent = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let branch = gadgetAgentBranch gizmo gadget agent
   forceAlign root branch (targetRef gizmo gadget)
   RW.putStrLn ("ensure-agent-lane: ok " ++ branch)
@@ -476,7 +499,7 @@ ensureAgentLane gizmo gadget agent = do
 deleteAgentLane :: String -> String -> String -> IO ()
 deleteAgentLane gizmo gadget agent = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let branch = gadgetAgentBranch gizmo gadget agent
       remote = "origin/" ++ branch
   remoteExists <- refExists root remote
@@ -511,7 +534,7 @@ gadgetAcceptanceAgentPath gizmo gadget agent =
 gadgetInit :: String -> String -> IO ()
 gadgetInit gizmo gadget = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   forceAlign root (integrationBranch gizmo gadget) mainRef
   roster <- readRoster root
   forM_ roster $ \a -> forceAlign root (gadgetAgentBranch gizmo gadget a) (targetRef gizmo gadget)
@@ -536,7 +559,7 @@ gadgetLandJsonFile gizmo gadget agent file = do
                 ++ "; agents must land on their named lane"
             )
     _ -> pure ()
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   -- Ensure the named lane exists before landing onto it.
   laneExists <- refExists root laneRef
   unless laneExists $ forceAlign root laneBranch integration
@@ -550,7 +573,7 @@ gadgetLandJsonFile gizmo gadget agent file = do
   -- Push to the agent's named lane only (not integration). Amalgamate later.
   git_ w ["push", "-q", "origin", "HEAD:refs/heads/" ++ laneBranch]
   removeWorktree root w
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   RW.putStrLn ("gadget-land-json-file: ok lane=" ++ laneBranch)
 
 -- | Land a received JSON patch underneath the current scratchpad replay.
@@ -736,7 +759,7 @@ cabalDeclaredName text =
 gadgetAcceptEpoch :: String -> String -> String -> IO ()
 gadgetAcceptEpoch gizmo gadget agent = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let integration = targetRef gizmo gadget
       laneRef = "origin/" ++ gadgetAgentBranch gizmo gadget agent
   indexText <- gitRawMaybe root ["show", integration ++ ":" ++ gadgetAcceptanceIndexPath gizmo gadget]
@@ -772,7 +795,7 @@ gadgetPromote gizmo gadget = do
   -- worktree registry entry behind. Promotion is a recovery boundary, so prune
   -- that stale registration here rather than requiring a manual git repair.
   git_ root ["worktree", "prune", "--expire", "now"]
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let source = targetRef gizmo gadget
   w <- worktree root ("promotions" </> gizmo ++ "-" ++ gadget) source
   stampPromotion w gizmo gadget
@@ -1143,11 +1166,11 @@ stampPromotion w gizmo gadget = do
 scratchpadOpen :: String -> String -> String -> IO ()
 scratchpadOpen gizmo gadget agent = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   integrationExists <- refExists root (targetRef gizmo gadget)
   unless integrationExists $ do
     forceAlign root (integrationBranch gizmo gadget) mainRef
-    git_ root ["fetch", "-q", "--prune", "origin"]
+    fetchOrigin root
     RW.putStrLn ("scratchpad: initialized " ++ gizmo ++ "/" ++ gadget ++ " integration from promoted main")
   -- A scratchpad is useful only when its accepted base is current.  Gadget
   -- integrations legitimately lag main after another gadget is promoted; align
@@ -1184,6 +1207,12 @@ scratchpadOpen gizmo gadget agent = do
             RW.putStrLn ("scratchpad: lane is behind " ++ targetRef gizmo gadget ++ "; starting from the accepted line")
             RW.putStrLn ("  anything already committed on " ++ laneRef ++ " remains there")
             pure (targetRef gizmo gadget)
+      -- Clear any registration left for this path before claiming it. A pad
+      -- directory can be removed while git still holds an administrative entry
+      -- for it -- by a cleanup, a failed run, or a hand-deleted pad -- and the
+      -- add then refuses with "missing but already registered", which no
+      -- amount of retrying resolves and which blocks the gadget outright.
+      git_ root ["worktree", "prune"]
       git_ root ["worktree", "add", "-q", "--detach", path, startPoint]
       -- Record what this scratchpad was based on. A replay is the agent's own
       -- work, and the only reliable way to say what that is, is to remember
@@ -1258,7 +1287,7 @@ renewScratchpadOnto gizmo gadget agent laneRef = do
   path <- activeScratchpadPath root gizmo gadget agent
   present <- doesDirectoryExist path
   unless present (fail ("no scratchpad open for " ++ gizmo ++ "/" ++ gadget ++ "/" ++ agent ++ ": " ++ path))
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   targetCommit <- commitOf root laneRef
   cleanAncestor <- scratchpadIsCleanAncestor path targetCommit
   if cleanAncestor
@@ -1477,7 +1506,7 @@ requireScratchpadBase root gizmo gadget agent =
 
 snapshotCurrentQueue :: FilePath -> FilePath -> String -> String -> String -> String -> IO (String, String, [ReplayQueue.Entry], FilePath)
 snapshotCurrentQueue root path gizmo gadget agent base = do
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   target <- commitOf root (targetRef gizmo gadget)
   entries <- captureReplayQueue path base
   underlay <- normalizeLf <$> gitRaw root ["diff", "--binary", base, target]
@@ -1627,7 +1656,7 @@ scratchpadSubmitUnlocked gizmo gadget agent argv = do
   -- force-with-lease compares against the remote-tracking ref, so any landing
   -- that moved integration since this process last fetched makes the lease read
   -- as stale and the align is rejected. Refresh the tracking refs first.
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   -- main moves while a scratchpad is open, so the lane may no longer descend
   -- from the commit the open epoch requires, and the submission is refused
   -- before it begins. Replay onto the freshly aligned target first: renewal
@@ -1764,7 +1793,7 @@ drainAllQueues root = do
 -- installer target is still synchronised.
 promoteOutstandingIntegrationsIfNeeded :: FilePath -> IO ()
 promoteOutstandingIntegrationsIfNeeded root = do
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadgets/"]
   outstanding <- filterM carriesWork (mapMaybe integrationIdentity refs)
   if null outstanding
@@ -1778,14 +1807,14 @@ promoteOutstandingIntegrationsIfNeeded root = do
 
 promoteOutstandingIntegrations :: FilePath -> IO ()
 promoteOutstandingIntegrations root = do
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadgets/"]
   forM_ (mapMaybe integrationIdentity refs) $ \(ref, gizmo, gadget) -> do
     absent <- absentPatchCommits root ref
     if null absent
       then realignIntegration root ref gizmo gadget
       else promoteIntegrationDelta root ref gizmo gadget absent
-    git_ root ["fetch", "-q", "--prune", "origin"]
+    fetchOrigin root
   bridgeEquivalentLaneHistories root
 
 integrationIdentity :: String -> Maybe (String, String, String)
@@ -1844,7 +1873,7 @@ promoteIntegrationDelta root ref gizmo gadget absent = do
 -- and the lanes become genuinely exhausted rather than merely ignored.
 bridgeEquivalentLaneHistories :: FilePath -> IO ()
 bridgeEquivalentLaneHistories root = do
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadget-agents/"]
   equivalent <- filterM equivalentDivergence refs
   unless (null equivalent) $ do
@@ -1855,7 +1884,7 @@ bridgeEquivalentLaneHistories root = do
         git_ w ["push", "-q", "origin", "HEAD:refs/heads/main"]
         RW.putStrLn ("queue-quiesce: joined " ++ show (length equivalent) ++ " patch-equivalent lane histories")
       ) `finally` finish
-    git_ root ["fetch", "-q", "--prune", "origin"]
+    fetchOrigin root
   where
     equivalentDivergence ref = do
       ancestor <- isJust <$> gitMaybe root ["merge-base", "--is-ancestor", ref, mainRef]
@@ -1887,7 +1916,7 @@ unsubmittedScratchpads root = do
 
 unpromotedAgentLanes :: FilePath -> IO [String]
 unpromotedAgentLanes root = do
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadget-agents/"]
   filterM (fmap (not . null) . absentPatchCommits root) refs
 
@@ -1897,7 +1926,7 @@ unpromotedAgentLanes root = do
 -- refs require manual reconciliation.
 requireMainAtLatestAmalgamation :: FilePath -> String -> String -> IO String
 requireMainAtLatestAmalgamation root gizmo gadget = do
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let integrationRef = targetRef gizmo gadget
   mainCommit <- commitOf root mainRef
   integrationCommit <- commitOf root integrationRef
@@ -1909,7 +1938,7 @@ requireMainAtLatestAmalgamation root gizmo gadget = do
       case (mainHasIntegration, integrationHasMain) of
         (True, False) -> do
           forceAlign root (integrationBranch gizmo gadget) mainRef
-          git_ root ["fetch", "-q", "--prune", "origin"]
+          fetchOrigin root
           aligned <- commitOf root integrationRef
           unless (aligned == mainCommit) $
             fail "scratchpad-submit: integration changed while aligning it to main"
@@ -1933,13 +1962,13 @@ requireMainAtLatestAmalgamation root gizmo gadget = do
 -- name it immediately before the acceptance/amalgamation sequence starts.
 requireUnchangedSubmissionBase :: FilePath -> String -> String -> String -> IO ()
 requireUnchangedSubmissionBase root gizmo gadget expected = do
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   requireRefCommit root "main" mainRef expected
   requireRefCommit root "integration" (targetRef gizmo gadget) expected
 
 requireMainCommit :: FilePath -> String -> IO ()
 requireMainCommit root expected = do
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   requireRefCommit root "main" mainRef expected
 
 requireRefCommit :: FilePath -> String -> String -> String -> IO ()
@@ -2040,7 +2069,7 @@ reportScratchpad root path = do
 driftAccept :: String -> IO ()
 driftAccept agent = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   entries <- governedDriftEntries root
   let (targets, orphans) = groupDriftByGadget entries
   when (null entries) (RW.putStrLn "drift-accept: nothing to accept; tree reads clean")
@@ -2148,7 +2177,7 @@ dropNameSuffix suffix value = take (length value - length suffix) value
 worktreeGuardCli :: [String] -> IO ()
 worktreeGuardCli argv = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let ref = maybe mainRef id (option "--ref" argv)
       allowUnlanded = "--allow-unlanded" `elem` argv
   raw <- statusAgainstRef root ref
@@ -2278,7 +2307,7 @@ governedLivePath path =
 worktreeSyncCli :: [String] -> IO ()
 worktreeSyncCli argv = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let ref = maybe mainRef id (option "--ref" argv)
   raw <- statusAgainstRef root ref
   let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
@@ -2386,7 +2415,7 @@ guardCandidate covered (_, path) =
 worktreeDriftCli :: [String] -> IO ()
 worktreeDriftCli argv = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let ref = maybe mainRef id (option "--ref" argv)
   raw <- statusAgainstRef root ref
   let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
@@ -2524,7 +2553,7 @@ trimWhitespace = dropWhile isSpace . reverse . dropWhile isSpace . reverse
 replayPlanCli :: [String] -> IO ()
 replayPlanCli argv = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let refs = case positionals argv of
         [] -> [mainRef]
         xs -> xs
@@ -2619,7 +2648,7 @@ amalgamateCli argv
 amalgamateGadget :: [String] -> String -> String -> IO ()
 amalgamateGadget argv gizmo gadget = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   integrationStart <- commitOf root (targetRef gizmo gadget)
   let verifyCmd = option "--verify-command" argv
   roster <- readRoster root
@@ -2655,11 +2684,11 @@ amalgamateGadget argv gizmo gadget = do
               git_ w ["-c", "user.name=Forks", "-c", "user.email=forks@local", "commit", "-q", "-m", "Amalgamate gadget lane " ++ agent]
             git_ w ["push", "-q", "origin", "HEAD:refs/heads/" ++ integrationBranch gizmo gadget]
             removeWorktree root w
-            git_ root ["fetch", "-q", "--prune", "origin"]
+            fetchOrigin root
   integrationEnd <- commitOf root (targetRef gizmo gadget)
   when (integrationEnd /= integrationStart) $ do
     openGadgetAcceptanceEpoch root gizmo gadget (parseAgents roster argv)
-    git_ root ["fetch", "-q", "--prune", "origin"]
+    fetchOrigin root
   forM_ laneAgents $ \agent -> forceAlign root (gadgetAgentBranch gizmo gadget agent) (targetRef gizmo gadget)
   renewOpenScratchpads gizmo gadget openAgents
   RW.putStrLn "amalgamate-all complete"
@@ -2846,7 +2875,7 @@ saveGadgetSubmission root gizmo gadget agent patch source base = do
 amalgamateRepo :: [String] -> IO ()
 amalgamateRepo argv = do
   root <- getCurrentDirectory
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   let verifyCmd = option "--verify-command" argv
   roster <- readRoster root
   forM_ (parseAgents roster argv) $ \agent -> do
@@ -2855,7 +2884,7 @@ amalgamateRepo argv = do
     exists <- refExists root laneRef
     when exists $ do
       applyReplayLedgers root agent laneRef verifyCmd
-      git_ root ["fetch", "-q", "--prune", "origin"]
+      fetchOrigin root
       exists2 <- refExists root laneRef
       when exists2 $ do
         mainOid <- commitOf root mainRef
@@ -2877,7 +2906,7 @@ amalgamateRepo argv = do
               git_ w ["-c", "user.name=Forks", "-c", "user.email=forks@local", "commit", "-q", "-m", "Amalgamate repository lane " ++ agent]
             git_ w ["push", "-q", "origin", "HEAD:refs/heads/main"]
             removeWorktree root w
-            git_ root ["fetch", "-q", "--prune", "origin"]
+            fetchOrigin root
   roster <- readRoster root
   forM_ (parseAgents roster argv) $ \agent -> forceAlign root (repoAgentBranch agent) mainRef
   RW.putStrLn "amalgamate-all complete"
@@ -2911,7 +2940,7 @@ applyReplayLedgers root _agent laneRef verifyCmd = do
         git_ w ["-c", "user.name=Forks", "-c", "user.email=forks@local", "commit", "-q", "-m", "Replay ledger history"]
       git_ w ["push", "-q", "origin", "HEAD:refs/heads/main"]
       removeWorktree root w
-      git_ root ["fetch", "-q", "--prune", "origin"]
+      fetchOrigin root
 
 copyJsonFromRef :: FilePath -> String -> FilePath -> FilePath -> FilePath -> IO ()
 copyJsonFromRef root ref srcPath w dstPath = do
@@ -3321,7 +3350,7 @@ githubPull = do
   root <- getCurrentDirectory
   url <- resolveGithubRemote root
   ensureOriginRemote root url
-  git_ root ["fetch", "-q", "--prune", "origin"]
+  fetchOrigin root
   git_ root ["merge", "-q", "--ff-only", "origin/main"]
 
 resolveGithubRemote :: FilePath -> IO String

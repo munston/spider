@@ -26,6 +26,7 @@ import System.Directory
 import System.Exit
 import System.FilePath
 import System.IO
+import System.IO.Unsafe
 import ReadWriteAndType.CommandProcessor
 import qualified ReadWriteAndType.CommandProcessor as Cmd
 import qualified ReadWriteAndType as RW
@@ -141,6 +142,11 @@ gitCapture root args = do
       )
   started <- getCurrentTime
   outcome <- Cmd.captureIn (Just root) "git" args `finally` killThread herald
+  -- A push changes what origin holds, so the next reader must not be served
+  -- from the fetch window. Invalidating here rather than at each call site
+  -- covers pushes made from promotion worktrees too, which do not share this
+  -- root and could otherwise leave the cache claiming freshness it lost.
+  when ("push" `elem` args) invalidateOriginFetch
   announced <- readIORef slow
   when announced $ do
     ended <- getCurrentTime
@@ -160,6 +166,37 @@ prettyGit args = "git " ++ unwords (map shorten (take 4 (filter informative args
     shorten argument
       | length argument <= 34 = argument
       | otherwise = "..." ++ drop (length argument - 31) argument
+
+-- | When origin was last fetched in this run.
+{-# NOINLINE lastOriginFetch #-}
+lastOriginFetch :: IORef (Maybe UTCTime)
+lastOriginFetch = unsafePerformIO (newIORef Nothing)
+
+-- | Fetch origin, but not again if it was just fetched.
+--
+-- A landing calls this from dozens of places -- before a guard, before a
+-- promotion, after a push, inside a loop over integration refs -- because each
+-- step wants to be sure it is reasoning about current refs. Individually that
+-- is right; collectively it fetched the same repository forty-odd times in one
+-- run, and against three hundred megabytes that is most of a minute spent
+-- confirming nothing had changed.
+--
+-- A few seconds of staleness is safe here because within one landing this
+-- process is the only writer, and its own pushes update the remote-tracking
+-- refs directly. The window is short enough that a genuinely concurrent change
+-- is still picked up by the next phase.
+fetchOrigin :: FilePath -> IO ()
+fetchOrigin root = do
+  now <- getCurrentTime
+  previous <- readIORef lastOriginFetch
+  let recent = maybe False (\stamp -> diffUTCTime now stamp < 10) previous
+  unless recent $ do
+    git_ root ["fetch", "-q", "--prune", "origin"]
+    writeIORef lastOriginFetch (Just now)
+
+-- | Force the next 'fetchOrigin' to go to the remote.
+invalidateOriginFetch :: IO ()
+invalidateOriginFetch = writeIORef lastOriginFetch Nothing
 
 git :: FilePath -> [String] -> IO String
 git root args = do

@@ -14,6 +14,7 @@ import Control.Exception
 import Control.Monad
 import Data.Char
 import Data.List
+import Data.Time.Clock
 import qualified ReadWriteAndType as RW
 import System.Directory
 import System.FilePath
@@ -82,11 +83,30 @@ allPendingJobs root = do
               Right job -> pure (Just job)
       pure [job | Just job <- parsed]
 
--- | Acquire the gadget's submission lock, returning 'Nothing' when another
--- supervisor already owns it.  Directory creation is the portable atomic
--- operation available on both Windows and Unix.  Normal and exceptional exits
--- release it.  A process killed by the operating system can leave a stale lock;
--- that is deliberately visible and requires the explicit recovery operation.
+-- | How long a lock may sit untouched before it is treated as abandoned.
+--
+-- Generous, because the cost of the two mistakes is not symmetric. Reclaiming a
+-- lock that is still live would let two landings write the same refs at once;
+-- waiting too long only delays a person who can read the message and clear it.
+-- A cold verification build is the longest legitimate hold and is far inside
+-- this.
+abandonedLockAge :: NominalDiffTime
+abandonedLockAge = 60 * 60
+
+-- | Take the lock for a target, reclaiming one whose holder is gone.
+--
+-- The lock is a directory, which makes acquiring it atomic, and it is released
+-- by 'finally' when the landing ends however it ends. What 'finally' cannot
+-- cover is the process not ending -- an interrupt, a closed console, a machine
+-- restart -- and then the directory outlives its owner. Nothing recorded who
+-- held it or when, so every later landing failed with "submission already
+-- active" and no way to tell a live holder from a dead one; the only recovery
+-- was deleting the directory by hand, which is also the one action that can
+-- corrupt a landing that really is running.
+--
+-- So the lock now says when it was taken. A collision younger than
+-- 'abandonedLockAge' is reported as a genuine conflict and left alone. An older
+-- one is announced and reclaimed, because no landing runs for an hour.
 tryWithTargetLock :: FilePath -> String -> String -> IO a -> IO (Maybe a)
 tryWithTargetLock root gizmo gadget action = do
   let path = lockPath root gizmo gadget
@@ -94,9 +114,43 @@ tryWithTargetLock root gizmo gadget action = do
   acquired <- try (createDirectory path)
   case acquired of
     Left problem
-      | isAlreadyExistsError problem -> pure Nothing
+      | isAlreadyExistsError problem -> do
+          stale <- lockIsAbandoned path
+          if not stale
+            then pure Nothing
+            else do
+              RW.putStrLn ("queue-supervisor: reclaiming abandoned lock for " ++ gizmo ++ "/" ++ gadget)
+              removed <- try (removeDirectoryRecursive path) :: IO (Either IOException ())
+              case removed of
+                Left _ -> pure Nothing
+                Right () -> tryWithTargetLock root gizmo gadget action
       | otherwise -> throwIO (problem :: IOException)
-    Right () -> Just <$> action `finally` removeDirectory path
+    Right () -> do
+      markLockHeld path
+      Just <$> action `finally` removeDirectoryRecursive path
+
+-- | Record when this lock was taken, for a later run to judge.
+markLockHeld :: FilePath -> IO ()
+markLockHeld path = do
+  now <- getCurrentTime
+  outcome <- try (RW.writeFileTextAs (path </> "held-at") (show now ++ "\n")) :: IO (Either IOException ())
+  either (const (pure ())) pure outcome
+
+-- | Has this lock outlived any landing that could still be holding it?
+--
+-- Read from the directory's own modification time when the marker is missing,
+-- so a lock taken by an older build -- which wrote no marker at all -- is still
+-- judged rather than treated as immortal.
+lockIsAbandoned :: FilePath -> IO Bool
+lockIsAbandoned path = do
+  now <- getCurrentTime
+  marker <- try (getModificationTime (path </> "held-at")) :: IO (Either IOException UTCTime)
+  taken <- case marker of
+    Right stamp -> pure (Just stamp)
+    Left _ -> do
+      fallback <- try (getModificationTime path) :: IO (Either IOException UTCTime)
+      pure (either (const Nothing) Just fallback)
+  pure (maybe False (\stamp -> diffUTCTime now stamp > abandonedLockAge) taken)
 
 withTargetLock :: FilePath -> String -> String -> IO a -> IO a
 withTargetLock root gizmo gadget action =
@@ -105,11 +159,14 @@ withTargetLock root gizmo gadget action =
       Just result -> pure result
       Nothing -> fail ("queue-supervisor: submission already active for " ++ gizmo ++ "/" ++ gadget)
 
+-- | Recursive, because the lock now holds the marker that records when it was
+-- taken; a plain removeDirectory would refuse a non-empty directory and leave
+-- the very lock this exists to clear.
 clearLock :: FilePath -> String -> String -> IO Bool
 clearLock root gizmo gadget = do
   let path = lockPath root gizmo gadget
   present <- doesDirectoryExist path
-  when present (removeDirectory path)
+  when present (removeDirectoryRecursive path)
   pure present
 
 renderJob :: Job -> String
