@@ -15,9 +15,13 @@
 -- beside them.
 module OperationsHost.Base where
 
+import Control.Concurrent
 import Control.Exception
+import Control.Monad
 import Data.Char
+import Data.IORef
 import Data.List
+import Data.Time.Clock
 import System.Directory
 import System.Exit
 import System.FilePath
@@ -113,8 +117,49 @@ valuesAfter k (x : xs)
 -- Git helpers
 
 -- | Run git, capturing stdout and stderr under CommandProcessor text policy.
+-- | Every git call the operations layer makes, with the slow ones narrated.
+--
+-- Landing runs dozens of git operations and captures the output of all of them,
+-- so a fetch or a worktree add against a large repository showed nothing at all
+-- while it ran. From outside, a landing that was working and a landing that was
+-- wedged looked identical: one line saying micron had started, then silence for
+-- minutes.
+--
+-- Announcing every call would bury the console, because most return in
+-- milliseconds. So a call says nothing unless it is still running after a
+-- second, and then it names itself and reports how long it took. Quiet means
+-- fast, and anything you see is something that was actually worth waiting for.
 gitCapture :: FilePath -> [String] -> IO (ExitCode, String, String)
-gitCapture root args = Cmd.captureIn (Just root) "git" args
+gitCapture root args = do
+  slow <- newIORef False
+  herald <-
+    forkIO
+      ( do
+          threadDelay 1000000
+          writeIORef slow True
+          RW.putStrLn ("  ops: " ++ prettyGit args ++ " ...")
+      )
+  started <- getCurrentTime
+  outcome <- Cmd.captureIn (Just root) "git" args `finally` killThread herald
+  announced <- readIORef slow
+  when announced $ do
+    ended <- getCurrentTime
+    RW.putStrLn
+      ("  ops: " ++ prettyGit args ++ " done in " ++ show (round (diffUTCTime ended started) :: Int) ++ "s")
+  pure outcome
+
+-- | A git invocation short enough to read in a console.
+--
+-- Refs and paths are the long part and the least informative: the verb and its
+-- subject say what is happening, and a full ref spec wraps the line. Long
+-- arguments keep their tail, because that is where a branch or gadget name is.
+prettyGit :: [String] -> String
+prettyGit args = "git " ++ unwords (map shorten (take 4 (filter informative args)))
+  where
+    informative argument = not ("-q" == argument || "--quiet" == argument)
+    shorten argument
+      | length argument <= 34 = argument
+      | otherwise = "..." ++ drop (length argument - 31) argument
 
 git :: FilePath -> [String] -> IO String
 git root args = do
