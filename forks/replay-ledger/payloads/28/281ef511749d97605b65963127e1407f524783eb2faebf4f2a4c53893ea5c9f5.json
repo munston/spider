@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-08-14T00:29:40Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "281ef511749d97605b65963127e1407f524783eb2faebf4f2a4c53893ea5c9f5",
+  "payload": {
+    "agent": "guy",
+    "files": [
+      {
+        "content": "this is deliberately invalid cabal syntax =\n",
+        "op": "upsert",
+        "path": "llambda-site.gizmo/aws-host.wires/projects/aws-host/local-connector/compile-error-probe-025.cabal"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "title": "Deliberate local connector compile failure probe 025"
+  }
+}
