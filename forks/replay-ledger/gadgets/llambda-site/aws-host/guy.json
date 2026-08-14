@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-14T09:55:06Z",
+  "created_at": "2026-08-14T10:35:12Z",
   "entries": [
     {
       "agent": "guy",
@@ -136,13 +136,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
       "title": "Deliberate local connector compile failure probe 029"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-14T10:35:12Z",
+      "file_count": 2,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "a66dd8f46b1d882d11e9d3d95b25ffdf177496bc600731881cb0243f7882b57f",
+      "payload_path": "forks/replay-ledger/payloads/a6/a66dd8f46b1d882d11e9d3d95b25ffdf177496bc600731881cb0243f7882b57f.json",
+      "sequence": 10,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/aws-host/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
+      "title": "Remove compile-error probe 029 and its cabal entry"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 10,
+  "next_sequence": 11,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/aws-host/guy"
   },
-  "updated_at": "2026-08-14T09:55:06Z"
+  "updated_at": "2026-08-14T10:35:12Z"
 }
