@@ -1,6 +1,6 @@
 cabal-version: 3.0
 name: local-connector
-version: 0.2.14.0
+version: 0.2.20.0
 build-type: Simple
 
 library
