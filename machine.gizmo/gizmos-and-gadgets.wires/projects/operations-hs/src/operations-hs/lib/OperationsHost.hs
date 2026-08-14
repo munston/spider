@@ -1040,10 +1040,20 @@ gadgetLandUnlocked active gizmo gadget agent patch profile = do
 
   RW.putStrLn ("landed, promoted, and synchronized: " ++ gizmo ++ "/" ++ gadget ++ " agent " ++ agent)
 
--- | Land a JSON patch onto one persistent agent lane and stop there.
+-- | Land a JSON patch onto one agent lane, then fast-forward main to it.
 --
--- This is the whole of crash.bat. It deliberately does not merge main, accept an
--- epoch, amalgamate or promote: promotion state is left exactly as it was.
+-- The ordinary path for a collection with a single implementing agent. It skips
+-- the epoch and the amalgamation pass entirely, because with one lane there is
+-- no second history to interleave: the lane is main plus this patch, so
+-- promoting it is moving a pointer rather than replaying anything.
+--
+-- What it keeps is the part that protects the collection. The patch must
+-- compile before main moves, and the move must be a fast-forward -- so a second
+-- lane landing meanwhile is detected and referred to amalgamation instead of
+-- one history being forced over the other.
+--
+-- Amalgamation therefore becomes an explicit act, for when several agents are
+-- contributing and their queues genuinely have to be reconciled.
 gadgetCrash :: FilePath -> String -> String -> String -> FilePath -> String -> IO ()
 gadgetCrash active gizmo gadget agent patch profile =
   QueueSupervisor.withTargetLock active gizmo gadget (gadgetCrashUnlocked active gizmo gadget agent patch profile)
@@ -1086,17 +1096,51 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
   RW.putStrLn "[3/5] land JSON patch onto lane"
   withCurrentDirectory work (gadgetLandJsonFile gizmo gadget agent patch)
 
-  RW.putStrLn "[4/5] materialize lane head"
+  RW.putStrLn "[4/7] materialize lane head"
   git_ work ["fetch", "-q", "--prune", "origin"]
   git_ work ["checkout", "-q", "-B", "crash-local", "origin/" ++ laneBranch]
   git_ work ["reset", "-q", "--hard", "origin/" ++ laneBranch]
   git_ work ["clean", "-q", "-fd"]
 
-  RW.putStrLn "[5/5] refresh active gizmo from lane"
+  RW.putStrLn "[5/7] verify the patch compiles"
+  touched <- patchPaths patch
+  packages <- packagesTouchedBy active touched
+  if null packages
+    then RW.putStrLn "  no package sources touched; nothing to compile"
+    else do
+      RW.putStrLn ("  compiling " ++ unwords packages)
+      runShell work (gadgetVerifyCommand active gizmo gadget packages)
+
+  -- Promotion, when one lane is the whole story.
+  --
+  -- With a single implementing agent there is nothing to reconcile: the lane
+  -- already contains main plus this patch, so promoting is moving a pointer.
+  -- Amalgamation exists to interleave several lanes, and running it for one
+  -- costs the entire stacking pass -- a worktree, an epoch, a renewal per pad
+  -- -- to arrive at the commit the lane was already sitting on.
+  --
+  -- Strictly a fast-forward. If main has moved underneath, that means another
+  -- lane landed while this one was open, which is precisely the case
+  -- amalgamation is for; refusing here says so rather than forcing one lane's
+  -- history over the other's.
+  RW.putStrLn "[6/7] fast-forward main to the lane"
+  mainCommit <- commitOf work mainRef
+  ahead <- refDescendsFrom work mainCommit ("origin/" ++ laneBranch)
+  if not ahead
+    then do
+      RW.putStrLn "  main has advanced past this lane; not promoting"
+      RW.putStrLn "  another lane landed meanwhile: amalgamate to reconcile them"
+    else do
+      git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/main"]
+      -- The integration ref moves with main, or quiesce reads the lane as
+      -- carrying unpromoted commits and tries to promote it all over again.
+      git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/" ++ gadgetBranch]
+      RW.putStrLn ("  promoted " ++ gizmo ++ "/" ++ gadget)
+
+  RW.putStrLn "[7/7] refresh active gizmo from lane"
   refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
 
   RW.putStrLn ("crashed and synchronized from lane: " ++ laneBranch)
-  RW.putStrLn "promotion state is unchanged"
 
 -- | Both operations refuse to start without a patch and a governed origin.
 requireGovernedInputs :: FilePath -> FilePath -> IO ()
