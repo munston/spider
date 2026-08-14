@@ -594,9 +594,17 @@ scratchpadLandJsonFile gizmo gadget agent file = do
     then gadgetAcceptEpoch gizmo gadget agentName
     else RW.putStrLn "scratchpad-land-json-file: no acceptance epoch yet; first amalgamation will open it"
   requireMainCommit root expectedMain
-  amalgamateGadget
-    ["--agents", agentName, "--apply", "--verify-command", gadgetVerifyCommand root gizmo gadget]
-    gizmo gadget
+  touched <- patchPaths file
+  packages <- packagesTouchedBy root touched
+  if null packages
+    then RW.putStrLn "scratchpad-land-json-file: no package sources touched; nothing to compile"
+    else RW.putStrLn ("scratchpad-land-json-file: verifying " ++ unwords packages ++ " in the amalgamation worktree")
+  let verification =
+        [ argument
+          | not (null packages),
+            argument <- ["--verify-command", gadgetVerifyCommand root gizmo gadget packages]
+        ]
+  amalgamateGadget (["--agents", agentName, "--apply"] ++ verification) gizmo gadget
   requireMainCommit root expectedMain
   gadgetPromote gizmo gadget
   -- Materialise the promotion into the live collection before reporting
@@ -635,19 +643,78 @@ scratchpadLandJsonFile gizmo gadget agent file = do
 -- names its packages relatively, so cabal resolves the whole gadget from source
 -- inside the worktree with nothing installed.
 --
+-- Only the packages the patch touches are named. Compilation in this collection
+-- is modular by construction -- a gadget is a boundary, a package is the unit,
+-- and a gadget's project lists its packages separately rather than presenting
+-- one tree -- so verifying by building the whole gadget would discard that and
+-- charge every patch for all of it. Cabal still pulls each named package's own
+-- dependency closure from the junction-generated project, so the unit compiles
+-- against exactly what the authority grants it and nothing wider.
+--
 -- The build directory is kept short and stable per gadget: short because these
 -- worktree paths are already deep and Windows still has a 260-character
--- ceiling, and stable so the second landing of a gadget is incremental rather
--- than a cold rebuild.
-gadgetVerifyCommand :: FilePath -> String -> String -> String
-gadgetVerifyCommand root gizmo gadget =
-  "cabal build all --project-file="
+-- ceiling, and stable so the next landing is incremental rather than a cold
+-- rebuild.
+gadgetVerifyCommand :: FilePath -> String -> String -> [String] -> String
+gadgetVerifyCommand root gizmo gadget packages =
+  "cabal build "
+    ++ unwords (map shellQuote packages)
+    ++ " --project-file="
     ++ shellQuote (gizmo ++ ".gizmo" </> gadget ++ ".wires" </> "projects" </> "cabal.project")
     ++ " --builddir="
     ++ shellQuote (takeDirectory root </> ".builds" </> "verify" </> (gizmo ++ "-" ++ gadget))
 
 shellQuote :: String -> String
 shellQuote value = "\"" ++ value ++ "\""
+
+-- | The cabal packages a patch touches, by declared name.
+--
+-- The payload already states which files it carries, and a file belongs to the
+-- nearest package above it, so the units to rebuild follow from the patch
+-- rather than from the gadget. A path that resolves to no package -- notes,
+-- authority files, generated lifecycle artefacts -- contributes nothing, and a
+-- patch touching only those compiles nothing at all.
+packagesTouchedBy :: FilePath -> [FilePath] -> IO [String]
+packagesTouchedBy root paths = do
+  owners <- mapM (owningPackageName root) paths
+  pure (nub [name | Just name <- owners])
+
+-- | The package owning a path: the nearest ancestor directory holding a .cabal.
+--
+-- Resolved against the live checkout rather than the payload, because the
+-- package a file joins already exists there. A patch that introduces an
+-- entirely new package resolves to nothing and is not verified here; it has no
+-- prior build to be incremental against and belongs to the installer's pass.
+owningPackageName :: FilePath -> FilePath -> IO (Maybe String)
+owningPackageName root path = climb (takeDirectory (pathFromGit path))
+  where
+    climb dir
+      | null dir || dir == "." || dir == "/" = pure Nothing
+      | otherwise = do
+          let absolute = root </> dir
+          present <- doesDirectoryExist absolute
+          names <- if present then listDirectory absolute else pure []
+          -- Every descriptor in the directory is consulted, not just the first.
+          -- A directory can carry more than one .cabal -- that is how the probe
+          -- patches broke the build -- and the stray one sorted ahead of the
+          -- real package and declared no name, so taking the first silently
+          -- resolved the package to nothing and skipped its verification.
+          declared <- mapM (declaredNameIn absolute) [name | name <- sort names, takeExtension name == ".cabal"]
+          case [name | Just name <- declared] of
+            (name : _) -> pure (Just name)
+            [] -> climb (takeDirectory dir)
+    declaredNameIn absolute cabalFile = do
+      text <- RW.readFileStrict (absolute </> cabalFile)
+      length text `seq` pure (cabalDeclaredName text)
+
+cabalDeclaredName :: String -> Maybe String
+cabalDeclaredName text =
+  case [ trimWhitespace rest
+       | line <- lines text,
+         Just rest <- [stripPrefix "name:" (dropWhile isSpace line)]
+       ] of
+    (name : _) | not (null name) -> Just name
+    _ -> Nothing
 
 gadgetAcceptEpoch :: String -> String -> String -> IO ()
 gadgetAcceptEpoch gizmo gadget agent = do
