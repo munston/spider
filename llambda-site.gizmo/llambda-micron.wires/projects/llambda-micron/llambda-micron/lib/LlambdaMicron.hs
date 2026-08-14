@@ -113,10 +113,12 @@ dispatch _ (command : _) = pure (unknown command)
 -- downloaded patch is always opened or applied in the named lane's clean
 -- scratchpad, then submitted through renewal, amalgamation and promotion.
 receiveLanding :: Maybe FilePath -> String -> String -> String -> FilePath -> [String] -> IO String
-receiveLanding chosen gizmo gadget agent patch _rest = do
+receiveLanding chosen gizmo gadget agent patch rest = do
   root <- resolveCollection chosen
   absolutePatch <- makeAbsolute patch
-  withCurrentDirectory root (OperationsHost.scratchpadLandJsonFile gizmo gadget agent absolutePatch)
+  -- Forwarded rather than dropped so a caller can ask for pre-promotion
+  -- compilation with --verify-build; landing ignores anything it does not know.
+  withCurrentDirectory root (OperationsHost.scratchpadLandJsonFile gizmo gadget agent absolutePatch rest)
   buildLanded root gizmo gadget
 
 -- | Pull @--collection-root PATH@ out of the argument list.
