@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-08-14T12:42:06Z",
-  "current_epoch": 42,
+  "created_at": "2026-08-14T12:47:32Z",
+  "current_epoch": 43,
   "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
   "gadget": "aws-host",
   "gizmo": "llambda-site",
-  "required_commit": "3e95bf24bc13df29e8887a7dc38329058df674c5"
+  "required_commit": "9f305b629e57dc35bdd57867251c45e3d910ff00"
 }
