@@ -597,6 +597,18 @@ scratchpadLandJsonFile gizmo gadget agent file = do
   amalgamateGadget ["--agents", agentName, "--apply"] gizmo gadget
   requireMainCommit root expectedMain
   gadgetPromote gizmo gadget
+  -- Materialise the promotion into the live collection before reporting
+  -- success, exactly as 'scratchpadSubmit' does.
+  --
+  -- Without this the landing path promoted and returned, and micron then
+  -- compiled the checkout it already had -- which did not contain what had just
+  -- landed. A patch could therefore introduce a file that cannot compile, reach
+  -- origin/main intact, and still be reported as "landed and built", because
+  -- the bytes that would have failed were never written into the tree the build
+  -- ran on. Promotion is not complete while origin/main and the installer
+  -- target describe different source trees.
+  promotedMain <- commitOf root mainRef
+  propagatePromotedPaths root expectedMain promotedMain
   RW.putStrLn ("scratchpad-land-json-file: complete; accepted underlay promoted and current replays retained")
 
 gadgetAcceptEpoch :: String -> String -> String -> IO ()
