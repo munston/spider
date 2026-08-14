@@ -655,12 +655,16 @@ scratchpadLandJsonFile gizmo gadget agent file = do
 -- worktree paths are already deep and Windows still has a 260-character
 -- ceiling, and stable so the next landing is incremental rather than a cold
 -- rebuild.
+-- Run from the project directory rather than passing --project-file. Cabal
+-- resolves a project's package locations against the working directory, not
+-- against the file it was handed, so naming the project from the worktree root
+-- reported every package in it as missing.
 gadgetVerifyCommand :: FilePath -> String -> String -> [String] -> String
 gadgetVerifyCommand root gizmo gadget packages =
-  "cabal build "
+  "cd "
+    ++ shellQuote (gizmo ++ ".gizmo" </> gadget ++ ".wires" </> "projects")
+    ++ " && cabal build "
     ++ unwords (map shellQuote packages)
-    ++ " --project-file="
-    ++ shellQuote (gizmo ++ ".gizmo" </> gadget ++ ".wires" </> "projects" </> "cabal.project")
     ++ " --builddir="
     ++ shellQuote (takeDirectory root </> ".builds" </> "verify" </> (gizmo ++ "-" ++ gadget))
 
