@@ -1,0 +1,22 @@
+{
+  "created_at": "2026-08-14T09:55:06Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "90200d223601b4410aac4729013affd97b8b1b8e19f03a8e22488fea7f58b92f",
+  "payload": {
+    "agent": "guy",
+    "files": [
+      {
+        "content": "module CompileErrorProbe where\n\n-- Deliberate compile failure probe.\ncompileErrorProbe :: Int\ncompileErrorProbe = \"this is a String, not an Int\"\n",
+        "op": "upsert",
+        "path": "llambda-site.gizmo/aws-host.wires/projects/aws-host/local-connector/app/CompileErrorProbe.hs"
+      },
+      {
+        "content": "cabal-version: 3.0\nname: local-connector\nversion: 0.2.14.0\nbuild-type: Simple\n\nlibrary\n  exposed-modules:\n      LlambdaConnector\n  other-modules:\n      Collections\n    , ConnectorIdentity\n    , ConnectorOrigin\n    , DownloadWatcher\n    , Inbox\n    , InboxMcp\n    , Landing\n    , Mog\n    , LlambdaConnector.Cog\n    , LlambdaConnector.Gearbox\n    , SignedMessages\n  hs-source-dirs:\n      app\n    , lib\n  build-depends:\n      aeson\n    , base >=4.14 && <5\n    , bytestring\n    , containers\n    , cryptonite\n    , directory\n    , filepath\n    , memory\n    , network\n    , process\n    , text\n    , time\n    , read-write-and-type\n  default-language: Haskell2010\n  ghc-options: -Wall\n\nexecutable llambda-local-connector\n  main-is: LocalConnectorMain.hs\n  other-modules:\n      Collections\n    , ConnectorIdentity\n    , ConnectorOrigin\n    , DownloadWatcher\n    , Inbox\n    , InboxMcp\n    , Landing\n    , Mog\n    , SignedMessages\n    , CompileErrorProbe\n  hs-source-dirs:\n      app\n  build-depends:\n      base >=4.14 && <5\n    , aeson\n    , bytestring\n    , cryptonite\n    , directory\n    , filepath\n    , network\n    , memory\n    , containers\n    , process\n    , read-write-and-type\n    , text\n    , time\n  default-language: Haskell2010\n  ghc-options: -Wall\n\ntest-suite local-connector-cog\n  type: exitcode-stdio-1.0\n  main-is: CogMain.hs\n  hs-source-dirs: cog\n  build-depends:\n      base >=4.14 && <5\n      , read-write-and-type\n    , local-connector\n  default-language: Haskell2010\n  ghc-options: -Wall\n",
+        "op": "upsert",
+        "path": "llambda-site.gizmo/aws-host.wires/projects/aws-host/local-connector/local-connector.cabal"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "title": "Deliberate local connector compile failure probe 029"
+  }
+}

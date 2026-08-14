@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-14T09:34:34Z",
+  "created_at": "2026-08-14T09:55:06Z",
   "entries": [
     {
       "agent": "guy",
@@ -121,13 +121,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
       "title": "Remove compile-error probe artefacts blocking the aws-host build"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-14T09:55:06Z",
+      "file_count": 2,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "90200d223601b4410aac4729013affd97b8b1b8e19f03a8e22488fea7f58b92f",
+      "payload_path": "forks/replay-ledger/payloads/90/90200d223601b4410aac4729013affd97b8b1b8e19f03a8e22488fea7f58b92f.json",
+      "sequence": 9,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/aws-host/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
+      "title": "Deliberate local connector compile failure probe 029"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 9,
+  "next_sequence": 10,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/aws-host/guy"
   },
-  "updated_at": "2026-08-14T09:34:34Z"
+  "updated_at": "2026-08-14T09:55:06Z"
 }
