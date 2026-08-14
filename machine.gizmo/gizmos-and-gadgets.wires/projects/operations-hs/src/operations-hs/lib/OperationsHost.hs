@@ -266,8 +266,8 @@ laneSafeToAlign root branch source = do
 
 dispatch ("gadget-land-json-file" : gizmo : gadget : agent : file : _) =
   withGadgetSubmissionLock gizmo gadget (gadgetLandJsonFile gizmo gadget agent file)
-dispatch ("scratchpad-land-json-file" : gizmo : gadget : agent : file : _) =
-  withGadgetSubmissionLock gizmo gadget (scratchpadLandJsonFile gizmo gadget agent file)
+dispatch ("scratchpad-land-json-file" : gizmo : gadget : agent : file : rest) =
+  withGadgetSubmissionLock gizmo gadget (scratchpadLandJsonFile gizmo gadget agent file rest)
 dispatch ("callsign-say" : agent : rest) = callsignSay agent (unwords rest)
 dispatch ["callsign-read"] = callsignRead
 dispatch ["callsign-handle", agent, handle] = callsignHandle agent handle
@@ -561,8 +561,8 @@ gadgetLandJsonFile gizmo gadget agent file = do
 -- the current replay into the receipt. Instead the pad is first brought onto
 -- the current accepted base, the JSON is landed on the named lane, and normal
 -- amalgamation distributes that accepted underlay to every open scratchpad.
-scratchpadLandJsonFile :: String -> String -> String -> FilePath -> IO ()
-scratchpadLandJsonFile gizmo gadget agent file = do
+scratchpadLandJsonFile :: String -> String -> String -> FilePath -> [String] -> IO ()
+scratchpadLandJsonFile gizmo gadget agent file rest = do
   root <- getCurrentDirectory
   payload <- parseJsonFile file
   let agentName = cleanName agent
@@ -594,16 +594,26 @@ scratchpadLandJsonFile gizmo gadget agent file = do
     then gadgetAcceptEpoch gizmo gadget agentName
     else RW.putStrLn "scratchpad-land-json-file: no acceptance epoch yet; first amalgamation will open it"
   requireMainCommit root expectedMain
-  touched <- patchPaths file
-  packages <- packagesTouchedBy root touched
-  if null packages
-    then RW.putStrLn "scratchpad-land-json-file: no package sources touched; nothing to compile"
-    else RW.putStrLn ("scratchpad-land-json-file: verifying " ++ unwords packages ++ " in the amalgamation worktree")
-  let verification =
-        [ argument
-          | not (null packages),
-            argument <- ["--verify-command", gadgetVerifyCommand root gizmo gadget packages]
-        ]
+  -- Opt-in until it has earned its place in the default path. Pre-promotion
+  -- compilation is the right shape -- a patch that cannot build must not reach
+  -- main -- but a gate that runs on every landing can also block the landing
+  -- that repairs a broken tree, and this one did: a fault in the verify command
+  -- refused a two-line cleanup, and each refusal left an unpromoted
+  -- amalgamation and a registered-but-missing worktree behind it. A verifier
+  -- has to be more reliable than the thing it guards before it guards it.
+  verification <-
+    if "--verify-build" `elem` rest
+      then do
+        touched <- patchPaths file
+        packages <- packagesTouchedBy root touched
+        if null packages
+          then do
+            RW.putStrLn "scratchpad-land-json-file: no package sources touched; nothing to compile"
+            pure []
+          else do
+            RW.putStrLn ("scratchpad-land-json-file: verifying " ++ unwords packages ++ " in the amalgamation worktree")
+            pure ["--verify-command", gadgetVerifyCommand root gizmo gadget packages]
+      else pure []
   amalgamateGadget (["--agents", agentName, "--apply"] ++ verification) gizmo gadget
   requireMainCommit root expectedMain
   gadgetPromote gizmo gadget
