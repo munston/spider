@@ -594,15 +594,18 @@ scratchpadLandJsonFile gizmo gadget agent file rest = do
     then gadgetAcceptEpoch gizmo gadget agentName
     else RW.putStrLn "scratchpad-land-json-file: no acceptance epoch yet; first amalgamation will open it"
   requireMainCommit root expectedMain
-  -- Opt-in until it has earned its place in the default path. Pre-promotion
-  -- compilation is the right shape -- a patch that cannot build must not reach
-  -- main -- but a gate that runs on every landing can also block the landing
-  -- that repairs a broken tree, and this one did: a fault in the verify command
-  -- refused a two-line cleanup, and each refusal left an unpromoted
-  -- amalgamation and a registered-but-missing worktree behind it. A verifier
-  -- has to be more reliable than the thing it guards before it guards it.
+  -- On by default: a patch that cannot compile must be refused, not landed and
+  -- then discovered. Landing first meant a bad patch reached main and broke the
+  -- next build for everything else, and the collection cannot ship a site from
+  -- a tree that will not compile.
+  --
+  -- It was briefly opt-in, because an early verify command named the project
+  -- from the wrong directory and so refused everything, including the cleanup
+  -- that would have repaired the tree. That was a fault in the verifier rather
+  -- than in verifying. --no-verify-build remains for the case it recurs: a
+  -- broken gate must never be the reason a repair cannot land.
   verification <-
-    if "--verify-build" `elem` rest
+    if notElem "--no-verify-build" rest
       then do
         touched <- patchPaths file
         packages <- packagesTouchedBy root touched
@@ -2411,54 +2414,109 @@ driftLabel code
     repeat' n c = replicate (max 0 n) c
 
 -- | Paths that are never drift.
+-- | What a sync must not overwrite, stated as what is authored rather than as
+-- what is generated.
+--
+-- This was a denylist, and a denylist loses a race it cannot win here. Every
+-- new kind of tool output arrived unlisted, was mistaken for irreplaceable
+-- work, and stopped the installer until somebody added it: first the MSIX
+-- payload, whose comment records that it blocked every landing, then the ship
+-- tarball, which blocked the installer with a file the collection had produced
+-- itself. The list is only ever as complete as the last artefact anybody
+-- remembered, so the next one always gets through.
+--
+-- The layout makes the inverse tractable. Authored files are Haskell modules
+-- and package descriptors inside a package, gizmo authority, and prose. They
+-- carry a small set of known extensions, and none of them live under a
+-- generated directory. Everything else was written by a tool and can be
+-- written again, so a sync may replace it freely.
+--
+-- The bias is deliberate and one-sided. Calling something source when it is not
+-- costs a refusal that a person reads and resolves; calling something output
+-- when it is not would discard work with no message at all. So the extension
+-- list errs wide, and the exclusions are named exactly rather than guessed.
 ignoredDrift :: FilePath -> Bool
-ignoredDrift path =
+ignoredDrift = not . authoredSource
+
+authoredSource :: FilePath -> Bool
+authoredSource path =
   let key = slashKey path
-   in any
-    (`isInfixOf` path)
-    [ "dist-newstyle",
-      ".wires-cabal",
-      ".wires-verification",
-      "/bin/",
-      ".skip",
-      ".stamp",
-      -- Generated lifecycle. These carry absolute paths and are regenerated per
-      -- machine, so they are never portable and never drift.
-      ".button",
-      "buttons.plan",
-      -- The shipped installer payload. Every connector build rewrites the MSIX
-      -- and stamps a fresh sha256 and byte count into its manifest, so these
-      -- files are never equal to what was landed for longer than one build.
-      -- Guarding them made every patch landing impossible: worktree-guard is
-      -- stage [0/12] of a land, so a rebuilt installer refused the whole
-      -- operation, and re-landing them bought only the time until the next
-      -- build. They are build output, like the stamps above, and belong here.
-      ".msix.chunks",
-      ".msix.manifest.json",
-      -- Ship output. `ship` writes a tarball of the collection into shipments/,
-      -- so it appears as new work that has never been landed and, being neither
-      -- ignorable nor submittable, stopped worktree-sync outright -- an
-      -- installer blocked by a file the collection had produced itself. It is
-      -- an artefact of the tree, not a change to it.
-      "shipments/",
-      "llambda-local-connector-install.ps1"
-    ]
-    || any
-      (`isSuffixOf` key)
-      [ "/onepush.bat",
-        "/onepush.sh",
-        "/uninstaller.bat",
-        "/uninstaller.sh",
-        "/deploy-to-projects.bat",
-        "/deploy-to-top.bat",
-        "/projects/cabal.project",
-        "/cabal.project"
-      ]
-    || "forks/" `isPrefixOf` path
-    || "docs/forks/" `isPrefixOf` path
-    -- Forks working state: lane worktrees, captured submissions and agent
-    -- scratchpads all live here. They are where work happens, never drift.
-    || ".forks/" `isPrefixOf` path
+      segments = splitDirectories key
+      name = map toLower (takeFileName key)
+   in not (any (`elem` generatedDirectories) segments)
+        && notElem name generatedFiles
+        -- Not by extension: the manifest is .json and the chunk list is not,
+        -- but both are rewritten with a fresh digest by every connector build.
+        && not (".msix." `isInfixOf` name)
+        && map toLower (takeExtension name) `elem` authoredExtensions
+
+-- | Directories whose entire contents a tool owns.
+--
+-- forks and docs/forks are governance bookkeeping, .forks and .pads are where
+-- lane worktrees and scratchpads live, and the rest are build output. Work
+-- happens inside a scratchpad, but the scratchpad is not itself the work.
+generatedDirectories :: [String]
+generatedDirectories =
+  [ "dist-newstyle",
+    ".wires-cabal",
+    ".wires-verification",
+    ".buttons",
+    ".codebase-safety",
+    "bin",
+    "shipments",
+    "forks",
+    ".forks",
+    ".pads",
+    "node_modules",
+    ".git"
+  ]
+
+-- | Generated files that sit among authored ones and share their extensions.
+--
+-- Every one is regenerated from the gadget authority, and each carries absolute
+-- machine paths, so none is portable and none is ever worth preserving. They
+-- are named individually because their extensions -- .bat, .sh, .project -- are
+-- otherwise perfectly ordinary source.
+generatedFiles :: [String]
+generatedFiles =
+  [ "cabal.project",
+    "onepush.bat",
+    "onepush.sh",
+    "uninstaller.bat",
+    "uninstaller.sh",
+    "deploy-to-projects.bat",
+    "deploy-to-projects.sh",
+    "deploy-to-top.bat",
+    "deploy-to-top.sh",
+    "clean.bat",
+    "llambda-local-connector-install.ps1"
+  ]
+
+authoredExtensions :: [String]
+authoredExtensions =
+  [ ".hs",
+    ".lhs",
+    ".cabal",
+    ".nut",
+    ".bolt",
+    ".cog",
+    ".garrage",
+    ".gadgets",
+    ".plan",
+    ".md",
+    ".txt",
+    ".css",
+    ".html",
+    ".js",
+    ".ts",
+    ".json",
+    ".yml",
+    ".yaml",
+    ".toml",
+    ".bat",
+    ".sh",
+    ".ps1"
+  ]
 
 trimWhitespace :: String -> String
 trimWhitespace = dropWhile isSpace . reverse . dropWhile isSpace . reverse
