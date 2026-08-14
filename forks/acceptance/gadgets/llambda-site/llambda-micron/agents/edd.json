@@ -1,10 +1,10 @@
 {
   "accepted_at": "",
   "agent": "edd",
-  "epoch": 7,
+  "epoch": 8,
   "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
   "gadget": "llambda-micron",
   "gizmo": "llambda-site",
-  "required_commit": "293aab598bffa9f6646b292437cd8b5294dd23c6",
+  "required_commit": "6940a081f07f018a3a026573a9b5912acc6c6f1a",
   "status": "pending"
 }
