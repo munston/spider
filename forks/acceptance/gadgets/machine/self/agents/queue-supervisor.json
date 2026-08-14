@@ -1,10 +1,10 @@
 {
-  "accepted_at": "2026-08-14T14:42:16Z",
+  "accepted_at": "2026-08-14T15:13:29Z",
   "agent": "queue-supervisor",
-  "epoch": 25,
+  "epoch": 26,
   "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
   "gadget": "self",
   "gizmo": "machine",
-  "required_commit": "8c32e5d03d79527dc966b0767884a249de44d4be",
+  "required_commit": "724dc0cf023cb82d586a0ed77bd452bc910caad4",
   "status": "accepted"
 }
