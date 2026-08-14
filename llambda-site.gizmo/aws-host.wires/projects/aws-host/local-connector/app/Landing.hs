@@ -145,6 +145,10 @@ runMicronVisible patchId spec = do
       err <- streamText <$> takeMVar errDone
       progress patchId "micron-exit" ("code=" ++ show code)
       pure (code, out, err)
+    _ -> do
+      code <- Cmd.waitForProcess processHandle
+      progress patchId "micron-exit" ("code=" ++ show code ++ " output pipes unavailable")
+      pure (code, "", "")
 
 -- | Say that micron is alive while it is saying nothing itself.
 --
@@ -172,10 +176,6 @@ micronPulse patchId spoken elapsed lastSeen = do
         ++ (if seen == lastSeen then "; silent since the last check" else "")
     )
   micronPulse patchId spoken seconds seen
-    _ -> do
-      code <- Cmd.waitForProcess processHandle
-      progress patchId "micron-exit" ("code=" ++ show code ++ " output pipes unavailable")
-      pure (code, "", "")
 
 streamMicron :: IORef Int -> Maybe String -> String -> IO.Handle -> IO String
 streamMicron spoken patchId stream handle = do
