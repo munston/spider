@@ -50,7 +50,6 @@ executable llambda-local-connector
     , Landing
     , Mog
     , SignedMessages
-    , CompileErrorProbe
   hs-source-dirs:
       app
   build-depends:
