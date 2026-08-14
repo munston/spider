@@ -332,8 +332,40 @@ readPendingResults = do
       case resultInteraction entry of
         Nothing -> pure True
         Just interaction -> do
-          signed <- SignedMessages.ensureLandingResult interaction (resultId entry) (BL.unpack (encode entry))
+          signed <- SignedMessages.ensureLandingResult interaction (resultId entry) (BL.unpack (encode (landingStatus entry)))
           pure (publicationAllowed (resultInteraction entry) signed)
+
+-- | The part of a result that is allowed to travel in clear.
+--
+-- The signed message is stored and shared unencrypted -- it is signed for
+-- authenticity, not sealed for confidentiality -- so whatever it carries is
+-- readable by anyone holding the share token. Sending the whole result there
+-- put the diagnostics beside the encrypted copy in plaintext, and the weaker
+-- channel then defined the actual protection: the AES-GCM work on /results was
+-- guarding bytes that were being published in the clear next to it.
+--
+-- What stays is outcome, not content: which patch, against which target, at
+-- what time, and whether it landed and built. That is what a remote reader
+-- needs to say "patch 029 failed", and it names nothing about the machine or
+-- the code. 'summary' is deliberately excluded even though it reads like a
+-- label, because it embeds compiler and tool text -- "gofur install failed
+-- for: aws-host/local-connector; see C:\\..." -- and 'diagnostics' is the
+-- payload this exists to keep sealed.
+--
+-- The id is retained because 'landingResultAcknowledged' matches acknowledged
+-- messages to results by it.
+landingStatus :: LandingResult -> Value
+landingStatus r =
+  object
+    [ "id" .= resultId r,
+      "interaction_id" .= resultInteraction r,
+      "patch_id" .= resultPatch r,
+      "at" .= resultAt r,
+      "target" .= resultTarget r,
+      "land_ok" .= resultLandOk r,
+      "build_ok" .= resultBuildOk r,
+      "ok" .= resultOk r
+    ]
 
 publicationAllowed :: Maybe String -> Bool -> Bool
 publicationAllowed Nothing _ = True
