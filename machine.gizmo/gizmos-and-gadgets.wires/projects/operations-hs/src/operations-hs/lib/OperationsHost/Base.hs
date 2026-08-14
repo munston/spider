@@ -192,10 +192,19 @@ forceAlign root branch source = do
 safeRemoveDir :: FilePath -> IO ()
 safeRemoveDir p = removeDirectoryRecursive p `catch` \(_ :: SomeException) -> pure ()
 
+-- | A disposable worktree at a known path.
+--
+-- The directory is cleared first, and then the registration is too. Removing
+-- only the directory leaves git holding an administrative entry for it, and the
+-- next add refuses with "missing but already registered" -- so one interrupted
+-- run poisoned that path for every run after it, and the recovery was a manual
+-- prune. Any failure between add and remove leaves exactly that state, which
+-- makes it the normal case rather than an unlucky one.
 worktree :: FilePath -> FilePath -> String -> IO FilePath
 worktree root token ref = do
   let p = root </> forksDir </> token
   safeRemoveDir p
+  git_ root ["worktree", "prune"]
   createDirectoryIfMissing True (takeDirectory p)
   git_ root ["worktree", "add", "-q", "--detach", p, ref]
   pure p
