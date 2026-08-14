@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-14T00:29:40Z",
+  "created_at": "2026-08-14T00:33:24Z",
   "entries": [
     {
       "agent": "guy",
@@ -76,13 +76,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
       "title": "Deliberate local connector compile failure probe 025"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-14T00:33:24Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "13a1cf6e10439bb978ad639d5c9e72ce7f5dca146f6c4679626aab491da40097",
+      "payload_path": "forks/replay-ledger/payloads/13/13a1cf6e10439bb978ad639d5c9e72ce7f5dca146f6c4679626aab491da40097.json",
+      "sequence": 6,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/aws-host/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
+      "title": "Deliberate GHC type error probe 026"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 6,
+  "next_sequence": 7,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/aws-host/guy"
   },
-  "updated_at": "2026-08-14T00:29:40Z"
+  "updated_at": "2026-08-14T00:33:24Z"
 }
