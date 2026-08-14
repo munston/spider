@@ -1580,7 +1580,7 @@ queueQuiesce :: IO ()
 queueQuiesce = do
   root <- getCurrentDirectory
   drainAllQueues root
-  promoteOutstandingIntegrations root
+  promoteOutstandingIntegrationsIfNeeded root
   driftAcceptUntilQuiet 0
   outstandingPads <- unsubmittedScratchpads root
   outstandingLanes <- unpromotedAgentLanes root
@@ -1609,6 +1609,39 @@ drainAllQueues root = do
 -- only the commits whose patches are absent from current main, then move the
 -- integration ref to the resulting promoted head.  This preserves advancing
 -- content without restoring the obsolete side of the branch.
+-- | Run the promotion pass only when an integration actually carries work.
+--
+-- The pass costs roughly two dozen git round trips before it can discover it
+-- has nothing to do: a fetch per integration ref, plus -- for every ref that
+-- merely trails promoted main -- a force-align, which is itself a push and
+-- another fetch.  None of that moves content.
+--
+-- Trailing main is not work.  A ref holding no commits that main lacks has
+-- nothing to promote, so realigning it is bookkeeping; and it is bookkeeping
+-- that undoes itself, because promoting any one gadget advances main and
+-- leaves every other integration ref trailing again.  That is why a collection
+-- with nothing outstanding still reported twelve retirements on every run, and
+-- paid for all of them, only to repeat the same twelve on the next run.
+--
+-- The gate reuses 'absentPatchCommits' -- the predicate the pass itself uses to
+-- choose between promoting and realigning -- so the two cannot disagree about
+-- what counts as outstanding.  Everything else quiesce guarantees is untouched:
+-- durable jobs are still drained, governed drift is still captured, and the
+-- installer target is still synchronised.
+promoteOutstandingIntegrationsIfNeeded :: FilePath -> IO ()
+promoteOutstandingIntegrationsIfNeeded root = do
+  git_ root ["fetch", "-q", "--prune", "origin"]
+  refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadgets/"]
+  outstanding <- filterM carriesWork (mapMaybe integrationIdentity refs)
+  if null outstanding
+    then RW.putStrLn "queue-quiesce: no integration carries unpromoted commits; promotion pass skipped"
+    else do
+      forM_ outstanding $ \(_, gizmo, gadget) ->
+        RW.putStrLn ("queue-quiesce: " ++ gizmo ++ "/" ++ gadget ++ " carries unpromoted commits")
+      promoteOutstandingIntegrations root
+  where
+    carriesWork (ref, _, _) = not . null <$> absentPatchCommits root ref
+
 promoteOutstandingIntegrations :: FilePath -> IO ()
 promoteOutstandingIntegrations root = do
   git_ root ["fetch", "-q", "--prune", "origin"]
