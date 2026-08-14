@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-08-14T14:38:11Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "eb33a2e57b98ee6e4f5a5e6e721abd6b217dcc3f1fbb1de1531aa5152e972821",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "content": "packages:\n  .\n  C:/GIZMOS/llambda.gizmos/machine.gizmo/self.wires/projects/self/wires\n  C:/GIZMOS/llambda.gizmos/machine.gizmo/self.wires/projects/self/read-write-and-type\n  C:/GIZMOS/llambda.gizmos/machine.gizmo/self.wires/projects/self/gofur/src/gofur\n  C:/GIZMOS/llambda.gizmos/machine.gizmo/self.wires/projects/self/folders/src/folders\n  C:/GIZMOS/llambda.gizmos/machine.gizmo/self.wires/projects/self/codfish/src/codfish\n  C:/GIZMOS/llambda.gizmos/machine.gizmo/self.wires/projects/self/buttons\n",
+        "op": "upsert",
+        "path": "machine.gizmo/self.wires/projects/self/garrage/src/garrage/cabal.project"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "title": "Restore buttons in garrage bootstrap cabal.project"
+  }
+}
