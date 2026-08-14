@@ -116,9 +116,19 @@ receiveLanding :: Maybe FilePath -> String -> String -> String -> FilePath -> [S
 receiveLanding chosen gizmo gadget agent patch rest = do
   root <- resolveCollection chosen
   absolutePatch <- makeAbsolute patch
-  -- Forwarded rather than dropped so a caller can ask for pre-promotion
-  -- compilation with --verify-build; landing ignores anything it does not know.
-  withCurrentDirectory root (OperationsHost.scratchpadLandJsonFile gizmo gadget agent absolutePatch rest)
+  -- Crash rather than the amalgamating landing.
+  --
+  -- An online submission is one agent's patch against one lane, and with a
+  -- single implementing agent there is no second history to interleave. The
+  -- amalgamating path ran the whole multi-lane protocol regardless -- a
+  -- scratchpad, a replay snapshot, an epoch, a stacking pass and a promotion
+  -- worktree -- to reach the commit the lane already held. Crash lands the
+  -- patch, compiles the packages it touches, and fast-forwards main.
+  --
+  -- It refuses rather than forces if main moved underneath, which is the point
+  -- at which a second contributing agent exists and amalgamation is the right
+  -- call. That is now an explicit operation instead of the default toll.
+  OperationsHost.gadgetCrash root gizmo gadget agent absolutePatch (OperationsHost.landProfile rest)
   buildLanded root gizmo gadget
 
 -- | Pull @--collection-root PATH@ out of the argument list.
