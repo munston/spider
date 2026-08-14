@@ -1,8 +1,8 @@
 {
-  "created_at": "2026-08-13T23:51:55Z",
-  "current_epoch": 16,
+  "created_at": "2026-08-14T00:22:38Z",
+  "current_epoch": 17,
   "format": "LS_FORK_ACCEPTANCE_INDEX_V1",
   "gadget": "cloudflare",
   "gizmo": "llambda-site",
-  "required_commit": "5bbfa40b6779dcca4a89e1779d6a2a7ee6a6f0a2"
+  "required_commit": "580f47c6f53bc4e23c215be0f040a73f00a36183"
 }
