@@ -265,7 +265,19 @@ strip :: String -> String
 strip = dropWhileEnd isSpace . dropWhile isSpace
 
 record :: Maybe String -> Maybe String -> String -> String -> String -> Bool -> Maybe Bool -> [String] -> String -> IO LandingResult
-record interaction patchId collection target agent landOk buildOk diagnostics summary = do
+record = recordWith True
+
+-- | Record a result without asking the mog about it.
+--
+-- The mog's own advisory is recorded as a result, so that it travels the same
+-- encrypted channel as the failure it explains. Its record is a failure too,
+-- which would ask the mog to advise on its own advice, and again on that --
+-- one live provider turn per round, for ever.
+recordAdvisory :: Maybe String -> Maybe String -> String -> String -> String -> Bool -> Maybe Bool -> [String] -> String -> IO LandingResult
+recordAdvisory = recordWith False
+
+recordWith :: Bool -> Maybe String -> Maybe String -> String -> String -> String -> Bool -> Maybe Bool -> [String] -> String -> IO LandingResult
+recordWith advise interaction patchId collection target agent landOk buildOk diagnostics summary = do
   path <- resultsPath
   createDirectoryIfMissing True (takeDirectory path)
   existing <- readResults
@@ -292,7 +304,11 @@ record interaction patchId collection target agent landOk buildOk diagnostics su
     Nothing -> pure ()
     Just interactionId -> do
       progress patchId "message-publish" ("interaction=" ++ interactionId)
-      _ <- SignedMessages.leaveMessageFor interactionId "landing-result" (BL.unpack (encode entry))
+      -- The status projection, not the whole entry. The signed message is
+      -- stored and shared unencrypted, so anything placed here is readable by
+      -- any holder of the share token; the diagnostics belong to the encrypted
+      -- results channel and travel there instead. See 'landingStatus'.
+      _ <- SignedMessages.leaveMessageFor interactionId "landing-result" (BL.unpack (encode (landingStatus entry)))
       progress patchId "message-ready" ("result=" ++ show issued ++ " waiting for browser collection")
       -- Advise on any failure, not only a failed compile.
       --
@@ -306,7 +322,18 @@ record interaction patchId collection target agent landOk buildOk diagnostics su
       -- and the caller holds the download lock for as long as it takes. Blocking
       -- here stalls every later patch behind one slow answer. The advisory is
       -- worth waiting for but nothing is waiting on it.
-      unless (resultOk entry) (void (forkIO (Mog.adviseCompileFailure interactionId issued patchId summary diagnostics)))
+      when advise $
+        unless (resultOk entry) $
+          void
+            ( forkIO
+                ( Mog.adviseCompileFailure
+                    (publishMogAdvice interactionId patchId collection target agent)
+                    issued
+                    patchId
+                    summary
+                    diagnostics
+                )
+            )
       pure ()
   pure entry
 
@@ -334,6 +361,23 @@ readPendingResults = do
         Just interaction -> do
           signed <- SignedMessages.ensureLandingResult interaction (resultId entry) (BL.unpack (encode (landingStatus entry)))
           pure (publicationAllowed (resultInteraction entry) signed)
+
+-- | How the mog's advisory reaches the account.
+--
+-- Recorded as a result rather than published as its own signed message, for
+-- two reasons. A signed message is not encrypted, and the advice quotes the
+-- diagnostics and proposes edits to this codebase, so it is exactly the kind of
+-- content the encrypted channel exists for. And the advice is only meaningful
+-- beside the failure it explains, so it carries the original diagnostics with
+-- it: one artefact holding the compiler's account and the mog's reading of it,
+-- rather than two the reader has to correlate by result id.
+--
+-- The status that travels in clear still names the patch and says it failed, so
+-- a reader without the key learns that advice exists and which landing it
+-- belongs to, without any of its content.
+publishMogAdvice :: String -> Maybe String -> String -> String -> String -> String -> [String] -> IO ()
+publishMogAdvice interactionId patchId collection target agent adviceSummary adviceDiagnostics =
+  void (recordAdvisory (Just interactionId) patchId collection target agent False Nothing adviceDiagnostics adviceSummary)
 
 -- | The part of a result that is allowed to travel in clear.
 --
