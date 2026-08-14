@@ -594,7 +594,9 @@ scratchpadLandJsonFile gizmo gadget agent file = do
     then gadgetAcceptEpoch gizmo gadget agentName
     else RW.putStrLn "scratchpad-land-json-file: no acceptance epoch yet; first amalgamation will open it"
   requireMainCommit root expectedMain
-  amalgamateGadget ["--agents", agentName, "--apply"] gizmo gadget
+  amalgamateGadget
+    ["--agents", agentName, "--apply", "--verify-command", gadgetVerifyCommand root gizmo gadget]
+    gizmo gadget
   requireMainCommit root expectedMain
   gadgetPromote gizmo gadget
   -- Materialise the promotion into the live collection before reporting
@@ -610,6 +612,42 @@ scratchpadLandJsonFile gizmo gadget agent file = do
   promotedMain <- commitOf root mainRef
   propagatePromotedPaths root expectedMain promotedMain
   RW.putStrLn ("scratchpad-land-json-file: complete; accepted underlay promoted and current replays retained")
+
+-- | Compile a landing inside the amalgamation worktree, before anything moves.
+--
+-- A patch that cannot compile must not be able to break the collection. The
+-- landing path promoted first and compiled afterwards, so a bad patch reached
+-- origin/main and then the installer target, and the next installer run failed
+-- on it -- which matters because installation is part of site deployment, so a
+-- probe could stop a deployment that had nothing to do with it.
+--
+-- 'amalgamateGadget' already has the quarantine: it applies the patch in a
+-- disposable worktree and runs the verify command there before it stages,
+-- commits, or pushes anything, and 'runShell' fails with the captured output on
+-- a non-zero exit. So a failing build aborts the amalgamation with the
+-- integration ref and main both untouched, and the compiler's own message
+-- travels back as the landing error for 'diagnosticsOf' to read.
+--
+-- Verification is cabal rather than the collection's own toolchain because the
+-- worktree is a bare checkout: binaries are not tracked, so garrage, gofur and
+-- wires are simply absent there, and a junction-resolved program path would
+-- point into an empty bin directory. The generated cabal.project is tracked and
+-- names its packages relatively, so cabal resolves the whole gadget from source
+-- inside the worktree with nothing installed.
+--
+-- The build directory is kept short and stable per gadget: short because these
+-- worktree paths are already deep and Windows still has a 260-character
+-- ceiling, and stable so the second landing of a gadget is incremental rather
+-- than a cold rebuild.
+gadgetVerifyCommand :: FilePath -> String -> String -> String
+gadgetVerifyCommand root gizmo gadget =
+  "cabal build all --project-file="
+    ++ shellQuote (gizmo ++ ".gizmo" </> gadget ++ ".wires" </> "projects" </> "cabal.project")
+    ++ " --builddir="
+    ++ shellQuote (takeDirectory root </> ".builds" </> "verify" </> (gizmo ++ "-" ++ gadget))
+
+shellQuote :: String -> String
+shellQuote value = "\"" ++ value ++ "\""
 
 gadgetAcceptEpoch :: String -> String -> String -> IO ()
 gadgetAcceptEpoch gizmo gadget agent = do
