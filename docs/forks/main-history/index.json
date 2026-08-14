@@ -1223,6 +1223,12 @@
       "gadget": "aws-host",
       "gizmo": "llambda-site",
       "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-14T07:08:01Z",
+      "gadget": "aws-host",
+      "gizmo": "llambda-site",
+      "kind": "gadget_promotion"
     }
   ],
   "format": "LS_MAIN_HISTORY_INDEX_V1"
