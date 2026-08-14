@@ -286,6 +286,20 @@ function ownerView(interaction) {
   };
 }
 
+// The share view carries both channels, and they are not equivalent.
+//
+// results are ciphertext: AES-GCM envelopes this worker cannot read, decrypted
+// only by a holder of the interaction key, which never reaches the server
+// because it travels in a URL fragment. That is where diagnostics live.
+//
+// messages are signed but not sealed, so everything in one is readable by any
+// holder of the share token. The connector now puts only a status projection
+// there -- patch, target, time, and whether it landed and built.
+//
+// results was previously computed here and then dropped from the response,
+// which left the encrypted channel written but unreachable: the report page
+// reads interaction.results and so could never render anything, and the only
+// readable copy of a landing was the plaintext one beside it.
 export function sharedView(interaction) {
   const encryptedResults = interaction.results.filter((entry) => validEncryptedResult(entry.result));
   const messages = (interaction.messages || []).filter((entry) => entry.verified === true);
@@ -295,6 +309,7 @@ export function sharedView(interaction) {
     revision: interaction.revision,
     updated_at: messages.length ? messages[messages.length - 1].received_at : (encryptedResults.length ? encryptedResults[encryptedResults.length - 1].received_at : interaction.created_at),
     connector: interaction.connector || null,
+    results: encryptedResults,
     messages
   };
 }

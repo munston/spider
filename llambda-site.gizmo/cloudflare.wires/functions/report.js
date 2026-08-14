@@ -41,25 +41,17 @@ function renderLanding(message) {
   } catch (_) {
     return "result: unreadable payload in message " + String(message.id);
   }
-  const diagnostics = Array.isArray(result.diagnostics) ? result.diagnostics : [];
   const outcome = result.ok === true ? "OK" : result.land_ok === true ? "LANDED, BUILD FAILED" : "FAILED";
-  const lines = [
+  return [
     "patch:       " + String(result.patch_id || "unknown"),
     "result:      " + String(result.id),
     "outcome:     " + outcome,
-    "summary:     " + String(result.summary || ""),
     "target:      " + String(result.target || ""),
-    "agent:       " + String(result.agent || ""),
     "at:          " + String(result.at || ""),
     "land_ok:     " + String(result.land_ok),
     "build_ok:    " + String(result.build_ok),
-    "diagnostics: " + (diagnostics.length ? "" : "(none)")
-  ];
-  for (const diagnostic of diagnostics) {
-    const rendered = typeof diagnostic === "string" ? diagnostic : JSON.stringify(diagnostic);
-    for (const line of String(rendered).split("\n")) lines.push("  " + line);
-  }
-  return lines.join("\n");
+    "diagnostics: encrypted; open the interaction report with the key to read them"
+  ].join("\n");
 }
 
 function page(title, body, status) {
