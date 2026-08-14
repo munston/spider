@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-13T23:41:12Z",
+  "created_at": "2026-08-14T00:01:51Z",
   "entries": [
     {
       "agent": "guy",
@@ -46,13 +46,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
       "title": "Deliberate local connector compile failure probe"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-14T00:01:51Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "0c5715075a3d9d25501a7760090dcebd77b3d6954cb4ba2945cc8ec6629b5238",
+      "payload_path": "forks/replay-ledger/payloads/0c/0c5715075a3d9d25501a7760090dcebd77b3d6954cb4ba2945cc8ec6629b5238.json",
+      "sequence": 4,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/aws-host/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
+      "title": "Deliberate local connector compile failure probe 024"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 4,
+  "next_sequence": 5,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/aws-host/guy"
   },
-  "updated_at": "2026-08-13T23:41:12Z"
+  "updated_at": "2026-08-14T00:01:51Z"
 }
