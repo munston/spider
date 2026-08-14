@@ -2435,6 +2435,12 @@ ignoredDrift path =
       -- build. They are build output, like the stamps above, and belong here.
       ".msix.chunks",
       ".msix.manifest.json",
+      -- Ship output. `ship` writes a tarball of the collection into shipments/,
+      -- so it appears as new work that has never been landed and, being neither
+      -- ignorable nor submittable, stopped worktree-sync outright -- an
+      -- installer blocked by a file the collection had produced itself. It is
+      -- an artefact of the tree, not a change to it.
+      "shipments/",
       "llambda-local-connector-install.ps1"
     ]
     || any
