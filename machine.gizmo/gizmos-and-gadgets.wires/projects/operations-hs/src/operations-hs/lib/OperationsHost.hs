@@ -1936,9 +1936,32 @@ governedDriftEntries root = do
   pure
     [ entry
     | Just entry <- map parseDriftRow rows,
+      not (deletionDrift (fst entry)),
       not (ignoredDrift (snd entry)),
       governedLivePath (snd entry)
     ]
+
+-- | A local absence is not a removal to promote.
+--
+-- Drift is read by diffing this working tree against promoted main, so a path
+-- main carries and this tree does not appears here as a deletion. That is
+-- almost never an intentional removal. It is content that landed through some
+-- lane and has not been propagated into this checkout yet -- routine, because
+-- the installer target is synchronised by path rather than by moving HEAD, and
+-- this checkout habitually trails promoted main.
+--
+-- Capturing it was actively destructive. The absence went back through the
+-- queue-supervisor lane, and amalgamating that lane replayed it onto the
+-- integration ref as a deletion, so work that had just landed was reverted by a
+-- commit whose entire content was the removal. A patch could land a file, watch
+-- it promote, and find it deleted again in the same run, with the build then
+-- passing because the landed bytes were no longer there to compile.
+--
+-- Additions and modifications still capture: those are bytes this tree holds
+-- that main lacks, which is what drift is for. Deleting a governed path is a
+-- deliberate act and belongs in a patch that says so, not in a drift sweep.
+deletionDrift :: String -> Bool
+deletionDrift label = trimWhitespace label == "deleted"
 
 -- | Group drift rows under the gizmo and gadget that own them. A governed path
 -- reads <gizmo>.gizmo/<gadget>.wires/..., and anything else has no owner here.
