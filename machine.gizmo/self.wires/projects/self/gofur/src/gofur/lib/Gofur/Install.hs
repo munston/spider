@@ -164,14 +164,39 @@ installPackage root packageRelative = do
                 ++ normalise (projectRoot </> ".wires-cabal" </> "cabal-raw.log")
             )
 
+-- | Install, and if the target is locked, move it aside and install again.
+--
+-- Windows refuses to overwrite a running executable but will rename it, which
+-- is why the aside exists at all. What it must not do is leave the tree worse
+-- than it found it, and it did both ways: a successful retry abandoned the old
+-- binary for ever, so the directory silently accumulated .old, .old1, .old2;
+-- and a failed retry left no executable at that path at all, having moved the
+-- only working copy away and then not replaced it. That is how the connector
+-- came to be missing from bin entirely, with three stale copies beside it.
+--
+-- So the aside is now bookkeeping with an end in both directions: discarded
+-- when the replacement lands, and put back when it does not. One fixed name,
+-- because there is never more than one in flight.
 installWithRetry :: FilePath -> FilePath -> String -> FilePath -> FilePath -> IO ExitCode
 installWithRetry wiresRoot projectRoot packageName installDir target = do
   code <- runQuietInstall wiresRoot projectRoot packageName installDir
   case code of
     ExitSuccess -> pure ExitSuccess
     _ -> do
-      renameTargetAside target
-      runQuietInstall wiresRoot projectRoot packageName installDir
+      aside <- renameTargetAside target
+      retry <- runQuietInstall wiresRoot projectRoot packageName installDir
+      case aside of
+        Nothing -> pure retry
+        Just moved ->
+          if retry == ExitSuccess
+            then do
+              present <- doesFileExist moved
+              when present (removeFile moved)
+              pure ExitSuccess
+            else do
+              replaced <- doesFileExist target
+              unless replaced (renameFile moved target)
+              pure retry
 
 runQuietInstall :: FilePath -> FilePath -> String -> FilePath -> IO ExitCode
 runQuietInstall _ projectRoot packageName installDir = do
@@ -200,18 +225,23 @@ runCapturedProcess program args mcwd = do
       (code, _, _) <- Cmd.readCreateProcessWithExitCode (Cmd.withCwd mcwd (Cmd.proc program args)) ""
       pure code
 
-renameTargetAside :: FilePath -> IO ()
+-- | Move a locked target out of the way, reporting where it went.
+--
+-- A single fixed name rather than a fresh numbered one each time. Numbering
+-- guaranteed the directory filled with abandoned binaries, since nothing ever
+-- looked at them again; one name means a leftover from an interrupted run is
+-- simply the next run's to clear.
+renameTargetAside :: FilePath -> IO (Maybe FilePath)
 renameTargetAside path = do
   exists <- doesFileExist path
-  when exists $ do
-    aside <- freeAsideName path (0 :: Int)
-    renameFile path aside
-
-freeAsideName :: FilePath -> Int -> IO FilePath
-freeAsideName base n = do
-  let candidate = base ++ ".old" ++ (if n == 0 then "" else show n)
-  taken <- doesFileExist candidate
-  if taken then freeAsideName base (n + 1) else pure candidate
+  if not exists
+    then pure Nothing
+    else do
+      let aside = path ++ ".replacing"
+      stale <- doesFileExist aside
+      when stale (removeFile aside)
+      renameFile path aside
+      pure (Just aside)
 
 resolveInstallPackageName :: FilePath -> FilePath -> IO String
 resolveInstallPackageName = Verification.resolveInstalledExeBase
