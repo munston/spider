@@ -1,10 +1,10 @@
 {
   "accepted_at": "",
   "agent": "eddy",
-  "epoch": 43,
+  "epoch": 48,
   "format": "LS_FORK_AGENT_ACCEPTANCE_V1",
   "gadget": "aws-host",
   "gizmo": "llambda-site",
-  "required_commit": "9f305b629e57dc35bdd57867251c45e3d910ff00",
+  "required_commit": "e482fa9f182330f410435772c8aa9209d8dd3757",
   "status": "pending"
 }
