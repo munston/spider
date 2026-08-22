@@ -467,8 +467,8 @@ accountHtml _cfg =
 --
 -- The page is the bridge in this architecture. It reads landing results from the
 -- connector on 127.0.0.1 and uploads them to the signed-in user's interaction,
--- which is the only path by which anything leaves the machine. ChatGPT then
--- reads the interaction over MCP and never touches the machine at all.
+-- which is the only path by which anything leaves the machine. A remote reader
+-- then fetches GET /api/interactions?share=... and never touches the machine.
 firebaseCoreScripts :: String
 firebaseCoreScripts =
   unlines
