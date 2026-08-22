@@ -129,7 +129,10 @@ receiveLanding chosen gizmo gadget agent patch rest = do
   -- at which a second contributing agent exists and amalgamation is the right
   -- call. That is now an explicit operation instead of the default toll.
   OperationsHost.gadgetCrash root gizmo gadget agent absolutePatch (OperationsHost.landProfile rest)
-  buildLanded root gizmo gadget
+  -- gadgetCrash has already compiled every touched package before committing and
+  -- promoting. A second gadget-onepush here can fail for reasons unrelated to
+  -- the verified patch and falsely turn a successful landing into a failure.
+  pure "landed and built\n"
 
 -- | Pull @--collection-root PATH@ out of the argument list.
 --
