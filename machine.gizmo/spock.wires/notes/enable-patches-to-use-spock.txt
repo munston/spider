@@ -1,0 +1,154 @@
+Enable patches to use Spock
+===========================
+
+This is a job list for the remote reader. Produce LS_FORK_JSON_PATCH_V1
+envelopes. Do not edit the live tree. Do not open extra scratchpads and leave
+work there. Each patch must be complete enough to crash-land and promote in one
+turn.
+
+How you submit
+--------------
+
+Format:
+
+  {
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "agent": "guy",
+    "title": "<one line>",
+    "files": [
+      { "op": "upsert", "path": "<repo-relative>", "content": "<full file>" },
+      { "op": "delete", "path": "<repo-relative>" }
+    ]
+  }
+
+Targets are gizmo/gadget pairs. Collection id is `work`
+(C:\GIZMOS2\llambda.gizmos). Agent is guy.
+
+Read results at GET /api/interactions?share=TOKEN (JSON) or
+GET /report?share=TOKEN (HTML). Do not use /mcp or /api/interaction
+(singular). You cannot land, write, or reach 127.0.0.1. The human lands what
+you produce.
+
+Do not use cabal run. Do not ask for --allow-unlanded. Do not edit
+installer.bat.
+
+Before each crash-land, the guy lane and the gadget integration must be
+fast-forwardable from current origin/main. Diverged amalgamation history is
+why earlier 003 envelopes failed to promote.
+
+Check whether remmodularize is already live
+-------------------------------------------
+
+If `spock --list` contains remmodularize, skip patches 1 and 2 and start at
+patch 3.
+
+If machine.gizmo/spock.wires/projects/spock/src/spock/lib/Spock/Remodularize.hs
+is absent, land 1 then 2 in that order. Spock will not compile against
+applyBindingTexts until patch 1 is on origin/main.
+
+Patch 1 -- machine / robocop
+----------------------------
+
+Title: Export applyBindingTexts for helper extraction
+
+Add Robocop.ModuleTransfer.applyBindingTexts:
+
+  applyBindingTexts
+    sourcePath targetPath sourceText targetText targetModule selectors
+    -> Either String (sourceAfter, targetAfter, movedSymbols)
+
+It must call applyTransferPlan and return the rewritten texts. It must not
+rewrite consumer imports of the source module. That rewrite is what replaced
+`import OperationsHost` in Main.hs with OperationsHost.Crash.
+
+Path:
+
+  machine.gizmo/robocop.wires/projects/robocop/src/robocop/lib/Robocop/ModuleTransfer.hs
+
+Patch 2 -- machine / spock
+--------------------------
+
+Title: Add spock remmodularize for god-module helper extraction
+
+Required surface:
+
+  spock remmodularize <source.hs> <Target.Module> <output-root> <gadget-name>
+      <selector> [<selector>...]
+      [--host-authority FILE --host-gadget NAME]
+
+Behaviour is defined in how-to-use-spock.txt. Implement it as
+Spock.Remodularize, wired from Spock.go, with cogs:
+
+  cog-spock-remodularize
+  cog-spock-reject-remodularize
+
+Reject: missing source, existing output gizmo, uppercase gadget name, no
+selectors.
+
+Authority:
+
+  junction spock robocop libs=robocop
+  junction spock self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
+
+in machine.gizmo/machine.gadgets. package.nut / spock.cabal must depend on
+robocop. Do not treat cabal.project as the authority; refresh it from the
+junction after land.
+
+Do not redirect consumer imports of the source module. Only insert
+
+  import Target.Module
+
+into the source file itself.
+
+Patch 3 -- first OperationsHost peel (machine / gizmos-and-gadgets)
+-------------------------------------------------------------------
+
+OperationsHost.hs is ~3570 lines. The transfer limit is 200. Do not upsert the
+whole file.
+
+Peel, in this order, with remmodularize once patch 2 is live, or with Robocop
+--into a new package if remmodularize is live as a library but the binary is
+not yet installed:
+
+  1. Git / clone / refresh helpers that already have a home in
+     OperationsHost.Base or can stand as OperationsHost.Git:
+       governedOrigin, prepareGovernedClone, requireGovernedInputs,
+       refreshGizmoDirectory, mergeDirectory, refreshExcludedDirs
+     New gadget name: operations-git
+     Module: OperationsHost.Git
+     Host gadget: gizmos-and-gadgets
+     Host authority: machine.gizmo/machine.gadgets
+
+  2. Worktree guard (OperationsHost.Guard) only after Git is importable
+     without a cycle.
+
+  3. Crash (OperationsHost.Crash) only after Guard and Git are importable.
+     gadgetCrashUnlocked calls worktreeGuardCli, prepareGovernedClone,
+     refreshGizmoDirectory. Moving Crash first will not compile.
+
+After each peel, the host package must import the new module, the new gadget
+must expose-lib, and gizmos-and-gadgets must junction to it. Then
+gizmo-runtime refresh-gizmo-path on gizmos-and-gadgets so cabal.project sees
+the new library.
+
+Keep the Crash promotion rule already on main: refresh the live gizmo only
+when promotion succeeded; if main moved, fail and leave the lane for
+amalgamation. Do not restore the unconditional refresh.
+
+Patch 4 -- connector JSONL encoding (llambda-site / aws-host)
+-------------------------------------------------------------
+
+If Landing.hs or SignedMessages.hs still use Prelude appendFile on Aeson
+output, replace those JSONL writes with a binary UTF-8 append (Aeson already
+emits UTF-8). Inbox.hs may already be done. Do not locale-encode JSON bytes.
+Windows cannot represent character '\128' that way.
+
+What not to send
+----------------
+
+  - A full-file upsert of OperationsHost.hs.
+  - Consumer-import rewrites across merlin, Main.hs, or CogMain.hs.
+  - Scratchpad-only work. If it is not on origin/main at the end of the land,
+    it is not done.
+  - Changes to installer.bat.
+  - Anything that calls the connector from the Worker, or treats /mcp as live.

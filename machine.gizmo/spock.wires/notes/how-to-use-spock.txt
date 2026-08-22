@@ -1,0 +1,135 @@
+How to use Spock
+================
+
+Spock forges gizmos. It is the composition tool for splitting and replacing
+Wires projects without dissolving gadget boundaries. It is not a Haskell
+pretty-printer and it is not a general "extract function" IDE action.
+
+Where it lives
+--------------
+
+  machine.gizmo/spock.wires
+  binary: machine.gizmo/spock.wires/bin/spock.exe
+  go-is: Spock.go
+
+Invoke from a collection root, or pass absolute paths. Do not use cabal run.
+
+What is live today
+------------------
+
+  spock --list
+
+reports:
+
+  forge
+  verbatim
+  verbatim-gizmo
+  standalone
+
+plus the cog routes. Those four are the current product.
+
+  forge <target.wires> <fallback.wires> <output-root> <name>
+      Build <name>.gizmo from the fallback wires tree, but only if target and
+      fallback have the same go-is names and the same cog routeOption values.
+      The new authority has no junction back to the paired target. Other
+      junctions are preserved. Writes <name>.spork with format LS_SPOCK_SPORK_V1.
+
+  verbatim <target.wires> <output-root> <name>
+      forge where target and fallback are the same wires root.
+
+  verbatim-gizmo <source.gizmo> <output-root> <name>
+      Copy a whole gizmo, rename the authority, keep unrelated junctions.
+      Writes LS_SPOCK_SUCCESSOR_V1.
+
+  standalone <source.gizmo> <output-root> <successor-name>
+      Cut only the predecessor pairing edge. Refuses if the fallback still
+      junctions or use-gizmo's the paired target.
+
+Output is always a new directory <output-root>/<name>.gizmo. Spock refuses if
+that path already exists. It does not edit installer.bat.
+
+What remmodularize is for
+-------------------------
+
+Forge copies a whole wires tree. God-module helper extraction is the inverse:
+named bindings leave a source .hs file and land in a new gadget gizmo, and the
+source module imports them so existing callers keep compiling.
+
+That route is:
+
+  spock remodularize <source.hs> <Target.Module> <output-root> <gadget-name> \
+      <selector> [<selector>...] \
+      [--host-authority FILE --host-gadget NAME]
+
+It is not on origin/main until the patch in enable-patches-to-use-spock.txt
+lands. Until then --list will not mention remmodularize.
+
+Selectors are Robocop binding names (the same strings
+`elliot module-transfer-list <file.hs>` prints), or line ranges
+`lines:START-END`.
+
+gadget-name is lowercase with digits and dashes (peel, operations-git).
+Target.Module is a Haskell module name (OperationsHost.Git).
+
+What remmodularize writes
+-------------------------
+
+  <output-root>/<gadget-name>.gizmo/
+      <gadget-name>.gadgets     expose-lib for the new package
+      <gadget-name>.spork       LS_SPOCK_REMODULARIZE_V1
+      host-junction.fragment    use-gizmo / junction lines
+      <gadget-name>.wires/projects/<gadget-name>/lib/<Target/Module.hs>
+
+The source file is rewritten in place: the moved bindings are removed and
+
+  import Target.Module
+
+is inserted. Callers of the original module do not get their imports rewritten.
+That is deliberate. Rewriting every consumer of OperationsHost to
+OperationsHost.Git is what turned a Git peel into a Main.hs rewrite.
+
+--host-authority / --host-gadget append the fragment onto the host .gadgets
+file. Without them, apply host-junction.fragment in a later patch. After a
+new junction, refresh the host gadget's cabal.project (gizmo-runtime
+render-cabal / refresh-gizmo-path). Do not hand-edit generated cabal.project
+as the lasting record; the authority file is.
+
+What remmodularize will not do
+------------------------------
+
+  - Move Crash until Git/Guard helpers it calls live in a module it can import
+    without a cycle back into OperationsHost.
+  - Update installer.bat.
+  - Rebuild or onepush the new gadget. That is a later landing.
+  - Replace Robocop module-transfer for within-package moves. --into is still
+    Robocop. remmodularize is for a new gadget.
+
+How this sits next to the rest of the shop
+------------------------------------------
+
+  Gadget     one .wires tree, one onepush.
+  Gizmo      a .gadgets authority plus sibling .wires folders.
+  Junction   library or binary visibility; it does not copy source.
+  split-gadget / merge-gadget
+             lift or fold a whole existing gadget. Not helper extraction.
+  Robocop module-transfer
+             move bindings between modules, optionally --into another package.
+  Spock forge
+             copy a wires tree as a fallback gizmo after surface parity.
+  Spock remmodularize
+             peel named helpers into a new gadget gizmo.
+
+Compile isolation is why this exists. Landing a one-line Crash change today
+recompiles a 3500-line OperationsHost.hs (module-transfer limit is 200). A
+gadget of its own is skipped by garrage when it does not change.
+
+Do not
+------
+
+  - Use /mcp or /api/interaction (singular). JSON is
+    GET /api/interactions?share=TOKEN. HTML is GET /report?share=TOKEN.
+  - Use cabal run.
+  - Use --allow-unlanded.
+  - Edit installer.bat.
+  - Leave the only copy of a change in a scratchpad. Land it in the same turn.
+  - Point a Worker or Spock at 127.0.0.1. The browser is the courier.

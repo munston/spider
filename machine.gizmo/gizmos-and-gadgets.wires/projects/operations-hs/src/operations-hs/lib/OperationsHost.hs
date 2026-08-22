@@ -1951,13 +1951,38 @@ realignIntegration root ref gizmo gadget = do
     forceAlign root (integrationBranch gizmo gadget) mainRef
     RW.putStrLn ("queue-quiesce: retired already-promoted integration " ++ gizmo ++ "/" ++ gadget)
 
+-- | Replay one absent commit onto current main.
+--
+-- 'git cherry' selects by patch-id. After a collection re-init, or after
+-- another gadget's promotion already carried the same tree, the pick applies
+-- as an empty commit: working tree clean, cherry-pick still in progress.
+-- Treating that as a hard failure stopped every installer at queue-quiesce.
+-- Skip the empty pick and continue; a dirty tree is still a real conflict.
+cherryPickAdvancing :: FilePath -> String -> IO ()
+cherryPickAdvancing w commit = do
+  (code, out, err) <- gitCapture w ["cherry-pick", commit]
+  case code of
+    ExitSuccess -> pure ()
+    ExitFailure _ -> do
+      dirty <- git w ["status", "--porcelain"]
+      if not (null (trimWhitespace dirty))
+        then fail ("git cherry-pick " ++ commit ++ " failed in " ++ w ++ "\n" ++ out ++ err)
+        else do
+          inProgress <- gitMaybe w ["rev-parse", "-q", "--verify", "CHERRY_PICK_HEAD"]
+          case inProgress of
+            Nothing ->
+              RW.putStrLn ("queue-quiesce: cherry-pick " ++ take 8 commit ++ " already present; continuing")
+            Just _ -> do
+              git_ w ["cherry-pick", "--skip"]
+              RW.putStrLn ("queue-quiesce: skipped empty cherry-pick " ++ take 8 commit)
+
 promoteIntegrationDelta :: FilePath -> String -> String -> String -> [String] -> IO ()
 promoteIntegrationDelta root ref gizmo gadget absent = do
   expectedIntegration <- commitOf root ref
   w <- worktree root ("promotions" </> "quiesce-" ++ gizmo ++ "-" ++ gadget) mainRef
   let finish = removeWorktree root w
   (do
-      forM_ absent $ \commit -> git_ w ["cherry-pick", commit]
+      forM_ absent $ \commit -> cherryPickAdvancing w commit
       -- Keep the accepted lineage without letting its older tree win.  The
       -- replayed patches supply content; this merge supplies ancestry.
       git_ w ["merge", "-s", "ours", "--no-edit", ref]

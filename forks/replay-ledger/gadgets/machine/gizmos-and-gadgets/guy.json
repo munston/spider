@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-22T08:52:29Z",
+  "created_at": "2026-08-22T09:16:16Z",
   "entries": [
     {
       "agent": "guy",
@@ -16,13 +16,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/guy",
       "title": "Refresh live tree only after Crash promotion"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-22T09:16:16Z",
+      "file_count": 3,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "c78d9e6e7b313cd81adec4bc4401fd3b09955baf73ce3d332969edff50202be3",
+      "payload_path": "forks/replay-ledger/payloads/c7/c78d9e6e7b313cd81adec4bc4401fd3b09955baf73ce3d332969edff50202be3.json",
+      "sequence": 2,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/guy",
+      "title": "Skip empty quiesce cherry-picks; add Spock instructionals"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 2,
+  "next_sequence": 3,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/guy"
   },
-  "updated_at": "2026-08-22T08:52:29Z"
+  "updated_at": "2026-08-22T09:16:16Z"
 }
