@@ -13,6 +13,7 @@ import Data.Time.Clock
 import Data.Time.Format
 import System.Directory
 import System.FilePath
+import qualified System.IO as IO
 import qualified ReadWriteAndType as RW
 
 data SignedMessage = SignedMessage
@@ -74,8 +75,16 @@ leaveWith identity kind text
           signed = unsigned {signedMessageSignature = signature}
       path <- messagesPath
       createDirectoryIfMissing True (takeDirectory path)
-      appendFile path (BL.unpack (encode signed) ++ "\n")
+      appendJsonLine path (encode signed)
       pure (Right signed)
+
+-- | Append one UTF-8 JSON object as a line. See Landing.appendJsonLine.
+appendJsonLine :: FilePath -> BL.ByteString -> IO ()
+appendJsonLine path bytes =
+  IO.withFile path IO.AppendMode $ \handle -> do
+    IO.hSetBinaryMode handle True
+    BL.hPut handle bytes
+    BL.hPut handle "\n"
 
 canonicalMessage :: SignedMessage -> BS.ByteString
 -- LLAMBDA-DESIGN:CONN-MESSAGE-CANONICAL

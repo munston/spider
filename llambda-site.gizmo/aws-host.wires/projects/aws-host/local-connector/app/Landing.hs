@@ -91,6 +91,18 @@ resultsPath = do
   dir <- getXdgDirectory XdgConfig "llambda"
   pure (dir </> "results.jsonl")
 
+-- | Append one UTF-8 JSON object as a line.
+--
+-- Prelude 'appendFile' encodes through the process locale. On Windows that
+-- cannot represent JSON bytes such as '\128'. Aeson already emits UTF-8; write
+-- those bytes in binary mode so a diagnostic or advisory cannot drop the record.
+appendJsonLine :: FilePath -> BL.ByteString -> IO ()
+appendJsonLine path bytes =
+  IO.withFile path IO.AppendMode $ \handle -> do
+    IO.hSetBinaryMode handle True
+    BL.hPut handle bytes
+    BL.hPut handle "\n"
+
 acknowledgedPath :: IO FilePath
 acknowledgedPath = do
   dir <- getXdgDirectory XdgConfig "llambda"
@@ -362,7 +374,7 @@ recordWith advise interaction patchId collection target agent landOk buildOk dia
             resultDiagnostics = diagnostics,
             resultSummary = summary
           }
-  appendFile path (BL.unpack (encode entry) ++ "\n")
+  appendJsonLine path (encode entry)
   progress patchId "result-recorded" ("result=" ++ show issued ++ " summary=" ++ summary)
   case interaction of
     Nothing -> pure ()
