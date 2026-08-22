@@ -48,7 +48,7 @@ executable llambda-micron
     , llambda-micron
   default-language:
       Haskell2010
-  ghc-options: -Wall
+  ghc-options: -Wall -threaded
 
 test-suite llambda-micron-cog
   type: exitcode-stdio-1.0
