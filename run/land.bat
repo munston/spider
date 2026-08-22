@@ -15,4 +15,3 @@ pushd "%ROOT%\machine.gizmo" || exit /b 1
 set "RC=%ERRORLEVEL%"
 popd
 exit /b %RC%
-rem drift-class probe 2
