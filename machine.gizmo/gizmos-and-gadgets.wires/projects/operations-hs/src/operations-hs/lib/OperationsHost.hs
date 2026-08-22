@@ -189,7 +189,12 @@ go option args =
       pure ("operations-hs " ++ option ++ " ok")
 
 cliMain :: IO ()
-cliMain =
+cliMain = do
+  -- Crash/land run with stdout piped into the connector. The default block
+  -- buffer holds every "[n/6]" line until the process exits, so the REPL shows
+  -- only "starting llambda-micron" and looks hung.
+  hSetBuffering stdout LineBuffering
+  hSetBuffering stderr LineBuffering
   getArgs >>= \argv ->
     case argv of
       [] -> fail "missing operations-hs option"
@@ -1024,8 +1029,11 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
   -- swept, so every sweep silently turned the next landing back into a cold
   -- clone. Under .forks it persists and 'prepareGovernedClone' only fetches.
   let work = active </> forksDir </> ("crash-" ++ agentName)
+  hSetBuffering stdout LineBuffering
+  hSetBuffering stderr LineBuffering
   requireGovernedInputs patch origin
   RW.putStrLn ("crashing " ++ gizmo ++ "/" ++ gadget ++ " onto lane " ++ laneBranch ++ " profile " ++ profile)
+  hFlush stdout
   RW.putStrLn "this does not amalgamate or promote"
   RW.putStrLn "nothing is committed or pushed until the applied patch has compiled locally"
 
@@ -2334,6 +2342,8 @@ dropNameSuffix suffix value = take (length value - length suffix) value
 worktreeGuardCli :: [String] -> IO ()
 worktreeGuardCli argv = do
   root <- getCurrentDirectory
+  RW.putStrLn "worktree-guard: fetching promoted main and scanning the live tree"
+  hFlush stdout
   fetchOrigin root
   let ref = maybe mainRef id (option "--ref" argv)
       allowUnlanded = "--allow-unlanded" `elem` argv
