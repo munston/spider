@@ -1,0 +1,1 @@
+("{{collection-root}}\\machine.gizmo\\gizmos-and-gadgets.wires\\bin\\gizmo-runtime.exe","\"run-program-in\" \"{{collection-root}}\\machine.gizmo\\machine.gadgets\" \"spock\" \"garrage\" \"{{collection-root}}\\machine.gizmo\\spock.wires\" \"--build\" \"{{wires-root}}\" \"spock/src/spock\"")

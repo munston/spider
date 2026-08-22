@@ -16,8 +16,10 @@ library
       lib
   build-depends:
       base >=4.14 && <5
+      , accelerator
       , directory
       , filepath
+      , operations-hs
       , process
       , read-write-and-type
 

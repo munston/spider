@@ -1,0 +1,1 @@
+("{{collection-root}}\\machine.gizmo\\gizmos-and-gadgets.wires\\bin\\gizmo-runtime.exe","\"run-program-in\" \"{{collection-root}}\\llambda-site.gizmo\\llambda-site.gadgets\" \"google-cloud-console\" \"wires\" \"{{collection-root}}\\llambda-site.gizmo\\google-cloud-console.wires\" \"--clean-project-bin\" \"{{wires-root}}\" \"google-cloud-console\\src\\googlecloudconsole\"")

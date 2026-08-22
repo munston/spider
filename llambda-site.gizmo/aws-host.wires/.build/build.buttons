@@ -1,4 +1,4 @@
-..\..\..\..\..\..\llambda.gizmos\llambda-site.gizmo\aws-host.wires\projects\aws-host\aws-host\.buttons\build.buttons
-..\..\..\..\..\..\llambda.gizmos\llambda-site.gizmo\aws-host.wires\projects\aws-host\server\.buttons\build.buttons
-..\..\..\..\..\..\llambda.gizmos\llambda-site.gizmo\aws-host.wires\projects\aws-host\transport-tcp\.buttons\build.buttons
-..\..\..\..\..\..\llambda.gizmos\llambda-site.gizmo\aws-host.wires\projects\aws-host\local-connector\.buttons\build.buttons
+..\projects\aws-host\aws-host\.buttons\build.buttons
+..\projects\aws-host\server\.buttons\build.buttons
+..\projects\aws-host\transport-tcp\.buttons\build.buttons
+..\projects\aws-host\local-connector\.buttons\build.buttons

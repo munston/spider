@@ -1,0 +1,1 @@
+("{{collection-root}}\\machine.gizmo\\gizmos-and-gadgets.wires\\bin\\gizmo-runtime.exe","\"run-program-in\" \"{{collection-root}}\\llambda-site.gizmo\\llambda-site.gadgets\" \"llambda-builds\" \"wires\" \"{{collection-root}}\\llambda-site.gizmo\\llambda-builds.wires\" \"--cabal-install\" \"{{wires-root}}\" \"llambda-builds\\llambda-builds\"")

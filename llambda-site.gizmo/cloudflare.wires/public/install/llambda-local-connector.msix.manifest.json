@@ -1,11 +1,11 @@
 ﻿{
     "package":  "llambda-local-connector.msix",
-    "sha256":  "7e2706b221cb20caac5fd8ec717f8ed164bc21493231f05274da354578c37abf",
-    "bytes":  14862520,
+    "sha256":  "e77285056034a4dfcdf3dfabc4595716fdaed537f12dbcd45338f0f028c94185",
+    "bytes":  15032419,
     "chunks":  [
                    {
                        "name":  "part001",
-                       "bytes":  14862520
+                       "bytes":  15032419
                    }
                ]
 }

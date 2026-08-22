@@ -309,7 +309,20 @@ export function sharedView(interaction) {
     revision: interaction.revision,
     updated_at: messages.length ? messages[messages.length - 1].received_at : (encryptedResults.length ? encryptedResults[encryptedResults.length - 1].received_at : interaction.created_at),
     connector: interaction.connector || null,
-    results: encryptedResults,
+    // aad is included per result so a fetch-only client -- one with no
+    // crypto.subtle / browser runtime, reading this endpoint directly rather
+    // than through interaction-report.html -- has everything AES-256-GCM
+    // decrypt needs (key from the URL fragment, iv and ciphertext already
+    // here, and now aad) without separately fetching and reverse engineering
+    // interaction-crypto.js to learn the additionalData formula. Computed with
+    // the same schema + ":" + result_id encryptResult uses, so it always
+    // matches what the browser path derives implicitly.
+    results: encryptedResults.map((entry) => ({
+      result_id: entry.result_id,
+      received_at: entry.received_at,
+      result: entry.result,
+      aad: entry.result.schema + ":" + entry.result_id
+    })),
     messages
   };
 }

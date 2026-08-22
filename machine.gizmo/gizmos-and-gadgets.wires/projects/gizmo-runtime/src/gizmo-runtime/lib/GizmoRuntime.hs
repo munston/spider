@@ -2576,10 +2576,12 @@ regenerateGadgetLifecycle _gizmo _gadget gadgetName auth wiresRoot installOnly =
   let generators = ["garrage", "gofur"] ++ if installOnly then [] else ["wires"]
   forM_ generators $ \gen ->
     case phaseSequenceForGenerator gen of
-      Just phaseRel -> do
-        exists <- doesFileExist (absWires </> phaseRel)
-        unless (installOnly && exists) $
-          runGrantedProgram gizmo' gadget' (GadgetName gadgetName) gen ["--generate-buttons", absWires]
+      Just _phaseRel ->
+        -- Existence is not validity. A moved collection can retain an aggregate
+        -- whose relative endpoint resolves outside the gadget. Regeneration is
+        -- deterministic and stamp-aware, so refresh always rewrites each
+        -- selected phase before validation.
+        runGrantedProgram gizmo' gadget' (GadgetName gadgetName) gen ["--generate-buttons", absWires]
       Nothing ->
         runGrantedProgram gizmo' gadget' (GadgetName gadgetName) gen ["--generate-buttons", absWires]
   writeGadgetLifecycleEndpoints auth gadgetName absWires
@@ -2850,15 +2852,10 @@ renderOnepushBat runtimeRelative authRelative gadget =
       "exit /b 1",
       "",
       ":args_done",
-      "if not exist \"%ROOT%\\.build\\build.buttons\" goto regenerate_lifecycle",
-      "if not exist \"%ROOT%\\.install\\install.buttons\" goto regenerate_lifecycle",
-      "goto lifecycle_ready",
-      "",
-      ":regenerate_lifecycle",
+      "rem Refresh validates existing aggregates as well as creating missing ones.",
       "\"%RUNTIME_EXE%\" refresh-gadget-lifecycle \"%GADGETS_FILE%\" \"%GADGET_NAME%\"",
       "if errorlevel 1 exit /b !ERRORLEVEL!",
       "",
-      ":lifecycle_ready",
       "if \"%BUTTONS_EXE%\"==\"\" (",
       "  set \"RESOLVE_FILE=%TEMP%\\gizmo-buttons-%RANDOM%.txt\"",
       "  \"%RUNTIME_EXE%\" resolve-program-path \"%GADGETS_FILE%\" \"%GADGET_NAME%\" buttons > \"!RESOLVE_FILE!\"",
@@ -2903,9 +2900,8 @@ renderOnepushSh runtimeRelative authRelative gadget =
       "    *) echo \"unsupported option: $1\"; exit 1 ;;",
       "  esac",
       "done",
-      "if [ ! -f \"$ROOT/.build/build.buttons\" ] || [ ! -f \"$ROOT/.install/install.buttons\" ]; then",
-      "  \"$RUNTIME_EXE\" refresh-gadget-lifecycle \"$GADGETS_FILE\" \"$GADGET_NAME\"",
-      "fi",
+      "# Refresh validates existing aggregates as well as creating missing ones.",
+      "\"$RUNTIME_EXE\" refresh-gadget-lifecycle \"$GADGETS_FILE\" \"$GADGET_NAME\"",
       "if [ -z \"$BUTTONS_EXE\" ]; then",
       "  BUTTONS_EXE=$(\"$RUNTIME_EXE\" resolve-program-path \"$GADGETS_FILE\" \"$GADGET_NAME\" buttons)",
       "fi",

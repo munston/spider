@@ -1,0 +1,1 @@
+("{{collection-root}}\\machine.gizmo\\gizmos-and-gadgets.wires\\bin\\gizmo-runtime.exe","\"run-program-in\" \"{{collection-root}}\\llambda-site.gizmo\\llambda-site.gadgets\" \"cloudflare\" \"wires\" \"{{collection-root}}\\llambda-site.gizmo\\cloudflare.wires\" \"--test\" \"{{wires-root}}\" \"cloudflare\\src\\cloudflare\"")

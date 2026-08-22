@@ -264,8 +264,64 @@ diagnosticsOf :: String -> [String]
 -- LLAMBDA-DESIGN:CONN-DIAGNOSTICS-LIMIT
 diagnosticsOf output =
   case take maxDiagnostics [strip line | line <- lines output, isDiagnostic line] of
-    [] -> take maxDiagnostics (reverse (take maxDiagnostics (reverse (plainLines output))))
+    [] -> case rawDiagnosticBlocks (lines output) of
+      [] -> take maxDiagnostics (reverse (take maxDiagnostics (reverse (plainLines output))))
+      raw -> take maxDiagnosticLines raw
     tagged -> tagged
+
+-- | Whole GHC diagnostics, not merely the lines that announce them.
+--
+-- A GHC error is a block: a @file:line:col: error:@ header followed by indented
+-- continuation lines carrying the explanation -- the expected and actual types,
+-- the expression at fault. Selecting line by line kept the header and cabal's
+-- closing wrapper and discarded precisely the part a reader needs, so a report
+-- said an error occurred at 4:21 without ever saying what it was.
+--
+-- That is not only unhelpful to a person. The mog is given these diagnostics as
+-- its whole view of the failure, and with the body filtered out it answered
+-- NEEDS-CONTEXT -- correctly, because the context had been removed before it
+-- was asked. Preserving the block is what makes the advisory able to say
+-- anything at all.
+--
+-- Indentation delimits the block, which is GHC's own convention: continuation
+-- lines are indented and the next unindented line begins something else. The
+-- lines keep their leading spaces, because that layout is what separates the
+-- expected type from the actual one.
+rawDiagnosticBlocks :: [String] -> [String]
+rawDiagnosticBlocks = concat . take maxDiagnosticBlocks . collect
+  where
+    collect [] = []
+    collect (line : rest)
+      | isRawDiagnostic line =
+          let (body, remaining) = span continuation rest
+           in (trimEnd line : map trimEnd body) : collect remaining
+      | otherwise = collect rest
+    continuation candidate = case candidate of
+      (leading : _) ->
+        isSpace leading
+          && not (null (strip candidate))
+          -- Cabal indents its progress lines too, so without this the block
+          -- runs on into "[ 3 of 12] Compiling ..." and reports the next
+          -- module's name as part of this module's error.
+          && not (progressLine candidate)
+      [] -> False
+    progressLine candidate =
+      let stripped = strip candidate
+       in "[" `isPrefixOf` stripped && "Compiling " `isInfixOf` stripped
+    trimEnd = dropWhileEnd isSpace
+
+-- | How many separate errors a report carries.
+--
+-- A compile usually fails for one reason and reporting the first few is enough
+-- to act on; carrying every error of a badly broken build would bloat every
+-- result for no gain.
+maxDiagnosticBlocks :: Int
+maxDiagnosticBlocks = 4
+
+-- | The ceiling on lines across those blocks, so one enormous error -- an
+-- instance resolution trace, say -- cannot dominate the payload.
+maxDiagnosticLines :: Int
+maxDiagnosticLines = 60
 
 plainLines :: String -> [String]
 plainLines output =
@@ -277,6 +333,26 @@ isDiagnostic line =
     (`isPrefixOf` strip line)
     ["wires:cabal:error", "wires:cabal:err-cont", "wires:cabal:failed", "wires:cabal:stderr"]
 
+-- | A raw (untagged) GHC or cabal diagnostic line, for a quarantine compile
+-- that never passed through the wires pretifier.
+--
+-- The quarantine boundary runs the compiler directly rather than through the
+-- pretty-printed wires wrapper, so its stderr carries none of the
+-- "wires:cabal:*" tags 'isDiagnostic' looks for. Falling all the way back to
+-- "the last raw line" then picked up whatever GHC happened to print last --
+-- often a bare "|" or ")" from a wrapped type signature -- and the result
+-- summary collapsed to that fragment instead of the actual error. Recognising
+-- GHC's own "file:line:col: error:" shape and cabal's terminal "Error:" /
+-- "Failed to build" lines keeps the real diagnostic instead.
+isRawDiagnostic :: String -> Bool
+isRawDiagnostic line =
+  let stripped = strip line
+   in not (null stripped)
+        && ( "error:" `isInfixOf` stripped
+               || "Error:" `isPrefixOf` stripped
+               || "Failed to build" `isInfixOf` stripped
+           )
+
 -- | Ten is the house limit on reported errors, so a failure stays readable and
 -- cheap to carry, while still showing enough to fix several things at once.
 maxDiagnostics :: Int
@@ -286,9 +362,13 @@ failureSummary :: String -> String
 failureSummary output =
   case [strip line | line <- lines output, "wires:cabal:failed" `isPrefixOf` strip line] of
     (first : _) -> strip first
-    [] -> case plainLines output of
-      [] -> "landing failed"
-      ls -> last ls
+    [] -> case [strip line | line <- lines output, "Failed to build" `isInfixOf` strip line] of
+      (first : _) -> strip first
+      [] -> case [strip line | line <- lines output, isRawDiagnostic line] of
+        (first : _) -> strip first
+        [] -> case plainLines output of
+          [] -> "landing failed"
+          ls -> last ls
 
 landingSummary :: String -> String
 landingSummary output = "landing failed: " ++ failureSummary output

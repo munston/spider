@@ -1,0 +1,1 @@
+("{{collection-root}}\\machine.gizmo\\gizmos-and-gadgets.wires\\bin\\gizmo-runtime.exe","\"run-program-in\" \"{{collection-root}}\\llambda-site.gizmo\\llambda-site.gadgets\" \"aws-host\" \"wires\" \"{{collection-root}}\\llambda-site.gizmo\\aws-host.wires\" \"--record-test\" \"{{wires-root}}\" \"aws-host\\aws-host\"")

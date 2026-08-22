@@ -1,4 +1,4 @@
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\projects\operations-hs\src\operations-hs\.buttons\test.buttons
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\projects\accelerator\src\accelerator\.buttons\test.buttons
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\projects\merlin\src\merlin\.buttons\test.buttons
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\projects\gizmo-runtime\src\gizmo-runtime\.buttons\test.buttons
+..\projects\operations-hs\src\operations-hs\.buttons\test.buttons
+..\projects\accelerator\src\accelerator\.buttons\test.buttons
+..\projects\merlin\src\merlin\.buttons\test.buttons
+..\projects\gizmo-runtime\src\gizmo-runtime\.buttons\test.buttons

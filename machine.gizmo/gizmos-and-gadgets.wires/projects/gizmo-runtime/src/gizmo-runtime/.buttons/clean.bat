@@ -1,4 +1,4 @@
 @echo off
 setlocal
-"C:\GIZMOS\llambda.gizmos\machine.gizmo\gizmos-and-gadgets.wires\bin\buttons.exe" --clean "make.buttons"
+"%~dp0..\..\..\..\..\bin\buttons.exe" --clean "%~dp0make.buttons"
 exit /b %ERRORLEVEL%

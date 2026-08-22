@@ -1,7 +1,7 @@
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\self.wires\projects\self\buttons\.buttons\build.buttons
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\self.wires\projects\self\folders\src\folders\.buttons\build.buttons
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\self.wires\projects\self\read-write-and-type\.buttons\build.buttons
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\self.wires\projects\self\garrage\src\garrage\.buttons\build.buttons
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\self.wires\projects\self\gofur\src\gofur\.buttons\build.buttons
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\self.wires\projects\self\wires\.buttons\build.buttons
-..\..\..\..\..\..\llambda.gizmos\machine.gizmo\self.wires\projects\self\codfish\src\codfish\.buttons\build.buttons
+..\projects\self\buttons\.buttons\build.buttons
+..\projects\self\folders\src\folders\.buttons\build.buttons
+..\projects\self\read-write-and-type\.buttons\build.buttons
+..\projects\self\garrage\src\garrage\.buttons\build.buttons
+..\projects\self\gofur\src\gofur\.buttons\build.buttons
+..\projects\self\wires\.buttons\build.buttons
+..\projects\self\codfish\src\codfish\.buttons\build.buttons

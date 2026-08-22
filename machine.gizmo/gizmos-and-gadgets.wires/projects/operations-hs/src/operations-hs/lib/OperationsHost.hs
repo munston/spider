@@ -1068,16 +1068,18 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
       gadgetBranch = integrationBranch gizmo gadget
       laneBranch = gadgetAgentBranch gizmo gadget agent
       gizmoDir = gizmo ++ ".gizmo"
+      agentName = cleanName agent
   -- Beside the collection rather than in %TEMP%. The clone is the expensive
   -- part of a crash -- a full copy of the governed repository -- and %TEMP% is
   -- swept, so every sweep silently turned the next landing back into a cold
   -- clone. Under .forks it persists and 'prepareGovernedClone' only fetches.
-  let work = active </> forksDir </> ("crash-" ++ cleanName agent)
+  let work = active </> forksDir </> ("crash-" ++ agentName)
   requireGovernedInputs patch origin
   RW.putStrLn ("crashing " ++ gizmo ++ "/" ++ gadget ++ " onto lane " ++ laneBranch ++ " profile " ++ profile)
   RW.putStrLn "this does not amalgamate or promote"
+  RW.putStrLn "nothing is committed or pushed until the applied patch has compiled locally"
 
-  RW.putStrLn "[0/5] guard unlanded work"
+  RW.putStrLn "[0/6] guard unlanded work"
   withCurrentDirectory active $
     worktreeGuardCli
       [ "--patch", patch,
@@ -1086,10 +1088,10 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
         "--agent", agent
       ]
 
-  RW.putStrLn "[1/5] prepare local repository"
+  RW.putStrLn "[1/6] prepare local repository"
   prepareGovernedClone origin work
 
-  RW.putStrLn "[2/5] initialize lane only when absent"
+  RW.putStrLn "[2/6] initialize lane only when absent"
   laneExists <- refExists work ("origin/" ++ laneBranch)
   if laneExists
     then RW.putStrLn "lane already exists; preserving its current head"
@@ -1100,16 +1102,42 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
       git_ work ["push", "-q", "origin", "origin/" ++ gadgetBranch ++ ":refs/heads/" ++ laneBranch]
       git_ work ["fetch", "-q", "--prune", "origin"]
 
-  RW.putStrLn "[3/5] land JSON patch onto lane"
-  withCurrentDirectory work (gadgetLandJsonFile gizmo gadget agent patch)
-
-  RW.putStrLn "[4/7] materialize lane head"
+  RW.putStrLn "[3/6] materialize lane head (patch not applied yet)"
   git_ work ["fetch", "-q", "--prune", "origin"]
   git_ work ["checkout", "-q", "-B", "crash-local", "origin/" ++ laneBranch]
   git_ work ["reset", "-q", "--hard", "origin/" ++ laneBranch]
   git_ work ["clean", "-q", "-fd"]
 
-  RW.putStrLn "[5/7] verify the patch compiles"
+  -- Apply and compile before touching git at all. A crash landing used to
+  -- commit and push the patch to the lane first and only find out afterward
+  -- whether it compiled, so every rejected patch was already a pushed commit
+  -- -- one that a later catch had to notice and force-align away. That reset
+  -- ran after the fact, in its own step, with its own window where a
+  -- concurrent queue-quiesce (or, as happened here, a person's own git
+  -- commands sharing this same local origin) could observe the lane mid-way
+  -- and either fail on it or race the reset outright. Applying and verifying
+  -- on disk first and only running git afterward, once, removes the pushed
+  -- commit that ever needed undoing rather than getting faster at undoing it.
+  RW.putStrLn "[4/6] apply the patch and verify it compiles (no git mutation yet)"
+  payload <- parseJsonFile patch
+  case stringMaybe "agent" payload of
+    Just payloadAgent
+      | cleanName payloadAgent /= agentName ->
+          fail
+            ( "land agent "
+                ++ show agentName
+                ++ " does not match payload agent "
+                ++ show payloadAgent
+                ++ "; agents must land on their named lane"
+            )
+    _ -> pure ()
+  applyPayload work payload
+  appendLedger
+    work
+    ("forks/replay-ledger/gadgets/" ++ gizmo ++ "/" ++ gadget ++ "/" ++ agentName ++ ".json")
+    agentName
+    payload
+    laneBranch
   touched <- patchPaths patch
   packages <- packagesTouchedBy active touched
   if null packages
@@ -1117,6 +1145,17 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
     else do
       RW.putStrLn ("  compiling " ++ unwords packages)
       runShell work (gadgetVerifyCommand active gizmo gadget packages)
+  -- A thrown exception above leaves this function here: nothing has been
+  -- staged, committed, or pushed, so there is nothing to undo. The worktree
+  -- is discarded (or reused and reset by [1/6]/[3/6]) on the next attempt.
+
+  RW.putStrLn "[5/6] commit and push the verified patch to the lane"
+  git_ work ["add", "-A"]
+  changed <- git work ["diff", "--cached", "--name-status"]
+  when (null changed) (fail "JSON patch produced no file changes")
+  git_ work ["-c", "user.name=Forks", "-c", "user.email=forks@local", "commit", "-q", "-m", "Import " ++ agentName ++ " JSON submission"]
+  git_ work ["push", "-q", "origin", "HEAD:refs/heads/" ++ laneBranch]
+  git_ work ["fetch", "-q", "--prune", "origin"]
 
   -- Promotion, when one lane is the whole story.
   --
@@ -1130,24 +1169,41 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
   -- lane landed while this one was open, which is precisely the case
   -- amalgamation is for; refusing here says so rather than forcing one lane's
   -- history over the other's.
-  RW.putStrLn "[6/7] fast-forward main to the lane"
-  mainCommit <- commitOf work mainRef
-  ahead <- refDescendsFrom work mainCommit ("origin/" ++ laneBranch)
-  if not ahead
-    then do
-      RW.putStrLn "  main has advanced past this lane; not promoting"
-      RW.putStrLn "  another lane landed meanwhile: amalgamate to reconcile them"
-    else do
-      git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/main"]
-      -- The integration ref moves with main, or quiesce reads the lane as
-      -- carrying unpromoted commits and tries to promote it all over again.
-      git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/" ++ gadgetBranch]
-      RW.putStrLn ("  promoted " ++ gizmo ++ "/" ++ gadget)
+  --
+  -- The commit-and-push above and this fast-forward are the only git mutation
+  -- left in a crash landing, and both run only after the patch already
+  -- compiled. A catch remains here rather than around the whole function: if
+  -- a push races or fails for a reason outside this patch's own correctness
+  -- (this shared local origin under concurrent use, an interrupted process),
+  -- the lane is force-aligned back to the current target rather than left
+  -- holding a commit that will never promote. "Main has advanced past this
+  -- lane" is not that case -- it does not throw, so it never reaches the
+  -- catch, and the lane keeps its (now-verified) content for amalgamation to
+  -- reconcile instead of losing it to a reset that assumed it was garbage.
+  ( do
+      RW.putStrLn "[6/6] fast-forward main to the lane"
+      mainCommit <- commitOf work mainRef
+      ahead <- refDescendsFrom work mainCommit ("origin/" ++ laneBranch)
+      if not ahead
+        then do
+          RW.putStrLn "  main has advanced past this lane; not promoting"
+          RW.putStrLn "  another lane landed meanwhile: amalgamate to reconcile them"
+        else do
+          git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/main"]
+          -- The integration ref moves with main, or quiesce reads the lane as
+          -- carrying unpromoted commits and tries to promote it all over again.
+          git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/" ++ gadgetBranch]
+          RW.putStrLn ("  promoted " ++ gizmo ++ "/" ++ gadget)
 
-  RW.putStrLn "[7/7] refresh active gizmo from lane"
-  refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
+      RW.putStrLn "[7/7] refresh active gizmo from lane"
+      refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
 
-  RW.putStrLn ("crashed and synchronized from lane: " ++ laneBranch)
+      RW.putStrLn ("crashed and synchronized from lane: " ++ laneBranch)
+    )
+    `catch` \(problem :: SomeException) -> do
+      RW.putStrLn "  push failed after a verified patch; resetting lane to current target so the failed attempt does not linger"
+      forceAlign active laneBranch (targetRef gizmo gadget)
+      throwIO problem
 
 -- | Both operations refuse to start without a patch and a governed origin.
 requireGovernedInputs :: FilePath -> FilePath -> IO ()
@@ -1969,7 +2025,52 @@ unpromotedAgentLanes :: FilePath -> IO [String]
 unpromotedAgentLanes root = do
   fetchOrigin root
   refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadget-agents/"]
-  filterM (fmap (not . null) . absentPatchCommits root) refs
+  filterM (isGenuinelyOutstandingLane root) refs
+
+-- | A lane carrying commits absent from main is not by itself proof that an
+-- agent is still mid-work: 'gadgetCrash' pushes to the lane before it
+-- verifies or promotes, holding that exact gizmo/gadget's submission lock for
+-- the whole attempt, and cleans the lane back up on any failure once it
+-- releases the lock. Reading the lane during that narrow window reported an
+-- already-finished, already-reported failure as if someone were still
+-- working on it -- exactly the false positive this check exists to rule out.
+-- Waiting out a held lock before judging closes that window instead of
+-- merely shrinking it.
+--
+-- The wait is bounded rather than following the lock's own hour-long
+-- abandonment horizon: queue-quiesce runs on every install, and a landing
+-- that is actually still running after two minutes is not the case this
+-- exists to smooth over.
+isGenuinelyOutstandingLane :: FilePath -> String -> IO Bool
+isGenuinelyOutstandingLane root ref = do
+  absent <- absentPatchCommits root ref
+  if null absent
+    then pure False
+    else case laneTarget ref of
+      Nothing -> pure True
+      Just (gizmo, gadget) -> do
+        awaitTargetUnlocked root gizmo gadget lockWaitBudgetSeconds
+        stillAbsent <- absentPatchCommits root ref
+        pure (not (null stillAbsent))
+
+lockWaitBudgetSeconds :: Int
+lockWaitBudgetSeconds = 120
+
+awaitTargetUnlocked :: FilePath -> String -> String -> Int -> IO ()
+awaitTargetUnlocked root gizmo gadget budget = do
+  locked <- doesDirectoryExist (QueueSupervisor.lockPath root gizmo gadget)
+  when (locked && budget > 0) $ do
+    threadDelay 1000000
+    awaitTargetUnlocked root gizmo gadget (budget - 1)
+
+-- | The (gizmo, gadget) a gadget-agents ref names, if the shape matches.
+laneTarget :: String -> Maybe (String, String)
+laneTarget ref =
+  case stripPrefix "refs/remotes/origin/gadget-agents/" ref of
+    Just rest -> case splitDirectories rest of
+      [gizmo, gadget, _agent] -> Just (gizmo, gadget)
+      _ -> Nothing
+    Nothing -> Nothing
 
 -- | Refuse to start a scratchpad submission while integration contains an
 -- amalgamation that main has not yet received. If integration is merely behind

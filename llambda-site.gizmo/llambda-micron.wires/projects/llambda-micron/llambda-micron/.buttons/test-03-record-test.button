@@ -1,0 +1,1 @@
+("{{collection-root}}\\machine.gizmo\\gizmos-and-gadgets.wires\\bin\\gizmo-runtime.exe","\"run-program-in\" \"{{collection-root}}\\llambda-site.gizmo\\llambda-site.gadgets\" \"llambda-micron\" \"wires\" \"{{collection-root}}\\llambda-site.gizmo\\llambda-micron.wires\" \"--record-test\" \"{{wires-root}}\" \"llambda-micron\\llambda-micron\"")

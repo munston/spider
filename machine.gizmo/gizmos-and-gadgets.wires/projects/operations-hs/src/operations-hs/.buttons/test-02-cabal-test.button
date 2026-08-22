@@ -1,0 +1,1 @@
+("{{collection-root}}\\machine.gizmo\\gizmos-and-gadgets.wires\\bin\\gizmo-runtime.exe","\"run-program-in\" \"{{collection-root}}\\machine.gizmo\\machine.gadgets\" \"gizmos-and-gadgets\" \"wires\" \"{{collection-root}}\\machine.gizmo\\gizmos-and-gadgets.wires\" \"--test\" \"{{wires-root}}\" \"operations-hs\\src\\operations-hs\"")

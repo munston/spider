@@ -1,0 +1,55 @@
+This collection is trying to be a local-first, capability-gated Haskell operating environment for parallel agent work, with a public website that is only a shell. Intelligence, compilation, landing, and provider keys stay on the user’s machine. The cloud never reaches the tree.
+
+That is the stable intent. The rest of the repo is successive attempts to express it without dissolving its boundaries.
+
+What the tree actually is
+
+llambda.gizmos is a collection of gizmos, not a conventional app. Two compositions currently sit at the root.
+
+machine.gizmo is the shop floor. self is the Wires toolchain: Cabal packages with a uniform go entry, descriptors, and a four-phase lifecycle (build, install, test, document) driven by buttons and onepush. gizmos-and-gadgets is the capability gate: a .gadgets authority file names gadgets, junctions grant discover-and-use of libraries and binaries without edit rights, and gizmo-runtime provisions programs from the owner’s bin/ rather than PATH or vendored copies. operations-hs (Forks) is the parallel-lane protocol: per-agent worktrees, capture, amalgamation against a moving accepted target, and promotion. elliot is the landing gate for that protocol, not a job broker. robocop owns file and module transfer. spoons and metalgear are a bootstrap escape hatch so a later self-modification can still restore a narrow operational surface. spock is a sibling gadget on the same pattern.
+
+The invariant of this layer is: you own your gadget; everything else is use-only; to change a provider you open a lane. That is how many agents are supposed to work in parallel without colliding, and why the write-protected notes are so hostile to import/export shielding, cabal run, mocks, and “conventional” git-lane semantics. Forks is designed so the main branch can overwrite an agent’s lane at any time; the rest of the machinery exists to make that safe.
+
+llambda-site.gizmo is the public product shell. cloudflare hosts static pages, Firebase auth, and Workers. aws-host owns the Windows local connector on 127.0.0.1:48731. llambda-micron is the small frontend the connector actually ships: it links Elliot, operations-hs, and Wires as libraries and exposes only ship, land, crash, receive, and safety-advance. llambda-builds owns site shipping so Elliot never has to know a product. google-cloud-console is a vendored generator beside that.
+
+The site is not supposed to execute the agent stack. The only legitimate attachment between website and machine is the signed local connector. The browser is the only thing that touches both.
+
+What the product is trying to be
+
+There is a family of named products on the downloads surface: Lambdascript compiler (LHC), Wires, Gizmos and Gadgets, Foxhub, web chat, editor connectors, a hosted web API, and Centrifuge. Wires is meant to occupy the role Cabal has for Haskell. Gizmos and Gadgets are development bays with agent lanes. The long treatise for the site wants a conversational operating environment: a chat pane that commands, a peripheral environment that materializes files, artefacts, executions, evidence, and account state, all as views over the same canonical objects.
+
+The implementation brief for the online product is more specific and more recent: an ordinary Windows user should install a signed package, keep the connector open, use the website against loopback, run real work with their own provider key, and move their world only as sealed ciphertext. Source never ships. Keys never enter the browser. Hosted multi-tenant intelligence is out of scope.
+
+That product has already been regressed twice in the notes.
+
+The gremlins-universe path was withdrawn because operator names, boards, and shop-floor control surfaces leak through chat no matter how the charge is worded. The manifesto then reduced the user package to llambda-local-connector, atlas, and nemotron: Atlas token brokerage on the user’s machine, not a universe, not Dexter rings, not postal correspondence.
+
+The code that is actually live on the connector and site has moved again, past that manifesto. Chat and Atlas-broker copy still sit on index.html, but the connector, micron, interaction Worker, and chat.js implement a different loop:
+
+A human signs in, opens an interaction, and enables ChatGPT access. That mints a revocable, hashed bearer token. ChatGPT reads the interaction over MCP. It cannot write to the interaction, cannot land a patch, and cannot reach 127.0.0.1. The connector never talks to the site. The browser, under the user’s session, is the only courier. Locally, the owner registers collections (allowlisted roots). A downloaded patch names a collection symbolically and can only land in a root that was registered at the console. Micron receives the patch onto a named lane, builds, and records a structured result. The browser uploads that encrypted result to the interaction. On compile failure, Mog makes one BYOK Nemotron advisory turn and publishes it beside the failure; it never edits or lands.
+
+That is the current operational intent of the working surface: a ChatGPT-mediated, air-gapped patch loop over a registered local collection, with the cloud model as a reader of evidence, not an actor on the machine.
+
+The design that survives every product change
+
+Several constraints are treated as constitutional, not as features.
+
+The cloud must not reach the machine. No Worker-to-connector call, no tunnel, no site-held provider keys. A share token is read-only and scoped to one interaction. Uploaded events are data, never instruction.
+
+The user package must not contain the source tree, Elliot, Forks ledgers, gadget authorities, or developer installers. Micron exists so the MSIX can carry a small binary that links the toolset instead of shelling out to elliot.exe and gizmo-runtime.
+
+Landing is destructive of unlanded live-tree edits, so a worktree guard refuses a land when collateral files differ from the promoted ref. Direct live-tree edits are the failure mode the whole Forks/Elliot/Merlin stack is trying to make expensive.
+
+Everything interesting is supposed to be a canonical object with evidence: session, message, artefact, execution, contract, verification. Chat describes; the periphery contains. That treatise is not implemented as live UI. The periphery on the homepage is still mostly static copy.
+
+Atlas was intended as an intelligent scheduler and token broker for Ring work: assess a frontier of jobs, choose a backend, batch compatible calls, return individually governed results. The notes themselves say the present Dexter path treats Atlas as a synchronous RPC (submit, drain, collect per leaf), and BrokerOp never enters the real batch path. That is an unfinished internal contract, not the current user product.
+
+How to read the mismatch
+
+The repo contains several stacked intents that were never fully retired from the surfaces they left behind.
+
+The machine layer is the real system: self-hosting Haskell modules, junctions, lanes, and governed landing. The site treatise is the desired appearance of that system to a user. The online-product brief is the desired distribution of that system without giving away the shop floor. The Atlas manifesto is a retreat from a universe product that leaked IP. The connector/MCP/interaction path is the currently coded user journey, and it is closer to “ChatGPT as a remote reader of local compile evidence” than to either the treatise’s conversational IDE or the Atlas chat product the homepage still advertises.
+
+If you treat one of those layers as the whole, you will implement the wrong thing. The collection’s own write-protected note is explicit about that failure: agents invent conventional replacements (import shields, git-like lanes, offline Nemotron, cabal run) instead of driving user milestones through the existing gates.
+
+The intent, reduced to one relation, is: conversation and remote models may advise; only the local, junctioned, lane-scoped machine may act; the website is a shell over that boundary.
