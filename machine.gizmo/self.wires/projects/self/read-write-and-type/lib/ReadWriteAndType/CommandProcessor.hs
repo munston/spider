@@ -15,6 +15,9 @@
 -- 'inheritStderr', 'useStdoutHandle' instead.
 module ReadWriteAndType.CommandProcessor where
 
+import Control.Concurrent (forkIO)
+import Control.Concurrent.MVar
+import qualified Control.Exception as Exception
 import System.Exit
 import qualified System.IO as IO
 import qualified System.Process as Process
@@ -188,6 +191,24 @@ captureShellIn mCwd command =
 
 -- | Low-level capture: prepare stdout/stderr with 'RW.prepareHandle', force
 -- full drain, wait for exit. Spec should already request CreatePipe on out/err.
+--
+-- Both pipes are drained concurrently, and that is not a refinement: draining
+-- them in sequence deadlocks. Reading stdout to EOF first leaves nothing
+-- serving stderr, so once the child has written one pipe buffer's worth there
+-- (64K on Windows) it blocks on the write. Blocked, it never exits and never
+-- closes stdout, so the read of stdout never reaches EOF and the read of
+-- stderr is never started. Both sides wait forever.
+--
+-- The child that made this bite is @cabal build@: GHC sends warnings and
+-- errors to stderr, and a cold rebuild produces far more than 64K of them,
+-- which is why the hang looked like it depended on how much needed
+-- recompiling. Nothing about the ordering is safe at any output volume -- a
+-- quiet child merely fits inside the buffer.
+--
+-- 'forkIO' only genuinely runs alongside a blocking pipe read when the RTS is
+-- threaded, so every executable that reaches this function is built with
+-- -threaded. On the single-threaded Windows RTS a blocking read holds the
+-- whole capability and this would degenerate back into the sequential drain.
 captureProcess :: CreateProcess -> IO (ExitCode, String, String)
 captureProcess spec = do
   let wired = pipeOutput spec
@@ -195,10 +216,75 @@ captureProcess spec = do
   case (mOut, mErr) of
     (Just hout, Just herr) -> do
       mapM_ RW.prepareHandle [hout, herr]
-      out <- RW.hGetContentsStrict hout
-      err <- RW.hGetContentsStrict herr
+      outDone <- drainConcurrently hout
+      errDone <- drainConcurrently herr
+      out <- takeDrained outDone
+      err <- takeDrained errDone
       code <- waitForProcess ph
       pure (code, out, err)
     _ -> do
       code <- waitForProcess ph
       pure (code, "", "")
+
+-- | 'captureProcess' that also reports each line as it arrives.
+--
+-- Capture alone makes a long child invisible: nothing is emitted until it
+-- exits, so a build that is working and a build that is wedged look exactly
+-- the same from outside. The output is still returned in full, so a caller
+-- that reports failures with the captured text keeps doing so.
+--
+-- Both pipes are echoed through one lock, because two reader threads writing
+-- a line each at the same time would interleave them mid-line.
+captureProcessEchoing :: (String -> IO ()) -> CreateProcess -> IO (ExitCode, String, String)
+captureProcessEchoing emit spec = do
+  let wired = pipeOutput spec
+  (_, mOut, mErr, ph) <- createProcess wired
+  case (mOut, mErr) of
+    (Just hout, Just herr) -> do
+      mapM_ RW.prepareHandle [hout, herr]
+      speaking <- newMVar ()
+      let say line = withMVar speaking (\() -> emit line)
+      outDone <- drainEchoing say hout
+      errDone <- drainEchoing say herr
+      out <- takeDrained outDone
+      err <- takeDrained errDone
+      code <- waitForProcess ph
+      pure (code, out, err)
+    _ -> do
+      code <- waitForProcess ph
+      pure (code, "", "")
+
+-- | 'captureShellIn' that reports each line as it arrives.
+captureShellInEchoing :: Maybe FilePath -> String -> (String -> IO ()) -> IO (ExitCode, String, String)
+captureShellInEchoing mCwd command emit =
+  captureProcessEchoing emit (pipeOutput (maybeInDirectory mCwd (shell command)))
+
+-- | Drain a pipe line by line, echoing each line and keeping it.
+drainEchoing :: (String -> IO ()) -> IO.Handle -> IO (MVar (Either Exception.SomeException String))
+drainEchoing emit handle = do
+  done <- newEmptyMVar
+  _ <- forkIO (Exception.try (readLoop []) >>= putMVar done)
+  pure done
+  where
+    readLoop accumulated = do
+      ended <- IO.hIsEOF handle
+      if ended
+        then pure (unlines (reverse accumulated))
+        else do
+          line <- IO.hGetLine handle
+          emit line
+          readLoop (line : accumulated)
+
+-- | Start draining a pipe now, reporting the result through an 'MVar'.
+--
+-- The exception is carried rather than thrown in the reader thread, where
+-- nothing could catch it and the waiting 'takeMVar' would block forever.
+drainConcurrently :: IO.Handle -> IO (MVar (Either Exception.SomeException String))
+drainConcurrently handle = do
+  done <- newEmptyMVar
+  _ <- forkIO (Exception.try (RW.hGetContentsStrict handle) >>= putMVar done)
+  pure done
+
+-- | Wait for a drain, re-throwing whatever the reader thread caught.
+takeDrained :: MVar (Either Exception.SomeException String) -> IO String
+takeDrained done = takeMVar done >>= either Exception.throwIO pure
