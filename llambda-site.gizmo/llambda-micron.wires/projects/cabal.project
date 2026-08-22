@@ -5,6 +5,7 @@
 -- Foreign package paths below are authorized by .gadgets junctions.
 
 packages:
+  llambda-micron/llambda-micron
   ..\..\..\machine.gizmo\elliot.wires\projects\elliot\src\elliot
   ..\..\..\machine.gizmo\elliot.wires\projects\elliot\src\elliot-repl
   ..\..\..\machine.gizmo\robocop.wires\projects\robocop\src\robocop
