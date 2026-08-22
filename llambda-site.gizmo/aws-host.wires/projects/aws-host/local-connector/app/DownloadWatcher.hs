@@ -165,13 +165,13 @@ authorizationsPath = do
   dir <- getXdgDirectory XdgConfig "llambda"
   pure (dir </> "interaction-authorizations.jsonl")
 
--- | How many share tokens to retain per interaction.
+-- | Register the current share token for an interaction.
 --
--- Each "Enable ChatGPT access" mints a new token. Patches sealed under an older
--- still-valid share must keep working until the author reseals, so registration
--- is append (deduped) with a hard cap rather than replace.
-maxAuthorizationsPerInteraction :: Int
-maxAuthorizationsPerInteraction = 8
+-- The site revokes the previous share whenever "Enable ChatGPT access" mints a
+-- new one, so local authorization must have the same lifetime. Keeping older
+-- tokens here lets a patch authenticate locally even though its share URL can no
+-- longer read the interaction remotely. Registration therefore replaces the
+-- token for this interaction rather than retaining a local history.
 
 registerAuthorizationBody :: BS.ByteString -> IO (Either String ())
 -- LLAMBDA-DESIGN:CONN-TOKEN-REGISTER
@@ -185,13 +185,8 @@ registerAuthorizationBody body =
           createDirectoryIfMissing True (takeDirectory path)
           existing <- readAuthorizations
           let others = [entry | entry@(Authorization other _) <- existing, other /= interaction]
-              prior = [entry | entry@(Authorization same _) <- existing, same == interaction]
-              -- Newest first so the cap drops the oldest tokens, not the latest.
-              merged = take maxAuthorizationsPerInteraction (authorization : filter (not . sameToken authorization) prior)
-          RW.writeFileTextAs path (unlines [showJson entry | entry <- others ++ merged])
+          RW.writeFileTextAs path (unlines [showJson entry | entry <- others ++ [authorization]])
           pure (Right ())
-  where
-    sameToken (Authorization _ left) (Authorization _ right) = left == right
 
 -- | The interaction an authorization body names, if it is a valid one.
 --

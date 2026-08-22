@@ -192,7 +192,13 @@ spawnResult :: Bool
 spawnResult = Landing.spawnFailureDetails "missing" == (["missing"], "micron could not start: missing")
 
 micronClassify :: Bool
-micronClassify = Landing.micronBuilt "landed and built" && Landing.micronLanded "landed and built" && Landing.micronLanded "landed, promoted, and synchronized:" && not (Landing.micronBuilt "landed, promoted, and synchronized:")
+micronClassify =
+  Landing.micronBuilt "landed and built"
+    && Landing.micronLanded "landed and built"
+    && Landing.micronBuilt "crashed and synchronized from lane: gadget-agents/site/host/guy"
+    && Landing.micronLanded "crashed and synchronized from lane: gadget-agents/site/host/guy"
+    && Landing.micronLanded "landed, promoted, and synchronized:"
+    && not (Landing.micronBuilt "landed, promoted, and synchronized:")
 
 landingDiagnostics :: Bool
 landingDiagnostics = Landing.diagnosticsOf diagnosticText == take Landing.maxDiagnostics (lines diagnosticText)

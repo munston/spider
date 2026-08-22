@@ -227,7 +227,13 @@ recordDownloadedFailure interaction patchId collection target agent diagnostics 
 -- escaped command name. The connector now classifies Micron's single result.
 micronBuilt :: String -> Bool
 -- LLAMBDA-DESIGN:CONN-MICRON-CLASSIFY
-micronBuilt = isInfixOf "landed and built"
+-- Crash verifies touched packages before it commits or promotes. Its synchronized
+-- success marker therefore means both landing and compilation succeeded; Micron
+-- must not report it as "landed; compilation failed" merely because no second
+-- post-land build emitted the older marker.
+micronBuilt output =
+  "landed and built" `isInfixOf` output
+    || "crashed and synchronized from lane:" `isInfixOf` output
 
 micronLanded :: String -> Bool
 micronLanded output =
@@ -264,64 +270,10 @@ diagnosticsOf :: String -> [String]
 -- LLAMBDA-DESIGN:CONN-DIAGNOSTICS-LIMIT
 diagnosticsOf output =
   case take maxDiagnostics [strip line | line <- lines output, isDiagnostic line] of
-    [] -> case rawDiagnosticBlocks (lines output) of
+    [] -> case take maxDiagnostics [strip line | line <- lines output, isRawDiagnostic line] of
       [] -> take maxDiagnostics (reverse (take maxDiagnostics (reverse (plainLines output))))
-      raw -> take maxDiagnosticLines raw
+      raw -> raw
     tagged -> tagged
-
--- | Whole GHC diagnostics, not merely the lines that announce them.
---
--- A GHC error is a block: a @file:line:col: error:@ header followed by indented
--- continuation lines carrying the explanation -- the expected and actual types,
--- the expression at fault. Selecting line by line kept the header and cabal's
--- closing wrapper and discarded precisely the part a reader needs, so a report
--- said an error occurred at 4:21 without ever saying what it was.
---
--- That is not only unhelpful to a person. The mog is given these diagnostics as
--- its whole view of the failure, and with the body filtered out it answered
--- NEEDS-CONTEXT -- correctly, because the context had been removed before it
--- was asked. Preserving the block is what makes the advisory able to say
--- anything at all.
---
--- Indentation delimits the block, which is GHC's own convention: continuation
--- lines are indented and the next unindented line begins something else. The
--- lines keep their leading spaces, because that layout is what separates the
--- expected type from the actual one.
-rawDiagnosticBlocks :: [String] -> [String]
-rawDiagnosticBlocks = concat . take maxDiagnosticBlocks . collect
-  where
-    collect [] = []
-    collect (line : rest)
-      | isRawDiagnostic line =
-          let (body, remaining) = span continuation rest
-           in (trimEnd line : map trimEnd body) : collect remaining
-      | otherwise = collect rest
-    continuation candidate = case candidate of
-      (leading : _) ->
-        isSpace leading
-          && not (null (strip candidate))
-          -- Cabal indents its progress lines too, so without this the block
-          -- runs on into "[ 3 of 12] Compiling ..." and reports the next
-          -- module's name as part of this module's error.
-          && not (progressLine candidate)
-      [] -> False
-    progressLine candidate =
-      let stripped = strip candidate
-       in "[" `isPrefixOf` stripped && "Compiling " `isInfixOf` stripped
-    trimEnd = dropWhileEnd isSpace
-
--- | How many separate errors a report carries.
---
--- A compile usually fails for one reason and reporting the first few is enough
--- to act on; carrying every error of a badly broken build would bloat every
--- result for no gain.
-maxDiagnosticBlocks :: Int
-maxDiagnosticBlocks = 4
-
--- | The ceiling on lines across those blocks, so one enormous error -- an
--- instance resolution trace, say -- cannot dominate the payload.
-maxDiagnosticLines :: Int
-maxDiagnosticLines = 60
 
 plainLines :: String -> [String]
 plainLines output =
