@@ -25,6 +25,7 @@ executable merlin
   hs-source-dirs: exe
   build-depends: base >=4.14 && <5, merlin, read-write-and-type
   default-language: Haskell2010
+  ghc-options: -threaded
 
 test-suite merlin-cog
   type: exitcode-stdio-1.0
