@@ -1,0 +1,28 @@
+{
+  "agent": "guy",
+  "created_at": "2026-08-22T12:20:20Z",
+  "entries": [
+    {
+      "agent": "guy",
+      "created_at": "2026-08-22T12:20:20Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "e99426067e55505e106f186f760b49cf150e4ca102c7c0b50e3021d84128d586",
+      "payload_path": "forks/replay-ledger/payloads/e9/e99426067e55505e106f186f760b49cf150e4ca102c7c0b50e3021d84128d586.json",
+      "sequence": 1,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/robocop/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/robocop/guy",
+      "title": "Export applyBindingTexts for helper extraction"
+    }
+  ],
+  "format": "LS_FORK_REPLAY_LEDGER_V1",
+  "next_sequence": 2,
+  "target": {
+    "kind": "ref",
+    "target_ref": "gadget-agents/machine/robocop/guy"
+  },
+  "updated_at": "2026-08-22T12:20:20Z"
+}

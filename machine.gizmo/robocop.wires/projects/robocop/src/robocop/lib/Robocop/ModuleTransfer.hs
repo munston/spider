@@ -104,6 +104,30 @@ elliotModuleTransferSubmit ::
   String ->
   [String] ->
   IO String
+-- | Apply a binding move and return the rewritten source and target texts.
+--
+-- Consumer import rewrites are omitted on purpose. Helper extraction into a
+-- new gadget must leave existing importers talking to the original module,
+-- which then imports the moved names. Redirecting every consumer at the
+-- source module name is what turned a Git peel into a Main.hs rewrite.
+applyBindingTexts ::
+  FilePath ->
+  FilePath ->
+  String ->
+  String ->
+  String ->
+  [String] ->
+  Either String (String, String, [String])
+applyBindingTexts sourcePath targetPath sourceText targetText targetModule selectors =
+  case applyTransferPlan sourcePath targetPath sourceText targetText targetModule selectors of
+    Left err -> Left err
+    Right applied ->
+      Right
+        ( appliedSourceText applied,
+          appliedTargetText applied,
+          map actionSymbol (planActions (appliedPlan applied))
+        )
+
 elliotModuleTransferSubmit repoRoot agent apply submitFn source targetModule symbols = do
   json <- elliotModuleTransferPatch agent repoRoot source targetModule symbols
   if not ("LS_FORK_JSON_PATCH_V1" `isInfixOf` json)
