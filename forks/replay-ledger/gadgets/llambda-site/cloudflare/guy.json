@@ -1,0 +1,28 @@
+{
+  "agent": "guy",
+  "created_at": "2026-08-22T08:57:13Z",
+  "entries": [
+    {
+      "agent": "guy",
+      "created_at": "2026-08-22T08:57:13Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "5783a89f5761ded45f6fbc930bc4dde406d256b84bcc8e2657bf99734c5ece41",
+      "payload_path": "forks/replay-ledger/payloads/57/5783a89f5761ded45f6fbc930bc4dde406d256b84bcc8e2657bf99734c5ece41.json",
+      "sequence": 1,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/cloudflare/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/cloudflare/guy",
+      "title": "Expose browser relay failures"
+    }
+  ],
+  "format": "LS_FORK_REPLAY_LEDGER_V1",
+  "next_sequence": 2,
+  "target": {
+    "kind": "ref",
+    "target_ref": "gadget-agents/llambda-site/cloudflare/guy"
+  },
+  "updated_at": "2026-08-22T08:57:13Z"
+}
