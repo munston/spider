@@ -160,7 +160,9 @@
         if (!resultAck.ok) { throw new Error('The connector did not acknowledge result ' + result.id); }
       }
       if (messages.length || results.length) { await refreshInteraction(); }
-    } catch (_err) {
+    } catch (err) {
+      console.error('llambda relay failed', err);
+      if (interactionState) { interactionState.textContent = 'Relay failed: ' + String(err && err.message ? err.message : err); }
     } finally {
       relayBusy = false;
     }
