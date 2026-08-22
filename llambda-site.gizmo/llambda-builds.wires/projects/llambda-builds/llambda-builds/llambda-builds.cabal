@@ -34,7 +34,7 @@ executable llambda-builds
     , llambda-builds
   default-language:
       Haskell2010
-  ghc-options: -Wall
+  ghc-options: -Wall -threaded
 
 test-suite llambda-builds-cog
   type: exitcode-stdio-1.0
