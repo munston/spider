@@ -723,7 +723,62 @@ shellQuote value = "\"" ++ value ++ "\""
 packagesTouchedBy :: FilePath -> [FilePath] -> IO [String]
 packagesTouchedBy root paths = do
   owners <- mapM (owningPackageName root) paths
-  pure (nub [name | Just name <- owners])
+  metadata <- concat <$> mapM (buildMetadataPackages root) paths
+  pure (nub ([name | Just name <- owners] ++ metadata))
+
+-- | The packages a build-metadata change governs.
+--
+-- 'owningPackageName' climbs from a file towards the nearest .cabal, which
+-- answers nothing for a cabal.project: it sits above the packages rather than
+-- inside one, so a change to it resolved to no package and the landing printed
+-- "no package sources touched; nothing to compile". A patch could therefore
+-- edit the file that decides what the project builds and be verified without
+-- building anything -- and the patch that exposed this did exactly that, adding
+-- the entry without which the package does not resolve at all.
+--
+-- So a project file verifies the packages beneath it. That is the check that
+-- has teeth here: a cabal.project which omits a package makes @cabal build@ of
+-- that package fail outright, which is the failure the change exists to fix.
+buildMetadataPackages :: FilePath -> FilePath -> IO [String]
+buildMetadataPackages root path
+  | not (isBuildMetadata (takeFileName (slashKey path))) = pure []
+  | otherwise = declaredPackagesUnder root (takeDirectory (pathFromGit path))
+
+isBuildMetadata :: String -> Bool
+isBuildMetadata name =
+  map toLower name `elem` ["cabal.project", "cabal.project.local", "cabal.project.freeze"]
+
+-- | Every package declared beneath a directory, by declared name.
+--
+-- Bounded, and generated directories are skipped: the tree below a projects
+-- directory holds build output whose depth is unbounded, and none of it
+-- declares a package anyone can build.
+declaredPackagesUnder :: FilePath -> FilePath -> IO [String]
+declaredPackagesUnder root relative = walk (4 :: Int) (root </> relative)
+  where
+    walk depth dir
+      | depth < 0 = pure []
+      | otherwise = do
+          present <- doesDirectoryExist dir
+          if not present
+            then pure []
+            else do
+              names <- listDirectory dir
+              here <-
+                mapM
+                  (cabalNameIn dir)
+                  [name | name <- sort names, takeExtension name == ".cabal"]
+              subdirectories <-
+                filterM
+                  (doesDirectoryExist . (dir </>))
+                  [name | name <- sort names, name `notElem` generatedDirectories, take 1 name /= "."]
+              deeper <- mapM (walk (depth - 1) . (dir </>)) subdirectories
+              pure ([name | Just name <- here] ++ concat deeper)
+
+cabalNameIn :: FilePath -> FilePath -> IO (Maybe String)
+cabalNameIn directory cabalFile = do
+  text <- RW.readFileStrict (directory </> cabalFile)
+  length text `seq` pure (cabalDeclaredName text)
 
 -- | The package owning a path: the nearest ancestor directory holding a .cabal.
 --
@@ -1052,6 +1107,84 @@ normalizeBeforeCrash active = do
       RW.putStrLn "[preflight] continuing; the guard decides whether this landing is safe"
   hFlush stdout
 
+-- | Bring an existing lane onto current promoted main before anything is
+-- applied to it.
+--
+-- Preserving whatever head the lane happened to hold was passive to the point
+-- of being a trap: a lane cut from an older main stays behind it, the patch is
+-- applied and compiled on that stale base, and [6/6] then refuses the
+-- fast-forward it was always going to refuse. The work is preserved, but the
+-- landing has already spent a full verification build to arrive at a candidate
+-- it cannot promote, and the person is told to go and amalgamate.
+--
+-- Reconciling here means promotion is a fast-forward by construction rather
+-- than by luck. Three cases, distinguished by patch identity rather than by
+-- commit identity so that work already carried to main by some other route
+-- does not read as unique:
+--
+--   * nothing absent from main -- the lane is equal to or behind main, and
+--     holds nothing of its own. Reset it to main.
+--   * commits absent from main -- unpromoted work of this agent's. Replay it
+--     onto main so it survives, and the incoming patch stacks on top of it.
+--   * already based on main -- nothing to do.
+--
+-- The replay reuses the machinery quiesce promotes with, so a commit whose
+-- content main already carries is skipped rather than treated as a conflict.
+reconcileLaneWithMain :: FilePath -> String -> IO ()
+reconcileLaneWithMain work laneBranch = do
+  git_ work ["fetch", "-q", "--prune", "origin"]
+  let laneRef = "origin/" ++ laneBranch
+  laneCommit <- commitOf work laneRef
+  promoted <- commitOf work mainRef
+  if laneCommit == promoted
+    then RW.putStrLn "  lane is already at promoted main"
+    else do
+      absent <- absentPatchCommits work laneRef
+      if null absent
+        then do
+          forceAlign work laneBranch mainRef
+          RW.putStrLn "  lane held nothing main lacks; reset to promoted main"
+        else do
+          basedOnMain <- refDescendsFrom work promoted laneRef
+          if basedOnMain
+            then
+              RW.putStrLn
+                ( "  lane carries "
+                    ++ show (length absent)
+                    ++ " unpromoted commit(s) and is already based on main"
+                )
+            else do
+              RW.putStrLn
+                ( "  lane carries "
+                    ++ show (length absent)
+                    ++ " unpromoted commit(s) from an older main; replaying onto promoted main"
+                )
+              replayLaneOntoMain work laneBranch absent
+  git_ work ["fetch", "-q", "--prune", "origin"]
+
+-- | Rebuild the lane as promoted main plus its own unpromoted commits.
+--
+-- Done in a scratch worktree and force-pushed with a lease, so a lane that
+-- moved under us aborts rather than being overwritten.
+replayLaneOntoMain :: FilePath -> String -> [String] -> IO ()
+replayLaneOntoMain work laneBranch absent = do
+  expectedLane <- commitOf work ("origin/" ++ laneBranch)
+  w <- worktree work ("crash-lane" </> takeFileName laneBranch) mainRef
+  let finish = removeWorktree work w
+  ( do
+      forM_ absent (cherryPickAdvancing w)
+      git_
+        w
+        [ "push",
+          "-q",
+          "--force-with-lease=" ++ laneBranch ++ ":" ++ expectedLane,
+          "origin",
+          "HEAD:refs/heads/" ++ laneBranch
+        ]
+      RW.putStrLn ("  lane rebased onto promoted main (" ++ show (length absent) ++ " commit(s) replayed)")
+    )
+    `finally` finish
+
 gadgetCrashUnlocked :: FilePath -> String -> String -> String -> FilePath -> String -> IO ()
 gadgetCrashUnlocked active gizmo gadget agent patch profile = do
   let origin = governedOrigin active
@@ -1084,10 +1217,10 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
   RW.putStrLn "[1/6] prepare local repository"
   prepareGovernedClone origin work
 
-  RW.putStrLn "[2/6] initialize lane only when absent"
+  RW.putStrLn "[2/6] reconcile the lane with promoted main"
   laneExists <- refExists work ("origin/" ++ laneBranch)
   if laneExists
-    then RW.putStrLn "lane already exists; preserving its current head"
+    then reconcileLaneWithMain work laneBranch
     else do
       hasIntegration <- refExists work ("origin/" ++ gadgetBranch)
       unless hasIntegration $
@@ -2336,17 +2469,31 @@ groupDriftByGadget = foldr place (M.empty, [])
         Just key -> (M.insertWith (++) key [entry] grouped, orphans)
         Nothing -> (grouped, entry : orphans)
 
+-- | Everything the guard can refuse on must have an owner that can rescue it.
+--
+-- This used to name three collection-level paths -- versions.config, notes/,
+-- callsign-chat/ -- and return Nothing for the rest, while the guard refused on
+-- any authored path anywhere. The gap between those two sets was a deadlock,
+-- not an inconvenience: a one-line edit to run/land.bat made worktree-guard
+-- refuse every landing, and made queue-quiesce fail at worktree-sync without
+-- having captured the file, because capture required an owner and this returned
+-- none. The tool for clearing drift could then neither rescue that file nor get
+-- past it, leaving only a hand revert or --allow-unlanded, which discards the
+-- work. That is the shape of most of the "blocked by drift" incidents.
+--
+-- So the fallback owns what the gizmo/gadget rule does not. Collection-level
+-- content belongs to machine/self, which is exactly the convention the three
+-- named paths already expressed -- they were instances of a rule, written out
+-- as exceptions. Nothing new is captured that was not already refused:
+-- 'ignoredDrift' still excludes generated directories and unauthored
+-- extensions, so build output, bin, forks, shipments and .pads are untouched.
 gadgetOfPath :: FilePath -> Maybe (String, String)
 gadgetOfPath path =
-  case slashKey path of
-    key | key == "versions.config" || "notes/" `isPrefixOf` key || "callsign-chat/" `isPrefixOf` key ->
-      Just ("machine", "self")
-    key ->
-      case slashSegments key of
-        (gz : wr : _ : _)
-          | ".gizmo" `isSuffixOf` gz && ".wires" `isSuffixOf` wr ->
-              Just (dropNameSuffix ".gizmo" gz, dropNameSuffix ".wires" wr)
-        _ -> Nothing
+  case slashSegments (slashKey path) of
+    (gz : wr : _ : _)
+      | ".gizmo" `isSuffixOf` gz && ".wires" `isSuffixOf` wr ->
+          Just (dropNameSuffix ".gizmo" gz, dropNameSuffix ".wires" wr)
+    _ -> Just ("machine", "self")
 
 slashSegments :: String -> [String]
 slashSegments value =
@@ -2487,13 +2634,15 @@ anyM predicate values = or <$> mapM predicate values
 -- | Paths landing actually refreshes, and therefore the only live-tree surfaces
 -- the productive-end discipline must police. Build noise and forks working
 -- state are already excluded by ignoredDrift before this is consulted.
+-- | Defined from 'gadgetOfPath' rather than restating it.
+--
+-- These two answered the same question -- "is this path something the
+-- collection governs?" -- from two separate lists, and the lists disagreed.
+-- Deriving one from the other makes the invariant the guard depends on
+-- structural: anything with an owner can be captured, and capture is offered
+-- for exactly what refusal is based on.
 governedLivePath :: FilePath -> Bool
-governedLivePath path =
-  let key = slashKey path
-   in ".gizmo/" `isInfixOf` key
-        || "callsign-chat/" `isPrefixOf` key
-        || "notes/" `isPrefixOf` key
-        || key == "versions.config"
+governedLivePath = isJust . gadgetOfPath
 
 -- | Bring the live working tree up to the promoted state.
 --
