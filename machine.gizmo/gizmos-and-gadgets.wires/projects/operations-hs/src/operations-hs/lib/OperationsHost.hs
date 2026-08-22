@@ -1180,30 +1180,36 @@ gadgetCrashUnlocked active gizmo gadget agent patch profile = do
   -- lane" is not that case -- it does not throw, so it never reaches the
   -- catch, and the lane keeps its (now-verified) content for amalgamation to
   -- reconcile instead of losing it to a reset that assumed it was garbage.
-  ( do
-      RW.putStrLn "[6/6] fast-forward main to the lane"
-      mainCommit <- commitOf work mainRef
-      ahead <- refDescendsFrom work mainCommit ("origin/" ++ laneBranch)
-      if not ahead
-        then do
-          RW.putStrLn "  main has advanced past this lane; not promoting"
-          RW.putStrLn "  another lane landed meanwhile: amalgamate to reconcile them"
-        else do
-          git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/main"]
-          -- The integration ref moves with main, or quiesce reads the lane as
-          -- carrying unpromoted commits and tries to promote it all over again.
-          git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/" ++ gadgetBranch]
-          RW.putStrLn ("  promoted " ++ gizmo ++ "/" ++ gadget)
-
-      RW.putStrLn "[7/7] refresh active gizmo from lane"
-      refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
-
-      RW.putStrLn ("crashed and synchronized from lane: " ++ laneBranch)
+  promoted <-
+    ( do
+        RW.putStrLn "[6/6] fast-forward main to the lane"
+        mainCommit <- commitOf work mainRef
+        ahead <- refDescendsFrom work mainCommit ("origin/" ++ laneBranch)
+        if not ahead
+          then do
+            RW.putStrLn "  main has advanced past this lane; not promoting"
+            RW.putStrLn "  another lane landed meanwhile: amalgamate to reconcile them"
+            pure False
+          else do
+            git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/main"]
+            -- The integration ref moves with main, or quiesce reads the lane as
+            -- carrying unpromoted commits and tries to promote it all over again.
+            git_ work ["push", "-q", "origin", "origin/" ++ laneBranch ++ ":refs/heads/" ++ gadgetBranch]
+            RW.putStrLn ("  promoted " ++ gizmo ++ "/" ++ gadget)
+            pure True
     )
-    `catch` \(problem :: SomeException) -> do
-      RW.putStrLn "  push failed after a verified patch; resetting lane to current target so the failed attempt does not linger"
-      forceAlign active laneBranch (targetRef gizmo gadget)
-      throwIO problem
+      `catch` \(problem :: SomeException) -> do
+        RW.putStrLn "  push failed after a verified patch; resetting lane to current target so the failed attempt does not linger"
+        forceAlign active laneBranch (targetRef gizmo gadget)
+        throwIO problem
+
+  if promoted
+    then do
+      RW.putStrLn "[7/7] refresh active gizmo from promoted lane"
+      refreshGizmoDirectory (work </> gizmoDir) (active </> gizmoDir)
+      RW.putStrLn ("crashed and synchronized from lane: " ++ laneBranch)
+    else
+      fail "main advanced past this verified lane; patch preserved on lane for amalgamation"
 
 -- | Both operations refuse to start without a patch and a governed origin.
 requireGovernedInputs :: FilePath -> FilePath -> IO ()
