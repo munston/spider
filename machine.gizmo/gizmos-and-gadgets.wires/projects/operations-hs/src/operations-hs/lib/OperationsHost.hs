@@ -705,7 +705,7 @@ gadgetVerifyCommand :: FilePath -> String -> String -> [String] -> String
 gadgetVerifyCommand root gizmo gadget packages =
   "cd "
     ++ shellQuote (gizmo ++ ".gizmo" </> gadget ++ ".wires" </> "projects")
-    ++ " && cabal build "
+    ++ " && cabal build --ghc-options=-w "
     ++ unwords (map shellQuote packages)
     ++ " --builddir="
     ++ shellQuote (takeDirectory root </> ".builds" </> "verify" </> (gizmo ++ "-" ++ gadget))
