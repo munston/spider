@@ -42,7 +42,7 @@ executable metalgear
 
   default-language:
       Haskell2010
-  ghc-options: -Wall
+  ghc-options: -Wall -threaded
 
 test-suite metalgear-cog
   type:
