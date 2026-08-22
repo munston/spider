@@ -1014,8 +1014,43 @@ gadgetLandUnlocked active gizmo gadget agent patch profile = do
 -- Amalgamation therefore becomes an explicit act, for when several agents are
 -- contributing and their queues genuinely have to be reconciled.
 gadgetCrash :: FilePath -> String -> String -> String -> FilePath -> String -> IO ()
-gadgetCrash active gizmo gadget agent patch profile =
+gadgetCrash active gizmo gadget agent patch profile = do
+  normalizeBeforeCrash active
   QueueSupervisor.withTargetLock active gizmo gadget (gadgetCrashUnlocked active gizmo gadget agent patch profile)
+
+-- | Settle collection-wide state before a gadget-local landing looks at it.
+--
+-- The guard in [0/6] refuses on any governed path this tree holds that main
+-- does not, wherever it lives. That is right -- the crash clone is refreshed
+-- from main, so unlanded bytes anywhere really would be lost -- but it means an
+-- unrelated gadget's edit blocks a landing that has nothing to do with it. A
+-- one-line fix to a Cloudflare asset stopped an llambda-micron patch, and the
+-- person downloading the patch has no reason to know that, nor any way to act
+-- on it from the browser. Capturing that drift is exactly what quiesce already
+-- does, so the landing does it rather than asking someone to run it by hand.
+--
+-- Deliberately not a gate. queueQuiesce fails outright when any scratchpad or
+-- lane is outstanding, and that is a state a collection sits in for perfectly
+-- ordinary reasons -- an agent mid-implementation elsewhere. Letting that
+-- refuse every downloaded patch would trade a narrow, legible failure for a
+-- broad one, and for a condition this landing does not depend on. So the pass
+-- is best effort: it normalizes what it can, and the guard below still decides
+-- whether this particular landing is safe. Anything quiesce could not settle
+-- reappears there, named, against the tree it actually blocks.
+--
+-- Before the lock rather than inside it, because quiesce may submit and promote
+-- other gadgets, and those take their own target locks.
+normalizeBeforeCrash :: FilePath -> IO ()
+normalizeBeforeCrash active = do
+  RW.putStrLn "[preflight] settling collection state before crash"
+  hFlush stdout
+  outcome <- try (withCurrentDirectory active queueQuiesce) :: IO (Either SomeException ())
+  case outcome of
+    Right () -> RW.putStrLn "[preflight] collection quiet"
+    Left problem -> do
+      RW.putStrLn ("[preflight] quiesce did not settle everything: " ++ show problem)
+      RW.putStrLn "[preflight] continuing; the guard decides whether this landing is safe"
+  hFlush stdout
 
 gadgetCrashUnlocked :: FilePath -> String -> String -> String -> FilePath -> String -> IO ()
 gadgetCrashUnlocked active gizmo gadget agent patch profile = do
