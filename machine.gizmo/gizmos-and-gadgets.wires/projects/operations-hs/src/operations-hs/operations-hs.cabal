@@ -34,6 +34,7 @@ executable operations-hs
       base >=4.14 && <5
     , operations-hs
     , read-write-and-type
+  ghc-options: -threaded
 
 test-suite operations-hs-contract
   type:             exitcode-stdio-1.0

@@ -331,9 +331,17 @@ sparseWorktree root token ref directories = do
 removeWorktree :: FilePath -> FilePath -> IO ()
 removeWorktree root p = git_ root ["worktree", "remove", "--force", p] `catch` \(_ :: SomeException) -> safeRemoveDir p
 
+-- | Run a verification command, reporting its output as it happens.
+--
+-- This is the longest step of a landing and it used to be the silent one: the
+-- output was captured and then thrown away on success, so a compile that was
+-- working looked identical to a compile that was stuck. Echoing it means the
+-- caller -- and the connector reading the caller's stdout -- can see which
+-- module is being built, and see it stop.
 runShell :: FilePath -> String -> IO ()
 runShell root command = do
-  (code, out, err) <- Cmd.captureShellIn (Just root) command
+  (code, out, err) <-
+    Cmd.captureShellInEchoing (Just root) command (\line -> RW.putStrLn ("  | " ++ line))
   case code of
     ExitSuccess -> pure ()
     ExitFailure _ -> fail ("verification failed: " ++ command ++ "\n" ++ out ++ err)
