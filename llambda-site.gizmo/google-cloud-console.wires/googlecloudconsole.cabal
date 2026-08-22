@@ -30,7 +30,7 @@ executable googlecloudconsole
     , googlecloudconsole
   default-language:
       Haskell2010
-  ghc-options: -Wall
+  ghc-options: -Wall -threaded
 
 test-suite googlecloudconsole-cog
   type:
