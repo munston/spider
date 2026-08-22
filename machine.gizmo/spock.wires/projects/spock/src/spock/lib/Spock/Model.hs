@@ -37,3 +37,27 @@ data GizmoContract = GizmoContract
     gizmoContractOutputRoot :: FilePath
   }
   deriving (Eq, Show)
+
+remodularizeTag :: String
+remodularizeTag = "LS_SPOCK_REMODULARIZE_V1"
+
+data RemodularizeContract = RemodularizeContract
+  { remSourceFile :: FilePath,
+    remTargetModule :: String,
+    remOutputRoot :: FilePath,
+    remGadgetName :: String,
+    remSelectors :: [String],
+    remHostAuthority :: Maybe FilePath,
+    remHostGadget :: Maybe String
+  }
+  deriving (Eq, Show)
+
+data RemodularizeResult = RemodularizeResult
+  { remResultName :: String,
+    remResultGizmo :: FilePath,
+    remResultAuthority :: FilePath,
+    remResultManifest :: FilePath,
+    remResultModule :: FilePath,
+    remResultMoved :: [String]
+  }
+  deriving (Eq, Show)

@@ -111,5 +111,6 @@ junction metalgear spoons libs=spoons
 gadget spock root=spock.wires cabal=spock.wires/projects/cabal.project
 expose-lib spock spock path=spock.wires/projects/spock/src/spock
 expose-bin spock spock path=spock.wires/bin
-junction spock self libs=read-write-and-type bins=buttons,wires,garrage,gofur,codfish
+junction spock self libs=folders,read-write-and-type bins=buttons,wires,garrage,gofur,codfish
 junction spock gizmos-and-gadgets bins=operations-hs,gizmo-runtime,merlin
+junction spock robocop libs=robocop

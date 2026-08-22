@@ -4,6 +4,7 @@ import Control.Exception
 import Data.List
 import Spock.Generate
 import Spock.Model
+import Spock.Remodularize hiding (readStrict)
 import System.Directory
 import System.FilePath
 import System.IO
@@ -79,6 +80,76 @@ cogRouteFormatting = withScratch "spock-route-format-" $ \root -> do
   writeFile source (replace "routeOption = \"alpha\"" "routeOption\n      =\n        \"alpha\"" body)
   result <- try (forgeSpork (SporkContract "format-safe" target fallback (root </> "out"))) :: IO (Either IOException SporkResult)
   pure (either (const "cog-spock-route-formatting: failed") (const "cog-spock-route-formatting: ok") result)
+
+cogRemodularize :: IO String
+cogRemodularize = withScratch "spock-remod-" $ \root -> do
+  let source = root </> "God.hs"
+      output = root </> "out"
+      host = root </> "host.gadgets"
+  writeFile source godModule
+  writeFile host "gizmo host\n\ngadget host root=host.wires\n"
+  result <-
+    remodularize
+      RemodularizeContract
+        { remSourceFile = source,
+          remTargetModule = "Peel.Helpers",
+          remOutputRoot = output,
+          remGadgetName = "peel",
+          remSelectors = ["helperA"],
+          remHostAuthority = Just host,
+          remHostGadget = Just "host"
+        }
+  peeled <- readStrict (remResultModule result)
+  god <- readStrict source
+  authority <- readStrict (remResultAuthority result)
+  manifest <- readStrict (remResultManifest result)
+  hostAfter <- readStrict host
+  let ok =
+        "helperA :: Int" `isInfixOf` peeled
+          && not ("helperA :: Int" `isInfixOf` god)
+          && "helperB :: Int" `isInfixOf` god
+          && "import Peel.Helpers" `isInfixOf` god
+          && "gadget peel" `isInfixOf` authority
+          && "expose-lib peel" `isInfixOf` authority
+          && remodularizeTag `isInfixOf` manifest
+          && "extracted-gadget:" `isInfixOf` manifest
+          && "host-junction:" `isInfixOf` manifest
+          && "use-gizmo peel" `isInfixOf` hostAfter
+          && "junction host peel libs=peel" `isInfixOf` hostAfter
+          && "helperA" `elem` remResultMoved result
+  pure (if ok then "cog-spock-remodularize: ok" else "cog-spock-remodularize: failed")
+
+cogRejectRemodularize :: IO String
+cogRejectRemodularize = withScratch "spock-remod-reject-" $ \root -> do
+  missing <- try (remodularize (contract root "missing.hs" "peel")) :: IO (Either IOException RemodularizeResult)
+  writeFile (root </> "God.hs") godModule
+  createDirectoryIfMissing True (root </> "out" </> "peel.gizmo")
+  existing <- try (remodularize (contract root (root </> "God.hs") "peel")) :: IO (Either IOException RemodularizeResult)
+  badName <- try (remodularize (contract root (root </> "God.hs") "Peel")) :: IO (Either IOException RemodularizeResult)
+  pure $
+    if all isLeft [missing, existing, badName]
+      then "cog-spock-reject-remodularize: ok"
+      else "cog-spock-reject-remodularize: failed"
+  where
+    contract root source name =
+      RemodularizeContract source "Peel.Helpers" (root </> "out") name ["helperA"] Nothing Nothing
+    isLeft (Left _) = True
+    isLeft (Right _) = False
+
+godModule :: String
+godModule =
+  unlines
+    [ "module God where",
+      "",
+      "helperA :: Int",
+      "helperA = 1",
+      "",
+      "helperB :: Int",
+      "helperB = helperA + 1",
+      "",
+      "go :: String -> [String] -> IO String",
+      "go option _ = pure option"
+    ]
 
 cogRejectManifest :: IO String
 cogRejectManifest = withScratch "spock-manifest-" $ \root -> do

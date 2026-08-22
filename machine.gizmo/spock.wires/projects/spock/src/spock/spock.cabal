@@ -11,6 +11,7 @@ library
       , Spock.Generate
       , Spock.Gearbox
       , Spock.Model
+      , Spock.Remodularize
       , Spock.Surface
 
   hs-source-dirs:
@@ -20,6 +21,7 @@ library
       , directory
       , filepath
       , read-write-and-type
+      , robocop
 
 
 

@@ -7,5 +7,7 @@
 packages:
   spock/src/spock
   ..\..\self.wires\projects\self\read-write-and-type
+  ..\..\robocop.wires\projects\robocop\src\robocop
+  ..\..\self.wires\projects\self\folders\src\folders
 
 -- End generated junction section.

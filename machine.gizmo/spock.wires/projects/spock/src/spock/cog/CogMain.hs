@@ -8,10 +8,12 @@ import qualified Spock
 
 main :: IO ()
 main = do
-  runCase "--list" [] (\s -> all (`isInfixOf` s) ["forge","verbatim","verbatim-gizmo","standalone","cog-spock-forge","cog-spock-standalone","cog-spock-reject-drift"])
+  runCase "--list" [] (\s -> all (`isInfixOf` s) ["forge","verbatim","verbatim-gizmo","standalone","remodularize","cog-spock-forge","cog-spock-remodularize"])
   runCase "cog-spock-forge" [] (\s -> s == "cog-spock-forge: ok")
   runCase "cog-spock-standalone" [] (\s -> s == "cog-spock-standalone: ok")
   runCase "cog-spock-reject-drift" [] (\s -> s == "cog-spock-reject-drift: ok")
+  runCase "cog-spock-remodularize" [] (\s -> s == "cog-spock-remodularize: ok")
+  runCase "cog-spock-reject-remodularize" [] (\s -> s == "cog-spock-reject-remodularize: ok")
   return ()
 
 runCase :: String -> [String] -> (String -> Bool) -> IO ()
