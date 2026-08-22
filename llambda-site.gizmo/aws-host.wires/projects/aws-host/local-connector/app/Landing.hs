@@ -457,35 +457,56 @@ publishMogAdvice interactionId patchId collection target agent adviceSummary adv
 
 -- | The part of a result that is allowed to travel in clear.
 --
--- The signed message is stored and shared unencrypted -- it is signed for
--- authenticity, not sealed for confidentiality -- so whatever it carries is
--- readable by anyone holding the share token. Sending the whole result there
--- put the diagnostics beside the encrypted copy in plaintext, and the weaker
--- channel then defined the actual protection: the AES-GCM work on /results was
--- guarding bytes that were being published in the clear next to it.
---
--- What stays is outcome, not content: which patch, against which target, at
--- what time, and whether it landed and built. That is what a remote reader
--- needs to say "patch 029 failed", and it names nothing about the machine or
--- the code. 'summary' is deliberately excluded even though it reads like a
--- label, because it embeds compiler and tool text -- "gofur install failed
--- for: aws-host/local-connector; see C:\\..." -- and 'diagnostics' is the
--- payload this exists to keep sealed.
+-- The signed message is shared in plaintext with the holder of the interaction
+-- capability. Success remains status-only. Failure is different: a remote patch
+-- author cannot correct a failed landing if the only readable fact is ok=false.
+-- Publish the already-capped diagnostics and a summary with local absolute paths
+-- reduced to their final component. The encrypted result remains the complete
+-- payload used by the browser report; this projection is only enough to repair
+-- and resubmit the patch.
 --
 -- The id is retained because 'landingResultAcknowledged' matches acknowledged
 -- messages to results by it.
 landingStatus :: LandingResult -> Value
 landingStatus r =
-  object
-    [ "id" .= resultId r,
-      "interaction_id" .= resultInteraction r,
-      "patch_id" .= resultPatch r,
-      "at" .= resultAt r,
-      "target" .= resultTarget r,
-      "land_ok" .= resultLandOk r,
-      "build_ok" .= resultBuildOk r,
-      "ok" .= resultOk r
-    ]
+  object (statusFields ++ failureFields)
+  where
+    statusFields =
+      [ "id" .= resultId r,
+        "interaction_id" .= resultInteraction r,
+        "patch_id" .= resultPatch r,
+        "at" .= resultAt r,
+        "target" .= resultTarget r,
+        "land_ok" .= resultLandOk r,
+        "build_ok" .= resultBuildOk r,
+        "ok" .= resultOk r
+      ]
+    failureFields
+      | resultOk r = []
+      | otherwise =
+          [ "summary" .= stripLocalPaths (resultSummary r),
+            "diagnostics" .= take maxDiagnostics (resultDiagnostics r)
+          ]
+
+-- | Remove machine-specific directory prefixes from the short plaintext
+-- summary while retaining the useful filename / line-and-column suffix.
+-- Diagnostics are deliberately left as Landing extracted them: they are capped
+-- at ten lines and are the evidence the remote author needs to fix the patch.
+stripLocalPaths :: String -> String
+stripLocalPaths = unwords . map stripPathWord . words
+
+stripPathWord :: String -> String
+stripPathWord word
+  | absoluteWindows word || absolutePosix word = localLeaf word
+  | otherwise = word
+  where
+    absoluteWindows (drive : ':' : slash : _) = isAlpha drive && slash `elem` ("\\/" :: String)
+    absoluteWindows _ = False
+    absolutePosix ('/' : _) = True
+    absolutePosix _ = False
+
+localLeaf :: String -> String
+localLeaf = reverse . takeWhile (`notElem` ("\\/" :: String)) . reverse
 
 publicationAllowed :: Maybe String -> Bool -> Bool
 publicationAllowed Nothing _ = True
