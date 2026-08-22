@@ -12,7 +12,6 @@ library
     , ConnectorOrigin
     , DownloadWatcher
     , Inbox
-    , InboxMcp
     , Landing
     , Mog
     , LlambdaConnector.Cog
@@ -46,7 +45,6 @@ executable llambda-local-connector
     , ConnectorOrigin
     , DownloadWatcher
     , Inbox
-    , InboxMcp
     , Landing
     , Mog
     , SignedMessages

@@ -19,7 +19,6 @@ import qualified DownloadWatcher
 import qualified Inbox
 import qualified Landing
 import qualified SignedMessages
-import qualified InboxMcp
 import Network.Socket
 import Network.Socket.ByteString
 import System.Directory
@@ -80,8 +79,9 @@ dispatch ("configure" : args) =
   case configureArgs args of
     Just (provider, key) -> configureProvider provider key
     Nothing -> fail usage
--- Leaving a message is a local act. The web agent reads these over MCP and has
--- no route to write one, which is what keeps the inbox an inbox.
+-- Leaving a message is a local act. Shared interaction evidence is published
+-- through the browser-mediated site path; nothing here gives a remote reader a
+-- route back into the connector.
 dispatch ("message" : rest)
   | not (null (unwords rest)) = leaveLocalMessage (unwords rest)
 dispatch ["instructional", file] = leaveInstructional file
@@ -114,7 +114,7 @@ usage =
       "  serve       HTTP only (keep window open for the website)",
       "  repl        interactive keys only (type serve there if needed)",
       "  version     print the exact connector package version",
-      "  message T   leave message T for the web agent to collect over MCP",
+      "  message T   leave message T in the local connector inbox",
       "  instructional FILE   publish one reference document to the mirror as a signed message",
       "  interaction-key generate ID       generate and activate a local Ed25519 identity",
       "  interaction-key set ID SECRET     explicitly install an agent-generated 32-byte base64url seed",
@@ -234,7 +234,7 @@ printIdentityOutcome (Right identity) = do
 printInbox :: IO ()
 printInbox = do
   messages <- Inbox.readMessages
-  RW.putStr (InboxMcp.renderMessages messages)
+  RW.putStr (Inbox.renderMessages messages)
 
 replCommands :: [String]
 replCommands = ["help", "version", "providers", "status", "serve", "collections", "collection", "results", "interaction-key", "message", "instructional", "inbox", "discover", "await", "clean", "nemotron", "openai", "anthropic", "gemini", "mistral", "groq", "cohere", "deepseek", "xai", "grok", "cerebras", "github", "openrouter", "cloudflare", "workers-ai", "ollama", "quit", "exit"]
@@ -638,18 +638,6 @@ route _ conn "POST" path headers _
   | Just theId <- messageAckId path = do
       acknowledged <- SignedMessages.acknowledgeMessage theId
       sendJson conn (if acknowledged then 200 else 404) (allowedOrigin headers) (object ["ok" .= acknowledged, "message_id" .= theId])
--- The inbox the web agent collects from, spoken as MCP JSON-RPC over the same
--- local listener the site already uses. A notification carries no id and takes
--- no reply, which is answered with 204 rather than an empty JSON body.
-route _ conn "POST" "/mcp" headers body =
-  case decodeStrict' body of
-    Nothing ->
-      sendJson conn 400 (allowedOrigin headers) (InboxMcp.rpcError Null (-32700) "parse error")
-    Just request -> do
-      rpcReply <- InboxMcp.handleRpc request
-      case rpcReply of
-        Nothing -> sendEmpty conn 204 (allowedOrigin headers)
-        Just value -> sendJson conn 200 (allowedOrigin headers) value
 route _ conn "GET" "/commands" headers _ =
   sendJson
     conn

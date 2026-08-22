@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-22T08:56:34Z",
+  "created_at": "2026-08-22T08:58:49Z",
   "entries": [
     {
       "agent": "guy",
@@ -181,13 +181,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
       "title": "Align local share authority and Crash classification"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-22T08:58:49Z",
+      "file_count": 4,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "83b1495c73aa82933f845bbf74ad10cb2cc4d66251eea4ba64c31e6b3fe1eeca",
+      "payload_path": "forks/replay-ledger/payloads/83/83b1495c73aa82933f845bbf74ad10cb2cc4d66251eea4ba64c31e6b3fe1eeca.json",
+      "sequence": 13,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/aws-host/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/aws-host/guy",
+      "title": "Remove connector MCP inbox; share path is /api/interactions"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 13,
+  "next_sequence": 14,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/aws-host/guy"
   },
-  "updated_at": "2026-08-22T08:56:34Z"
+  "updated_at": "2026-08-22T08:58:49Z"
 }

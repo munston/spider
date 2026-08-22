@@ -1,10 +1,10 @@
 {-# LANGUAGE OverloadedStrings #-}
 
--- | Messages left locally for the web agent to collect.
+-- | Messages left locally in the connector inbox.
 --
--- The local side writes, over a REPL line or a command line call, and the web
--- agent reads over MCP. It is one way on purpose: this is an inbox the agent
--- collects from, not a conversation, so nothing here lets a reader write back.
+-- The local side writes over a REPL line or a command line call. Remote models
+-- do not read this through a connector endpoint; supported remote observation
+-- goes through the browser-mediated shared interaction on llambda.net.
 --
 -- Messages live under the connector's own app data rather than in a gizmos
 -- collection. The MSIX installs the connector on machines that have no source
@@ -18,6 +18,7 @@ import Data.Time.Clock
 import Data.Time.Format
 import System.Directory
 import System.FilePath
+import qualified System.IO as IO
 import qualified ReadWriteAndType as RW
 
 -- | One message, as it is stored and as it is served.
@@ -64,8 +65,16 @@ leaveMessage from text = do
             messageFrom = from,
             messageText = text
           }
-  appendFile path (BL.unpack (encode entry) ++ "\n")
+  appendJsonLine path (encode entry)
   pure entry
+
+-- | Append one UTF-8 JSON object as a line. See Landing.appendJsonLine.
+appendJsonLine :: FilePath -> BL.ByteString -> IO ()
+appendJsonLine path bytes =
+  IO.withFile path IO.AppendMode $ \handle -> do
+    IO.hSetBinaryMode handle True
+    BL.hPut handle bytes
+    BL.hPut handle "\n"
 
 nextId :: [Message] -> Int
 nextId [] = 1
@@ -98,3 +107,19 @@ clearMessages = do
   path <- inboxPath
   present <- doesFileExist path
   if present then removeFile path else pure ()
+
+-- | Human-readable local inbox rendering.
+renderMessages :: [Message] -> String
+renderMessages [] = "The local inbox is empty."
+renderMessages messages = unlines (map renderMessage messages)
+
+renderMessage :: Message -> String
+renderMessage m =
+  "["
+    ++ show (messageId m)
+    ++ "] "
+    ++ messageAt m
+    ++ " from "
+    ++ messageFrom m
+    ++ ": "
+    ++ messageText m
