@@ -178,18 +178,45 @@ installPackage root packageRelative = do
 -- So the aside is now bookkeeping with an end in both directions: discarded
 -- when the replacement lands, and put back when it does not. One fixed name,
 -- because there is never more than one in flight.
+--
+-- A target already in use is stepped aside before the first attempt rather
+-- than after a failed one. The bootstrap tools install over themselves --
+-- every install button for gizmo-runtime is run by bin\\gizmo-runtime.exe and
+-- installs to that same path -- so for them the first attempt is not merely
+-- likely to fail, it cannot succeed. Discovering that by running a full cabal
+-- install, writing six sdist tarballs and resolving dependencies, only to fail
+-- at the final copy and do all of it again, is a guaranteed wasted pass and it
+-- printed an access-denied error that read like a fault.
+--
+-- The probe is what keeps this safe. Renaming unconditionally would leave the
+-- canonical path empty for the length of every install, and an interrupted run
+-- would leave the tool missing from bin -- the failure the paragraph above
+-- describes. Renaming only what is genuinely mapped confines that window to
+-- the case that already required it.
 installWithRetry :: FilePath -> FilePath -> String -> FilePath -> FilePath -> IO ExitCode
 installWithRetry wiresRoot projectRoot packageName installDir target = do
-  code <- runQuietInstall wiresRoot projectRoot packageName installDir
-  case code of
-    ExitSuccess -> pure ExitSuccess
-    _ -> do
+  inUse <- targetInUse target
+  if inUse
+    then do
       aside <- renameTargetAside target
-      retry <- runQuietInstall wiresRoot projectRoot packageName installDir
-      case aside of
-        Nothing -> pure retry
-        Just moved ->
-          if retry == ExitSuccess
+      code <- runQuietInstall wiresRoot projectRoot packageName installDir
+      settleAside target aside code
+    else do
+      code <- runQuietInstall wiresRoot projectRoot packageName installDir
+      case code of
+        ExitSuccess -> pure ExitSuccess
+        _ -> do
+          aside <- renameTargetAside target
+          retry <- runQuietInstall wiresRoot projectRoot packageName installDir
+          settleAside target aside retry
+
+-- | Discard the aside when the replacement landed, put it back when it did not.
+settleAside :: FilePath -> Maybe FilePath -> ExitCode -> IO ExitCode
+settleAside target aside code =
+  case aside of
+    Nothing -> pure code
+    Just moved ->
+          if code == ExitSuccess
             then do
               -- Best effort, because the aside is very often this process's
               -- own running image: gizmo-runtime drives the install that
@@ -208,7 +235,21 @@ installWithRetry wiresRoot projectRoot packageName installDir target = do
             else do
               replaced <- doesFileExist target
               unless replaced (renameFile moved target)
-              pure retry
+              pure code
+
+-- | Whether the target cannot be replaced where it stands.
+--
+-- Windows will rename a mapped executable but will not open one for writing,
+-- overwrite it or delete it. Opening for write is therefore the question
+-- "would an install of this fail?", asked without touching the file.
+targetInUse :: FilePath -> IO Bool
+targetInUse path = do
+  exists <- doesFileExist path
+  if not exists
+    then pure False
+    else do
+      outcome <- try (withFile path ReadWriteMode (const (pure ()))) :: IO (Either IOException ())
+      pure (either (const True) (const False) outcome)
 
 runQuietInstall :: FilePath -> FilePath -> String -> FilePath -> IO ExitCode
 runQuietInstall _ projectRoot packageName installDir = do
