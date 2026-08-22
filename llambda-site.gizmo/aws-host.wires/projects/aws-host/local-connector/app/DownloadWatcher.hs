@@ -13,6 +13,7 @@ import qualified Data.ByteString as BS
 import qualified Data.ByteArray as BA
 import qualified Data.ByteString.Lazy as BL
 import Data.Char
+import Crypto.Hash (Digest, SHA256, hash)
 import Data.List
 import qualified Data.Map.Strict as Map
 import Data.Time.Clock
@@ -383,6 +384,7 @@ processSafely manager@(DownloadManager lock _ _ _ _) path = withMVar lock $ \_ -
                   RW.putStrLn "  the envelope share token is not in interaction-authorizations.jsonl"
                   RW.putStrLn "  fix: on llambda.net click Enable ChatGPT access while this connector is open,"
                   RW.putStrLn "  then seal the patch with that share URL's ?share= token (not a new invented one)."
+                  void (try (mirrorAuthorizationRefusal path) :: IO (Either SomeException ()))
                   pure False
               | otherwise -> do
                   RW.putStrLn ("download patch refused: " ++ takeFileName path ++ ": " ++ show problem)
@@ -403,6 +405,62 @@ processSafely manager@(DownloadManager lock _ _ _ _) path = withMVar lock $ \_ -
 -- names. A document that failed to parse has no trustworthy id in it, and
 -- honouring one would let any file dropped in Downloads post into an
 -- interaction of its choosing. The active identity is this machine's own.
+-- | Mirror an authorization wait once for each envelope/token pair.
+--
+-- Unlike an unstable download, a rotated or unregistered share token will not
+-- repair itself on the next watch pass. The remote author needs to know to
+-- reseal the same patch with the current ?share= capability. We continue to
+-- return False from 'processSafely', so registering that capability can still
+-- make the existing download land without changing the file.
+--
+-- The token itself never enters the signed message or the marker file. A SHA-256
+-- fingerprint is used only locally to suppress the four-second retry loop from
+-- publishing the same refusal repeatedly.
+mirrorAuthorizationRefusal :: FilePath -> IO ()
+mirrorAuthorizationRefusal path = do
+  decoded <- eitherDecodeFileStrict' path
+  case decoded of
+    Left _ -> pure ()
+    Right (Envelope interaction patchId token _ _) -> do
+      let key = authorizationRefusalKey interaction patchId token
+      seen <- authorizationRefusalSeen key
+      unless seen $ do
+        let body =
+              unlines
+                [ "LLAMBDA_PATCH_REFUSED_V1",
+                  "file: " ++ takeFileName path,
+                  "patch_id: " ++ patchId,
+                  "refused: interaction authorization refused",
+                  "action: reseal with the current /api/interactions?share= token; the previous share may have rotated"
+                ]
+        outcome <- SignedMessages.leaveMessageFor interaction "landing-refused" body
+        case outcome of
+          Left _ -> pure ()
+          Right _ -> rememberAuthorizationRefusal key
+
+authorizationRefusalKey :: String -> String -> String -> String
+authorizationRefusalKey interaction patchId token =
+  show (hash (ascii (interaction ++ "\n" ++ patchId ++ "\n" ++ token)) :: Digest SHA256)
+
+authorizationRefusalsPath :: IO FilePath
+authorizationRefusalsPath = do
+  dir <- getXdgDirectory XdgConfig "llambda"
+  pure (dir </> "authorization-refusals.txt")
+
+authorizationRefusalSeen :: String -> IO Bool
+authorizationRefusalSeen key = do
+  path <- authorizationRefusalsPath
+  present <- doesFileExist path
+  if not present
+    then pure False
+    else elem key . lines <$> RW.readFileStrict path
+
+rememberAuthorizationRefusal :: String -> IO ()
+rememberAuthorizationRefusal key = do
+  path <- authorizationRefusalsPath
+  createDirectoryIfMissing True (takeDirectory path)
+  appendFile path (key ++ "\n")
+
 mirrorRefusal :: FilePath -> String -> IO ()
 mirrorRefusal path problem = do
   text <- try (withBinaryFile path ReadMode (`BS.hGet` 4096)) :: IO (Either SomeException BS.ByteString)
