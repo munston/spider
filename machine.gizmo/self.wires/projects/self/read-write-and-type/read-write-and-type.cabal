@@ -30,7 +30,7 @@ executable rwat-version
     , read-write-and-type
   default-language:
       Haskell2010
-  ghc-options: -Wall
+  ghc-options: -Wall -threaded
 
 test-suite read-write-and-type-version-contract
   type:             exitcode-stdio-1.0

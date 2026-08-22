@@ -41,4 +41,4 @@ executable gofur
             folders
 
     default-language: Haskell2010
-    ghc-options: -Wall
+    ghc-options: -Wall -threaded
