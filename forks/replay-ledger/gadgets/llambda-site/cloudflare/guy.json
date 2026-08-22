@@ -1,6 +1,6 @@
 {
   "agent": "guy",
-  "created_at": "2026-08-22T08:57:13Z",
+  "created_at": "2026-08-22T08:59:19Z",
   "entries": [
     {
       "agent": "guy",
@@ -16,13 +16,28 @@
       },
       "target_ref_at_capture": "gadget-agents/llambda-site/cloudflare/guy",
       "title": "Expose browser relay failures"
+    },
+    {
+      "agent": "guy",
+      "created_at": "2026-08-22T08:59:19Z",
+      "file_count": 2,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "129a988f5d780b1e46bbd49a063599a53771b8374f9407116d38d5c96cec8834",
+      "payload_path": "forks/replay-ledger/payloads/12/129a988f5d780b1e46bbd49a063599a53771b8374f9407116d38d5c96cec8834.json",
+      "sequence": 2,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/llambda-site/cloudflare/guy"
+      },
+      "target_ref_at_capture": "gadget-agents/llambda-site/cloudflare/guy",
+      "title": "Document plural share path; do not use /mcp"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 2,
+  "next_sequence": 3,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/llambda-site/cloudflare/guy"
   },
-  "updated_at": "2026-08-22T08:57:13Z"
+  "updated_at": "2026-08-22T08:59:19Z"
 }

@@ -1,16 +1,27 @@
-Deploying the interaction and MCP endpoints -- what is needed and why
-====================================================================
+Deploying the interaction endpoints -- what is needed and why
+=============================================================
 
-Current state (verified 2026-08-08 against production)
+Current state (verified 2026-08-22 against production)
 ------------------------------------------------------
 
 The llambda Pages project is live. GET https://llambda.net/api/save-token
 returns JSON from a deployed Function.
 
-The interaction endpoints are NOT deployed. GET /api/interaction, /mcp,
-/api/interaction-bridge and /interaction.html all return the site's index.html,
-which is the Pages 404 fallback. That is how you can tell a Function is absent
-rather than failing: a deployed Function answers with JSON.
+GET https://llambda.net/api/interactions is also a deployed Function:
+unauthenticated GET returns JSON {"ok":false,"error":"auth-required"}.
+GET with ?share= of an unknown token returns JSON
+{"ok":false,"error":"share-not-found"}.
+
+GET /api/interaction (singular) and GET /mcp return the site's index.html,
+which is the Pages 404 fallback. That is expected: those paths are not the
+live contract. Do not treat HTML on /mcp as a failed deploy of
+/api/interactions.
+
+How to tell a Function is present
+---------------------------------
+
+A deployed Function answers with JSON (or the /report HTML renderer).
+The homepage HTML means that path has no Function.
 
 Credential blocker
 ------------------
@@ -23,101 +34,81 @@ the llambda.net ZONE only. Verified by API:
   GET /accounts                  -> success, 0 accounts
   GET /accounts/<id>/storage/kv/namespaces -> Authentication error (10000)
   GET /accounts/<id>/pages/projects        -> Authentication error (10000)
-  POST .../storage/kv/namespaces (create)  -> Authentication error (10000)
 
 KV namespaces and Pages projects are account-level resources. A zone-scoped
-token cannot read or create them, so neither the KV namespace nor the deploy can
+token cannot read or create them, so KV inspection and some deploys cannot
 be done with this credential. This is a permissions boundary, not a
 misconfiguration to work around.
 
-A token that can complete the work needs, on the account that owns the llambda
-Pages project:
+A token that can inspect or bind INTERACTION_KV needs, on the account that
+owns the llambda Pages project:
 
-  Account -> Workers KV Storage -> Edit      (create and bind the namespace)
-  Account -> Cloudflare Pages   -> Edit      (deploy the Functions)
+  Account -> Workers KV Storage -> Edit
+  Account -> Cloudflare Pages   -> Edit
 
 Set it as CLOUDFLARE_API_TOKEN, with CLOUDFLARE_ACCOUNT_ID set to that account.
 
-Steps once a correctly scoped token is available
-------------------------------------------------
+Bindings
+--------
 
-1. Create the namespace:
+Prefer the dashboard, because the project currently has no wrangler.toml and
+its other bindings live there:
 
-     npx wrangler kv namespace create INTERACTION_KV
+  Pages -> llambda -> Settings -> Functions -> KV namespace bindings
+  Variable name: INTERACTION_KV
 
-   Note the id it prints.
+Confirm SAVE_TOKEN_KV, FIREBASE_PROJECT_ID and LLAMBDA_SAVE_KEK are still
+bound alongside it.
 
-2. Bind it. Prefer the dashboard, because the project currently has no
-   wrangler.toml and its other bindings live there:
+The alternative is wrangler.toml.example in the wires root, but read its
+warning first: introducing a wrangler.toml changes where the project takes
+all of its configuration from, and an incomplete one drops the bindings the
+live save-token function needs.
 
-     Pages -> llambda -> Settings -> Functions -> KV namespace bindings
-     Variable name: INTERACTION_KV      Namespace: the one just created
+Deploy:
 
-   Confirm SAVE_TOKEN_KV, FIREBASE_PROJECT_ID and LLAMBDA_SAVE_KEK are still
-   bound alongside it.
+  cloudflare.exe --generate-site
+  cloudflare.exe --deploy-site
 
-   The alternative is wrangler.toml.example in the wires root, but read its
-   warning first: introducing a wrangler.toml changes where the project takes
-   all of its configuration from, and an incomplete one drops the bindings the
-   live save-token function needs.
+which runs `wrangler pages deploy --project-name llambda`.
 
-3. Deploy:
+Confirm the live paths before testing anything else:
 
-     cloudflare.exe --generate-site
-     cloudflare.exe --deploy-site
+  curl -s https://llambda.net/api/interactions
+  must return JSON auth-required (not HTML).
 
-   which runs `wrangler pages deploy --project-name llambda`.
+  curl -s "https://llambda.net/api/interactions?share=not-a-real-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  must return JSON share-not-found.
 
-4. Confirm the Functions are actually live before testing anything else:
+  curl -s "https://llambda.net/report?share=not-a-real-token-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  must return the HTML "Interaction unavailable" page, not the site index.
 
-     curl https://llambda.net/mcp
+Exercising the owner and share flow
+-----------------------------------
 
-   must return JSON with "transport":"streamable-http". If it returns HTML, the
-   Function did not deploy and every test below would be measuring the fallback
-   page rather than the server.
-
-Exercising the flow against production
---------------------------------------
-
-Authenticating a user needs a Firebase ID token. FIREBASE_API_KEY and
-FIREBASE_PROJECT_ID are available in this environment, but no test account
-credential is, and no service account. Either is enough to proceed:
-
-  - a test user's email and password, exchanged for an ID token via
-    Identity Toolkit accounts:signInWithPassword; or
-  - a service account key, used to mint a custom token and exchange it.
-
-Creating a throwaway user in the production Firebase project would add a real
-account to the real user database, which is why it has not been done here
-without being asked for.
-
-With an ID token in $ID_TOKEN the sequence is:
+Authenticating a user needs a Firebase ID token. With an ID token in $ID_TOKEN:
 
   # stable interaction id, minted on first call and unchanged after
-  curl -s https://llambda.net/api/interaction -H "Authorization: Bearer $ID_TOKEN"
+  curl -s https://llambda.net/api/interactions \
+    -H "Authorization: Bearer $ID_TOKEN" \
+    -H "Origin: https://llambda.net"
 
-  # enable ChatGPT access; the token is returned once and only its hash is kept
-  curl -s -X POST https://llambda.net/api/interaction \
-    -H "Authorization: Bearer $ID_TOKEN" -H "Content-Type: application/json" \
-    --data '{"action":"enable-chatgpt"}'
-
-  # upload a compile result
-  curl -s -X POST https://llambda.net/api/interaction \
-    -H "Authorization: Bearer $ID_TOKEN" -H "Content-Type: application/json" \
-    --data '{"action":"upload","events":[{"kind":"landing-result","at":"...",
-             "target":"sbx/core","agent":"guy","ok":false,
-             "summary":"compile failed","diagnostics":["..."]}]}'
-
-  # read it back as ChatGPT would, with the MCP token
-  curl -s -X POST https://llambda.net/mcp \
-    -H "Authorization: Bearer $MCP_TOKEN" -H "Content-Type: application/json" \
-    --data '{"jsonrpc":"2.0","id":1,"method":"tools/call",
-             "params":{"name":"list_results","arguments":{"only_failures":true}}}'
-
-  # and confirm refusal without a token, and with a wrong one: both 401
-  curl -s -o /dev/null -w '%{http_code}\n' -X POST https://llambda.net/mcp \
+  # enable a share token; plaintext is returned once; only its SHA-256 is kept
+  curl -s -X POST https://llambda.net/api/interactions \
+    -H "Authorization: Bearer $ID_TOKEN" \
+    -H "Origin: https://llambda.net" \
     -H "Content-Type: application/json" \
-    --data '{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
+    --data '{"action":"enable-share"}'
+
+  # owner upload (browser courier). Do not POST from the connector.
+  # action is upload-result / upload-message as implemented.
+
+  # read as a share holder (no Firebase). Use the current token from enable-share.
+  curl -s "https://llambda.net/api/interactions?share=$SHARE"
+  curl -s "https://llambda.net/report?share=$SHARE"
+
+A previous share URL will 404 after enable-share rotates the hash. That is
+share-not-found, not a missing Function.
 
 Acknowledgement behaviour is local and testable without any of the above: the
 connector only marks a result acknowledged after the upload call returns ok, so
