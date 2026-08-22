@@ -6,6 +6,7 @@ build-type:         Simple
 library
   exposed-modules:    OperationsHost
                       OperationsHost.Base
+                      OperationsHost.Git
                       OperationsHost.Callsign
                       OperationsHost.DecisionLedger
                       OperationsHost.Gearbox
