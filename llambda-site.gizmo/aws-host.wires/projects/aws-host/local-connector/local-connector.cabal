@@ -65,7 +65,7 @@ executable llambda-local-connector
     , text
     , time
   default-language: Haskell2010
-  ghc-options: -Wall
+  ghc-options: -Wall -threaded
 
 test-suite local-connector-cog
   type: exitcode-stdio-1.0
