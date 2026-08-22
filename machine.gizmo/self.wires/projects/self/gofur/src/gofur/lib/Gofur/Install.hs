@@ -1,5 +1,6 @@
 module Gofur.Install where
 
+import Control.Exception (IOException, try)
 import Control.Monad
 import qualified Data.List as List
 import Data.Char
@@ -190,8 +191,19 @@ installWithRetry wiresRoot projectRoot packageName installDir target = do
         Just moved ->
           if retry == ExitSuccess
             then do
+              -- Best effort, because the aside is very often this process's
+              -- own running image: gizmo-runtime drives the install that
+              -- replaces gizmo-runtime. Windows lets us rename a mapped
+              -- executable but never delete one, so this remove is expected
+              -- to fail in exactly the case the aside exists for. Failing
+              -- here reported a completed install as a failed one -- the new
+              -- binary was already in place -- and stopped the installer on
+              -- the last step of a successful bootstrap.
+              --
+              -- Leaving it is what the fixed name is for: the next run clears
+              -- it before renaming, by which time it is no longer running.
               present <- doesFileExist moved
-              when present (removeFile moved)
+              when present (void (tryRemoveFile moved))
               pure ExitSuccess
             else do
               replaced <- doesFileExist target
@@ -238,17 +250,51 @@ runCapturedProcess program args mcwd = do
 -- guaranteed the directory filled with abandoned binaries, since nothing ever
 -- looked at them again; one name means a leftover from an interrupted run is
 -- simply the next run's to clear.
+-- A leftover under the fixed name is normally the previous run's abandoned
+-- binary and deletes cleanly. It is not always: when a tool installs over
+-- itself twice in one session the leftover can still be a running image, and
+-- deleting it is refused. That must not stop the rename, because the rename is
+-- the step that unblocks the install. Fall back to a numbered name for that
+-- case only, so the ordinary path still uses one fixed name and the directory
+-- does not accumulate copies.
 renameTargetAside :: FilePath -> IO (Maybe FilePath)
 renameTargetAside path = do
   exists <- doesFileExist path
   if not exists
     then pure Nothing
     else do
-      let aside = path ++ ".replacing"
-      stale <- doesFileExist aside
-      when stale (removeFile aside)
+      aside <- chooseAside path
       renameFile path aside
       pure (Just aside)
+
+chooseAside :: FilePath -> IO FilePath
+chooseAside path = do
+  let fixed = path ++ ".replacing"
+  stale <- doesFileExist fixed
+  if not stale
+    then pure fixed
+    else do
+      cleared <- tryRemoveFile fixed
+      if cleared then pure fixed else numberedAside path 1
+
+-- | The first free @.replacing.N@, for when the fixed name is held by a
+-- running image.
+numberedAside :: FilePath -> Int -> IO FilePath
+numberedAside path n = do
+  let candidate = path ++ ".replacing." ++ show n
+  taken <- doesFileExist candidate
+  if not taken
+    then pure candidate
+    else do
+      cleared <- tryRemoveFile candidate
+      if cleared then pure candidate else numberedAside path (n + 1)
+
+-- | Remove a file, reporting whether it went. A running executable cannot be
+-- deleted on Windows, and that is a fact to route around rather than an error.
+tryRemoveFile :: FilePath -> IO Bool
+tryRemoveFile path = do
+  outcome <- try (removeFile path) :: IO (Either IOException ())
+  pure (either (const False) (const True) outcome)
 
 resolveInstallPackageName :: FilePath -> FilePath -> IO String
 resolveInstallPackageName = Verification.resolveInstalledExeBase
