@@ -1977,17 +1977,21 @@ propagatePromotedPaths root before after = do
 queueQuiesce :: IO ()
 queueQuiesce = do
   root <- getCurrentDirectory
+  -- One fetched snapshot is the consistency boundary for this pass. Re-fetching
+  -- independently in promotion, lane inspection and worktree sync added three
+  -- network round trips while letting each phase reason about a different view.
+  fetchOrigin root
   drainAllQueues root
-  promoteOutstandingIntegrationsIfNeeded root
+  promoteOutstandingIntegrationsIfNeededNoFetch root
   driftAcceptUntilQuiet 0
   outstandingPads <- unsubmittedScratchpads root
-  outstandingLanes <- unpromotedAgentLanes root
+  outstandingLanes <- unpromotedAgentLanesNoFetch root
   unless (null outstandingPads && null outstandingLanes) $ do
     RW.putStrLn "queue-quiesce: implementing agents are not quiet"
     mapM_ (RW.putStrLn . ("  scratchpad: " ++)) outstandingPads
     mapM_ (RW.putStrLn . ("  lane: " ++)) outstandingLanes
     fail "queue-quiesce: submit or enqueue every reported implementation before installation"
-  worktreeSyncCli []
+  worktreeSyncCli ["--no-fetch"]
   remaining <- QueueSupervisor.allPendingJobs root
   unless (null remaining) (fail "queue-quiesce: durable jobs appeared during final synchronization")
   RW.putStrLn "queue-quiesce: queues exhausted; lanes quiet; scratchpads quiet; installer target matches promoted main"
@@ -2029,6 +2033,10 @@ drainAllQueues root = do
 promoteOutstandingIntegrationsIfNeeded :: FilePath -> IO ()
 promoteOutstandingIntegrationsIfNeeded root = do
   fetchOrigin root
+  promoteOutstandingIntegrationsIfNeededNoFetch root
+
+promoteOutstandingIntegrationsIfNeededNoFetch :: FilePath -> IO ()
+promoteOutstandingIntegrationsIfNeededNoFetch root = do
   refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadgets/"]
   outstanding <- filterM carriesWork (mapMaybe integrationIdentity refs)
   if null outstanding
@@ -2177,6 +2185,10 @@ unsubmittedScratchpads root = do
 unpromotedAgentLanes :: FilePath -> IO [String]
 unpromotedAgentLanes root = do
   fetchOrigin root
+  unpromotedAgentLanesNoFetch root
+
+unpromotedAgentLanesNoFetch :: FilePath -> IO [String]
+unpromotedAgentLanesNoFetch root = do
   refs <- lines <$> git root ["for-each-ref", "--format=%(refname)", "refs/remotes/origin/gadget-agents/"]
   filterM (isGenuinelyOutstandingLane root) refs
 

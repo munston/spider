@@ -2949,17 +2949,12 @@ renderOnepushBat runtimeRelative authRelative gadget =
       "  exit /b 1",
       ")",
       "",
-      "\"%BUTTONS_EXE%\" \"%ROOT%\\.build\\build.buttons\"",
-      "if errorlevel 1 exit /b %ERRORLEVEL%",
+      "if \"%INSTALL_ONLY%\"==\"1\" (",
+      "  \"%BUTTONS_EXE%\" --batch \"%ROOT%\\.build\\build.buttons\" \"%ROOT%\\.install\\install.buttons\"",
+      "  exit /b !ERRORLEVEL!",
+      ")",
       "",
-      "\"%BUTTONS_EXE%\" \"%ROOT%\\.install\\install.buttons\"",
-      "if errorlevel 1 exit /b %ERRORLEVEL%",
-      "",
-      "if \"%INSTALL_ONLY%\"==\"1\" exit /b 0",
-      "",
-      "\"%BUTTONS_EXE%\" \"%ROOT%\\.test\\test.buttons\"",
-      "if errorlevel 1 exit /b %ERRORLEVEL%",
-      "",
+      "\"%BUTTONS_EXE%\" --batch \"%ROOT%\\.build\\build.buttons\" \"%ROOT%\\.install\\install.buttons\" \"%ROOT%\\.test\\test.buttons\"",
       "exit /b %ERRORLEVEL%"
     ]
 
@@ -2986,10 +2981,10 @@ renderOnepushSh runtimeRelative authRelative gadget =
       "if [ -z \"$BUTTONS_EXE\" ]; then",
       "  BUTTONS_EXE=$(\"$RUNTIME_EXE\" resolve-program-path \"$GADGETS_FILE\" \"$GADGET_NAME\" buttons)",
       "fi",
-      "\"$BUTTONS_EXE\" \"$ROOT/.build/build.buttons\"",
-      "\"$BUTTONS_EXE\" \"$ROOT/.install/install.buttons\"",
-      "if [ \"$INSTALL_ONLY\" = \"1\" ]; then exit 0; fi",
-      "\"$BUTTONS_EXE\" \"$ROOT/.test/test.buttons\""
+      "if [ \"$INSTALL_ONLY\" = \"1\" ]; then",
+      "  exec \"$BUTTONS_EXE\" --batch \"$ROOT/.build/build.buttons\" \"$ROOT/.install/install.buttons\"",
+      "fi",
+      "exec \"$BUTTONS_EXE\" --batch \"$ROOT/.build/build.buttons\" \"$ROOT/.install/install.buttons\" \"$ROOT/.test/test.buttons\""
     ]
 
 quoteSh :: String -> String
