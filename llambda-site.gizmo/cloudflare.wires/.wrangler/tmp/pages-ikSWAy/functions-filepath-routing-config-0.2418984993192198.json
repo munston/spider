@@ -1,0 +1,109 @@
+{
+  "routes": [
+    {
+      "routePath": "/api/car-test",
+      "mountPath": "/api",
+      "method": "GET",
+      "module": [
+        "api/car-test.js:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/car-test",
+      "mountPath": "/api",
+      "method": "POST",
+      "module": [
+        "api/car-test.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/chat",
+      "mountPath": "/api",
+      "method": "GET",
+      "module": [
+        "api/chat.js:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/chat",
+      "mountPath": "/api",
+      "method": "POST",
+      "module": [
+        "api/chat.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/interactions",
+      "mountPath": "/api",
+      "method": "GET",
+      "module": [
+        "api/interactions.js:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/interactions",
+      "mountPath": "/api",
+      "method": "POST",
+      "module": [
+        "api/interactions.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/api/save-token",
+      "mountPath": "/api",
+      "method": "GET",
+      "module": [
+        "api/save-token.js:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/api/save-token",
+      "mountPath": "/api",
+      "method": "POST",
+      "module": [
+        "api/save-token.js:onRequestPost"
+      ]
+    },
+    {
+      "routePath": "/install/llambda-local-connector.msi",
+      "mountPath": "/install",
+      "method": "GET",
+      "module": [
+        "install/llambda-local-connector.msi.js:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/install/llambda-local-connector.msi",
+      "mountPath": "/install",
+      "method": "HEAD",
+      "module": [
+        "install/llambda-local-connector.msi.js:onRequestHead"
+      ]
+    },
+    {
+      "routePath": "/install/llambda-local-connector.msix",
+      "mountPath": "/install",
+      "method": "GET",
+      "module": [
+        "install/llambda-local-connector.msix.js:onRequestGet"
+      ]
+    },
+    {
+      "routePath": "/install/llambda-local-connector.msix",
+      "mountPath": "/install",
+      "method": "HEAD",
+      "module": [
+        "install/llambda-local-connector.msix.js:onRequestHead"
+      ]
+    },
+    {
+      "routePath": "/report",
+      "mountPath": "/",
+      "method": "GET",
+      "module": [
+        "report.js:onRequestGet"
+      ]
+    }
+  ],
+  "baseURL": "/"
+}
