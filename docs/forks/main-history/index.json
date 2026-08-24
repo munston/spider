@@ -1571,6 +1571,12 @@
       "gadget": "gizmos-and-gadgets",
       "gizmo": "machine",
       "kind": "gadget_promotion"
+    },
+    {
+      "created_at": "2026-08-24T19:20:09Z",
+      "gadget": "gizmos-and-gadgets",
+      "gizmo": "machine",
+      "kind": "gadget_promotion"
     }
   ],
   "format": "LS_MAIN_HISTORY_INDEX_V1"
