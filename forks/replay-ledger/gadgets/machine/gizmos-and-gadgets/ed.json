@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-24T18:17:30Z",
+  "created_at": "2026-08-24T18:44:13Z",
   "entries": [
     {
       "agent": "ed",
@@ -391,13 +391,28 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Skip unnecessary crash quiesce"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-24T18:44:13Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "9cc41ba04e3928c833a5b46f51ebff1450c4a68507d69b184a38a8f82b8f74be",
+      "payload_path": "forks/replay-ledger/payloads/9c/9cc41ba04e3928c833a5b46f51ebff1450c4a68507d69b184a38a8f82b8f74be.json",
+      "sequence": 27,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Skip unchanged lifecycle generator sweep"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 27,
+  "next_sequence": 28,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-24T18:17:30Z"
+  "updated_at": "2026-08-24T18:44:13Z"
 }

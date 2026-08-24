@@ -713,8 +713,89 @@ refreshGadgetLifecycle :: FilePath -> String -> IO String
 refreshGadgetLifecycle file gadget = do
   g <- load file
   gd <- either fail pure (lookupGadget (GadgetName gadget) g)
-  absWires <- regenerateGadgetLifecycle g gd gadget file (gadgetRoot gd) False
-  pure ("refreshed gadget lifecycle: " ++ gadget ++ "\n  wires root: " ++ absWires ++ "\n")
+  absWires <- canonicalizePath =<< makeAbsolute (gadgetRoot gd)
+  current <- lifecycleFingerprintCurrent g gd file absWires
+  if current
+    then do
+      validatePhaseSequences absWires False
+      pure ("gadget lifecycle current: " ++ gadget ++ "\n  wires root: " ++ absWires ++ "\n")
+    else do
+      refreshed <- regenerateGadgetLifecycle g gd gadget file absWires False
+      writeLifecycleFingerprint file gadget refreshed
+      pure ("refreshed gadget lifecycle: " ++ gadget ++ "\n  wires root: " ++ refreshed ++ "\n")
+
+-- | The lifecycle generators are repair operations, not freshness checks. Their
+-- output depends on the authority, package declarations, button definitions and
+-- the generator binaries. Persisting that exact input/output surface lets an
+-- unchanged onepush prove it is current without launching three nested tools.
+lifecycleFingerprintPath :: FilePath -> FilePath
+lifecycleFingerprintPath root = root </> ".wires-verification" </> "lifecycle.fingerprint"
+
+lifecycleFingerprintCurrent :: Gizmo -> Gadget -> FilePath -> FilePath -> IO Bool
+lifecycleFingerprintCurrent g gadget auth root = do
+  let stamp = lifecycleFingerprintPath root
+  exists <- doesFileExist stamp
+  if not exists
+    then pure False
+    else do
+      recorded <- readFile' stamp
+      expected <- lifecycleFingerprintContent g gadget auth root
+      pure (recorded == expected)
+
+writeLifecycleFingerprint :: FilePath -> String -> FilePath -> IO ()
+writeLifecycleFingerprint auth gadgetName root = do
+  g <- load auth
+  gadget <- either fail pure (lookupGadget (GadgetName gadgetName) g)
+  content <- lifecycleFingerprintContent g gadget auth root
+  let stamp = lifecycleFingerprintPath root
+  createDirectoryIfMissing True (takeDirectory stamp)
+  writeFile stamp content
+
+lifecycleFingerprintContent :: Gizmo -> Gadget -> FilePath -> FilePath -> IO String
+lifecycleFingerprintContent g gadget auth root = do
+  authority <- readFile' auth
+  files <- lifecycleFingerprintFiles root
+  fileEntries <- forM files $ \path -> do
+    content <- readFile' path
+    pure (show (makeRelative root path, content))
+  tools <- mapM (lifecycleToolIdentity g gadget) ["garrage", "gofur", "wires"]
+  pure (unlines ([show ("authority", authority)] ++ map show tools ++ fileEntries))
+
+lifecycleToolIdentity :: Gizmo -> Gadget -> String -> IO (String, FilePath, Integer, String)
+lifecycleToolIdentity g gadget name = do
+  resolution <- resolveProgram g (gadgetName gadget) (ExeName name) >>= either fail pure
+  path <- makeAbsolute (resolvedPath resolution)
+  size <- getFileSize path
+  modified <- getModificationTime path
+  pure (name, normalise path, size, show modified)
+
+lifecycleFingerprintFiles :: FilePath -> IO [FilePath]
+lifecycleFingerprintFiles root = sort <$> walk root
+  where
+    walk dir = do
+      entries <- sort <$> listDirectory dir
+      fmap concat $ forM entries $ \entry -> do
+        let path = dir </> entry
+        isDir <- doesDirectoryExist path
+        if isDir
+          then if entry `elem` lifecycleFingerprintExcludedDirectories then pure [] else walk path
+          else pure [path | lifecycleFingerprintFile entry]
+
+lifecycleFingerprintExcludedDirectories :: [FilePath]
+lifecycleFingerprintExcludedDirectories =
+  [".git", ".wires-verification", "bin", "dist-newstyle"]
+
+lifecycleFingerprintFile :: FilePath -> Bool
+lifecycleFingerprintFile name =
+  takeExtension name `elem` [".button", ".buttons", ".cabal", ".garrage", ".nut", ".project"]
+    || name
+      `elem` [ "onepush.bat",
+               "onepush.sh",
+               "uninstaller.bat",
+               "uninstaller.sh",
+               "deploy-to-top.bat",
+               "deploy-to-projects.bat"
+             ]
 
 refreshGizmoPath :: FilePath -> FilePath -> IO String
 refreshGizmoPath file requested = do
