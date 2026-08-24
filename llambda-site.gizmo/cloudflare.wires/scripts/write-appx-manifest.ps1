@@ -13,13 +13,9 @@ $assets = Join-Path $payload 'Assets'
 New-Item -ItemType Directory -Force -Path $assets | Out-Null
 
 if ([string]::IsNullOrWhiteSpace($LogoSourceDir)) {
-  # Prefer the canonical GIZMOS-root originals the product owns.
-  if (Test-Path -LiteralPath 'C:\GIZMOS\Square150x150Logo.png') {
-    $LogoSourceDir = 'C:\GIZMOS'
-  } else {
-    # scripts/ -> cloudflare.wires -> llambda-site.gizmo -> llambda.gizmos -> GIZMOS
-    $LogoSourceDir = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..\..')).Path
-  }
+  # The collection root is derived from this script's location, never named absolutely:
+  # scripts/ -> cloudflare.wires -> llambda-site.gizmo -> llambda.gizmos
+  $LogoSourceDir = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..\..\..')).Path
 }
 
 $logo44Source = Join-Path $LogoSourceDir 'Square44x44Logo.png'

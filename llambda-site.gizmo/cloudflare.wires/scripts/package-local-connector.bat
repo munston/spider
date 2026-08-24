@@ -133,7 +133,7 @@ echo package contents contract satisfied
 
 rem The manifest version comes from the executable copied above. This prevents
 rem an updated MSIX identity from wrapping an older connector binary.
-"%WINDOWS_POWERSHELL%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%write-appx-manifest.ps1" -PayloadDir "%PAYLOAD_DIR%" -Version "%CONNECTOR_VERSION%" -LogoSourceDir "C:\GIZMOS"
+"%WINDOWS_POWERSHELL%" -NoProfile -ExecutionPolicy Bypass -File "%SCRIPT_DIR%write-appx-manifest.ps1" -PayloadDir "%PAYLOAD_DIR%" -Version "%CONNECTOR_VERSION%"
 if errorlevel 1 exit /b %ERRORLEVEL%
 
 if exist "%MSIX_OUT%" del /f /q "%MSIX_OUT%"
