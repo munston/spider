@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-24T19:04:49Z",
+  "created_at": "2026-08-24T19:16:28Z",
   "entries": [
     {
       "agent": "ed",
@@ -466,13 +466,73 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Reuse fetched snapshot during worktree sync"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-24T19:11:48Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "987f7b436d0514fa62efc5fa7a9cb1b85e2f735304ef983c17579ab951861560",
+      "payload_path": "forks/replay-ledger/payloads/98/987f7b436d0514fa62efc5fa7a9cb1b85e2f735304ef983c17579ab951861560.json",
+      "sequence": 32,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Batch Windows lifecycle phases in one buttons process"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-24T19:13:07Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "dbe6e32036429413590ae5bd169313c6096398e94a0868e501b3975d2163ce88",
+      "payload_path": "forks/replay-ledger/payloads/db/dbe6e32036429413590ae5bd169313c6096398e94a0868e501b3975d2163ce88.json",
+      "sequence": 33,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Batch POSIX lifecycle phases in one buttons process"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-24T19:15:57Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "a7da3f3a6e4da8781de3ce940cc43ad81b1a7b7012704f2a7fe64a5432648654",
+      "payload_path": "forks/replay-ledger/payloads/a7/a7da3f3a6e4da8781de3ce940cc43ad81b1a7b7012704f2a7fe64a5432648654.json",
+      "sequence": 34,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Use one fresh origin snapshot per queue quiescence"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-24T19:16:28Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "48aa4f53673850d021847c2e6e0c48575c1c3a6d5e7550677da6b8404e3177eb",
+      "payload_path": "forks/replay-ledger/payloads/48/48aa4f53673850d021847c2e6e0c48575c1c3a6d5e7550677da6b8404e3177eb.json",
+      "sequence": 35,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Batch every generated lifecycle phase sequence"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 32,
+  "next_sequence": 36,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-24T19:04:49Z"
+  "updated_at": "2026-08-24T19:16:28Z"
 }
