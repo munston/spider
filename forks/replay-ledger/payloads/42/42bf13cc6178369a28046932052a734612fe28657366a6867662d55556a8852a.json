@@ -1,0 +1,17 @@
+{
+  "created_at": "2026-08-24T15:42:11Z",
+  "format": "LS_FORK_REPLAY_PAYLOAD_V1",
+  "json_patch_sha256": "42bf13cc6178369a28046932052a734612fe28657366a6867662d55556a8852a",
+  "payload": {
+    "agent": "ed",
+    "files": [
+      {
+        "op": "delete",
+        "path": "prepare-web-test.bat"
+      }
+    ],
+    "format": "LS_FORK_JSON_PATCH_V1",
+    "semantic": "Remove the direct-edit wrapper that was captured during toolchain recovery.",
+    "title": "Remove accidental web-test wrapper"
+  }
+}
