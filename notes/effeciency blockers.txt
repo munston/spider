@@ -1,0 +1,95 @@
+## Current state
+
+The accepted `installer.bat` route is still running. It has passed queue-quiescence, compiled the modified `operations-hs` and `gizmo-runtime`, installed the new `buttons.exe`, and is currently rebuilding/installing `llambda-micron` through the normal onepush chain. I have stopped all benchmarking and will disregard the current run’s elapsed time because standby contaminated it.
+
+The installer has not yet completed its whole remaining-gadget sweep. Deployment has also not been completed: the earlier `deploy-site.bat` run built and signed connector version `0.2.33.0`, validated the site, and reached the compiled-site deployment stage, but it was interrupted before final deployment verification.
+
+## Original diagnosis
+
+The original 56-second no-op installer had two main sources of overhead.
+
+Queue-quiescence consumed about 17 seconds because it fetched origin repeatedly during promotion inspection, lane inspection, and worktree synchronization.
+
+Every onepush then treated lifecycle repair as a freshness check. Even when nothing changed, it launched `garrage`, `gofur`, and `wires`, regenerated lifecycle files, scanned buttons, and launched separate build and install processes for every package. The remaining gadgets accounted for roughly another 24 seconds.
+
+Changed installs were much worse because edits to deep shared packages such as `operations-hs` or `gizmo-runtime` caused relinking in every isolated consumer build directory. Gofur also repeatedly entered Cabal install even where the build was current, and intermittent Cabal log-file locks caused additional failures or retries.
+
+The apparent two-hour stall was caused by machine standby and is not considered a real toolchain result.
+
+## Changes now on main
+
+[OperationsHost.hs](C:/GIZMOS2/llambda.gizmos/machine.gizmo/gizmos-and-gadgets.wires/projects/operations-hs/src/operations-hs/lib/OperationsHost.hs) now gives browser-patch landing a gadget-local guard first. A clean target no longer performs a collection-wide queue sweep before every patch. If the guard finds a genuine problem, it falls back to the full queue-quiescence operation.
+
+Queue-quiescence now establishes one freshly fetched origin snapshot and reuses it for promotion inspection, lane inspection, and worktree synchronization. This removes redundant network round trips while making the pass reason about one consistent view of the refs.
+
+[GizmoRuntime.hs](C:/GIZMOS2/llambda.gizmos/machine.gizmo/gizmos-and-gadgets.wires/projects/gizmo-runtime/src/gizmo-runtime/lib/GizmoRuntime.hs) now records an exact lifecycle fingerprint covering authority data, package/lifecycle declarations, generated lifecycle files, button definitions, and generator identities. When the fingerprint matches, lifecycle validation remains in place but the three repair generators are not launched. Missing, changed, or hand-edited lifecycle material still takes the original full regeneration path.
+
+Generated Windows and POSIX onepush scripts now invoke build, install, and test sequences through an ordered `buttons --batch` operation. Install-only remains build followed by install; full onepush remains build followed by install followed by test.
+
+[buttons Main.hs](C:/GIZMOS2/llambda.gizmos/machine.gizmo/self.wires/projects/self/buttons/app/Main.hs) now supports that ordered batch mode. Within one process it memoizes the exact content fingerprint for a package, avoiding the previous duplicate package-tree hash during build and install. The memoization is process-local, so it cannot survive into a later install and conceal a subsequent edit.
+
+The new `buttons.exe` compiled and installed successfully. The changed `operations-hs` and `gizmo-runtime` also compiled successfully during the active installer run.
+
+Generated onepush files and `lifecycle.fingerprint` files have consequently appeared throughout the gadget tree. These are expected generated effects, although their repository treatment still needs maturing.
+
+[deploy-site.bat](C:/GIZMOS2/llambda.gizmos/deploy-site.bat) currently rebuilds the three publication packages instead of invoking the entire collection installer during its publication-build stage. The protected [installer.bat](C:/GIZMOS2/llambda.gizmos/installer.bat) itself was not edited.
+
+## Governance and lane work attempted
+
+All final Haskell changes were submitted through Elliot and Forks. Earlier direct experimental edits were reverted.
+
+Several initial `hs-replace-submit` operations exposed an important problem: successive replacements were each derived from the old live file, so only the last hunk survived on the lane. Verification caught the missing symbols before compilation. The affected files were then rebuilt as complete proposed versions and submitted once per file using `hs-reconcile-submit`.
+
+Materializing two accepted gadget lanes into one dirty live tree exposed another missing capability. `worktree-sync` operates against a complete ref and cannot merge path-scoped content from two accepted gadget lanes. Unrelated connector and deployment files therefore had to be parked in targeted, recoverable stashes while each accepted source was synchronized. Every temporary stash created for that operation was restored and dropped. The three old stashes currently listed by Git predate this work and were left untouched.
+
+Promotion repeatedly raced a moving `origin/main` and correctly rejected non-fast-forward pushes. Queue-quiescence eventually promoted the accepted integration commits and captured the combined live result.
+
+The `ed` lanes then remained structurally ahead even though their owned source blobs were byte-identical to main. Before retiring them, exact blob comparisons and full tree comparisons were performed. Their source content was confirmed present on main; only Forks metadata and obsolete cross-gadget copies differed. The two lanes were then deleted and recreated through Elliot. The current installer subsequently passed queue-quiescence.
+
+At the latest snapshot, `origin/main` was `e636d884baa3dd68b111b6c82bbcbf4dead5bf49`. Machine integrations other than a trailing Elliot integration were aligned to that main. A trailing integration is not work and should not block installation.
+
+## Problems and concerns discovered
+
+The largest governance weakness is moving-main handling. A promotion should automatically fetch, restack, and retry the whole bounded promotion transaction when main advances. A normal concurrent advance should not escape as a manual non-fast-forward recovery exercise.
+
+Patch-equivalent agent lanes are only bridged while an outstanding integration promotion is running. If there is no outstanding integration, equivalent lane history can remain ahead and block the installer indefinitely. Equivalent-lane retirement must run independently during every queue-quiescence pass.
+
+Worktree synchronization needs a transactional, multi-gadget or path-scoped form. An accepted self change and an accepted gizmos-and-gadgets change should be materializable together without manual parking and restoration.
+
+Generated deployment scratch must never enter governance. Wrangler’s `.wrangler/tmp` files were repeatedly captured as governed drift, caused an eight-pass non-convergence failure, and were eventually staged into repository history. `.wrangler/tmp`, lifecycle fingerprints, verification stamps, and other generated state need a single authoritative generated-path policy shared by Git, drift capture, worktree guards, and deployment cleanup.
+
+The self bootstrap checks binary presence rather than source freshness. Consequently, a self-tool source edit can be skipped indefinitely while an old executable exists. I had to park the old `buttons.exe` temporarily so the accepted installer route would perform its normal cold bootstrap. Self bootstrap needs the same content/stamp freshness model as every other gadget.
+
+Gofur still needs hardening. It should skip Cabal entirely when its verified install stamp and installed artifact are current. Cabal log deletion has intermittently failed because another process held the log. This requires a bounded retry around the lock and strict failure propagation; the installer must not report success after a failed required install.
+
+The root installer still launches a separate Elliot/runtime/onepush process per remaining gadget. Batch buttons removes duplicated package hashing inside a gadget, but the outer per-gadget process overhead remains.
+
+Generated lifecycle files should use write-if-different consistently. Rewriting semantically unchanged files creates needless working-tree noise and can invalidate downstream stamps.
+
+The staged [prepare-web-test.bat](C:/GIZMOS2/llambda.gizmos/prepare-web-test.bat) remains an unacceptable third route. It was an experimental wrapper and should be removed through a governed deletion. It must not become part of the supported workflow.
+
+The workspace is heavily dirty with user source changes, generated lifecycle files, build/install stamps, deployment artifacts, Forks records, and partial deployment output. Nothing should be bulk-restored or cleaned without classifying ownership.
+
+Temporary Elliot inputs remain under `.forks`, including `codex-buttons.config`, `codex-lifecycle.config`, and three proposed Haskell copies. They are ignored tooling inputs and do not affect builds, but should be removed after the active installer finishes.
+
+An old `buttons.exe` backup and parked Wrangler scratch directory remain under the user temp directory. They are recoverable backups, not active workspace inputs.
+
+## What “nothing can block installer” should mean
+
+A mature installer must still block on a real compiler error, genuinely unsubmitted agent work, a conflicting patch, an unsafe dirty source file, or a failed required install. Removing those refusals would compromise the established idiom.
+
+The correct target is that no generated file, stale bookkeeping ref, equivalent lane history, moving-main race, redundant fetch, recoverable dirty file, log lock, or partially completed deploy can block it. Every legitimate refusal should carry a stable blocker code, exact owner, exact paths or refs, and one deterministic recovery command.
+
+Queue-quiescence should become a bounded convergence transaction: fetch once, drain durable jobs, promote or restack integrations, bridge patch-equivalent lanes, capture only genuine governed source, synchronize the live tree, verify no new jobs appeared, and retry the whole transaction if main moved. Generated paths must be excluded before drift classification.
+
+Deployment should similarly become resumable and self-cleaning. `deploy-site.bat` should clean Wrangler scratch in a guaranteed finalizer, record completed checkpoints, and resume safely after packaging or network interruption without rerunning unrelated compilation.
+
+## Pending work
+
+The active installer must finish its remaining-gadget sweep. No final clean no-op run, cog suite, or uninterrupted performance measurement has been performed after all combined changes, because you asked to stop timing and conserve credits.
+
+The partial `deploy-site.bat` run still needs a deliberate resume or fresh deployment and final production verification.
+
+The generated-path policy, patch-equivalent lane retirement, moving-main automatic retry, path-scoped synchronization, self-bootstrap freshness, Gofur lock handling, and governed removal of `prepare-web-test.bat` remain unresolved engineering work.
+
+The core optimization strategy is nevertheless in place: cheap local landing guard, one origin snapshot per quiescence pass, exact lifecycle caching, ordered phase batching, and one package fingerprint computation per onepush process.
