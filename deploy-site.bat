@@ -9,9 +9,6 @@ set "VERSION_EXE=%ROOT%machine.gizmo\self.wires\bin\rwat-version.exe"
 set "VERSION_CONFIG=%ROOT%versions.config"
 set "CONNECTOR_CABAL=%ROOT%llambda-site.gizmo\aws-host.wires\projects\aws-host\local-connector\local-connector.cabal"
 set "CONNECTOR_EXE=%ROOT%llambda-site.gizmo\aws-host.wires\bin\llambda-local-connector.exe"
-set "CONNECTOR_BUILD=%ROOT%llambda-site.gizmo\aws-host.wires\projects\aws-host\local-connector\deploy-to-top.bat"
-set "MICRON_BUILD=%ROOT%llambda-site.gizmo\llambda-micron.wires\projects\llambda-micron\llambda-micron\deploy-to-top.bat"
-set "CLOUDFLARE_BUILD=%ROOT%llambda-site.gizmo\cloudflare.wires\projects\cloudflare\src\cloudflare\deploy-to-top.bat"
 set "VERSION_OUT=%TEMP%\llambda-release-version-%RANDOM%.txt"
 
 if not exist "%CLOUDFLARE_EXE%" (
@@ -45,17 +42,8 @@ if not defined RELEASE_VERSION (
 )
 echo connector release %RELEASE_VERSION%
 
-echo [2/8] rebuild the three publication packages
-rem A site release consumes exactly these executables. The collection installer
-rem walks every gadget in every gizmo; doing that here made an incremental web
-rem test pay for dozens of unrelated freshness checks and builds. Each generated
-rem deploy script uses Cabal's shared incremental store, so dependencies are
-rem still rebuilt when their sources actually changed.
-call "%CONNECTOR_BUILD%"
-if errorlevel 1 goto failed_before_pushd
-call "%MICRON_BUILD%"
-if errorlevel 1 goto failed_before_pushd
-call "%CLOUDFLARE_BUILD%"
+echo [2/8] rebuild and install the stamped connector
+call "%ROOT%installer.bat"
 if errorlevel 1 goto failed_before_pushd
 
 set "INSTALLED_VERSION="
