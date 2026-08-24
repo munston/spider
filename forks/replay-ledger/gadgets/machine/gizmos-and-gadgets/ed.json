@@ -1,6 +1,6 @@
 {
   "agent": "ed",
-  "created_at": "2026-08-24T18:44:13Z",
+  "created_at": "2026-08-24T19:04:49Z",
   "entries": [
     {
       "agent": "ed",
@@ -406,13 +406,73 @@
       },
       "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
       "title": "Skip unchanged lifecycle generator sweep"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-24T19:00:43Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "c4362a5c0ff3beea2a22439f22d21a1428c406511dfc421f32f05795176fd821",
+      "payload_path": "forks/replay-ledger/payloads/c4/c4362a5c0ff3beea2a22439f22d21a1428c406511dfc421f32f05795176fd821.json",
+      "sequence": 28,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Reuse one fetched snapshot during queue quiescence"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-24T19:02:01Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "c2efc7762e4dd71a7e95f64d647fc99d39e975b363781dd208c3f88836db8ad9",
+      "payload_path": "forks/replay-ledger/payloads/c2/c2efc7762e4dd71a7e95f64d647fc99d39e975b363781dd208c3f88836db8ad9.json",
+      "sequence": 29,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Split fetched promotion inspection"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-24T19:03:22Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "fe28f2d65b8b57b9702f7e2c38583d3b53d0567426d5fd243e0ac5e84c34bb2e",
+      "payload_path": "forks/replay-ledger/payloads/fe/fe28f2d65b8b57b9702f7e2c38583d3b53d0567426d5fd243e0ac5e84c34bb2e.json",
+      "sequence": 30,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Split fetched lane inspection"
+    },
+    {
+      "agent": "ed",
+      "created_at": "2026-08-24T19:04:49Z",
+      "file_count": 1,
+      "format": "LS_FORK_REPLAY_LEDGER_ENTRY_V1",
+      "json_patch_sha256": "53aed78446349a997aea1c42067fa4203c71b49e50b59e230f0e73d23e9a2708",
+      "payload_path": "forks/replay-ledger/payloads/53/53aed78446349a997aea1c42067fa4203c71b49e50b59e230f0e73d23e9a2708.json",
+      "sequence": 31,
+      "target": {
+        "kind": "ref",
+        "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
+      },
+      "target_ref_at_capture": "gadget-agents/machine/gizmos-and-gadgets/ed",
+      "title": "Reuse fetched snapshot during worktree sync"
     }
   ],
   "format": "LS_FORK_REPLAY_LEDGER_V1",
-  "next_sequence": 28,
+  "next_sequence": 32,
   "target": {
     "kind": "ref",
     "target_ref": "gadget-agents/machine/gizmos-and-gadgets/ed"
   },
-  "updated_at": "2026-08-24T18:44:13Z"
+  "updated_at": "2026-08-24T19:04:49Z"
 }

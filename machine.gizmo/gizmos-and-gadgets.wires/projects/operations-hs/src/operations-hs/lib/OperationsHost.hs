@@ -2661,7 +2661,7 @@ governedLivePath = isJust . gadgetOfPath
 worktreeSyncCli :: [String] -> IO ()
 worktreeSyncCli argv = do
   root <- getCurrentDirectory
-  fetchOrigin root
+  unless ("--no-fetch" `elem` argv) (fetchOrigin root)
   let ref = maybe mainRef id (option "--ref" argv)
   raw <- statusAgainstRef root ref
   let rows = [row | row <- lines raw, not (null (trimWhitespace row))]
