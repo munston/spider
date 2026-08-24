@@ -2,6 +2,7 @@ module Main where
 
 import Control.Monad
 import Data.Char
+import Data.IORef
 import Data.List
 import Data.Time.Clock
 import System.Directory
@@ -10,6 +11,7 @@ import System.Exit
 import System.FilePath
 import System.IO
 import System.Info
+import System.IO.Unsafe
 import qualified Buttons as ButtonRecord
 import ReadWriteAndType.CommandProcessor
 import qualified ReadWriteAndType as RW
@@ -28,6 +30,7 @@ main = do
   args <- getArgs
   case args of
     ["--clean", target] -> cleanPathOrSequence target
+    ("--batch" : targets) -> runBatch targets
     [target] -> runPathOrSequence target Nothing
     [target, destination] ->
       case validateButtonArgument destination of
@@ -38,6 +41,25 @@ main = do
     _ -> do
       RW.putStrLn usageText
       exitWith (ExitFailure 2)
+
+-- | Run ordered phase aggregates in one process. The order is unchanged, but
+-- package fingerprints computed during build remain available to install.
+runBatch :: [FilePath] -> IO ()
+runBatch [] = RW.putStrLn usageText >> exitWith (ExitFailure 2)
+runBatch targets = go targets
+  where
+    go [] = exitSuccess
+    go (target : rest) = do
+      exists <- doesFileExist target
+      if not exists
+        then RW.putStrLn ("Path not found: " ++ target) >> exitWith (ExitFailure 1)
+        else if lowerExtension target /= ".buttons"
+          then RW.putStrLn ("Batch target must be a .buttons sequence: " ++ target) >> exitWith (ExitFailure 2)
+          else do
+            code <- runSequence target Nothing
+            case code of
+              ExitSuccess -> go rest
+              _ -> exitWith code
 
 runPathOrSequence :: FilePath -> Maybe FilePath -> IO ()
 runPathOrSequence target destination = do
@@ -603,11 +625,22 @@ trimFingerprint = filter (\c -> not (isSpace c))
 -- | Content fingerprint of a package tree, using the same normalisation and
 -- hash as garrage's verification stamps so the two agree on what "changed"
 -- means.
+{-# NOINLINE packageFingerprintCache #-}
+packageFingerprintCache :: IORef [(FilePath, String)]
+packageFingerprintCache = unsafePerformIO (newIORef [])
+
 packageFingerprint :: FilePath -> IO String
 packageFingerprint root = do
-  files <- collectFingerprintFiles root
-  chunks <- mapM (fingerprintChunk root) (sort files)
-  return (show (hashText (concat chunks)))
+  key <- canonicalizePath root
+  cached <- readIORef packageFingerprintCache
+  case lookup key cached of
+    Just fingerprint -> return fingerprint
+    Nothing -> do
+      files <- collectFingerprintFiles root
+      chunks <- mapM (fingerprintChunk root) (sort files)
+      let fingerprint = show (hashText (concat chunks))
+      atomicModifyIORef' packageFingerprintCache (\entries -> ((key, fingerprint) : entries, ()))
+      return fingerprint
 
 collectFingerprintFiles :: FilePath -> IO [FilePath]
 collectFingerprintFiles root = do

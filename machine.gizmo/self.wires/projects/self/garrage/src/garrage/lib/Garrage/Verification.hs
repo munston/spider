@@ -242,12 +242,7 @@ fingerprintChunk root path = do
 
 -- | Simple deterministic text hash (small FNV-like)
 hashText :: String -> Integer
-hashText = foldl' hashStep 2166136261
-
-foldl' :: (a -> b -> a) -> a -> [b] -> a
-foldl' = \f z xs -> case xs of
-  [] -> z
-  (y:ys) -> foldl' f (f z y) ys
+hashText = L.foldl' hashStep 2166136261
 
 hashStep :: Integer -> Char -> Integer
 hashStep value char = ((value * 16777619) + toInteger (fromEnum char)) `mod` 1000000007
